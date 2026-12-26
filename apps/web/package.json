@@ -6,8 +6,8 @@
   "scripts": {
     "dev": "echo \"[T-0.5 TODO] Vite dev server\"",
     "build": "echo \"[T-0.5 TODO] Vite build\"",
-    "typecheck": "echo \"[T-0.3 TODO] @arkiv/web typecheck\"",
-    "lint": "echo \"[T-0.3 TODO] @arkiv/web lint\"",
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint src",
     "test": "echo \"[T-14.1 TODO] @arkiv/web test\""
   }
 }

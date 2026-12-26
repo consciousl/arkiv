@@ -8,8 +8,8 @@
     "dev": "echo \"[T-0.6 TODO] NestJS dev server\"",
     "build": "echo \"[T-0.6 TODO] NestJS build\"",
     "start": "echo \"[T-0.6 TODO] NestJS start\"",
-    "typecheck": "echo \"[T-0.3 TODO] @arkiv/server typecheck\"",
-    "lint": "echo \"[T-0.3 TODO] @arkiv/server lint\"",
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint src test",
     "test": "echo \"[T-14.1 TODO] @arkiv/server test\"",
     "migrate": "echo \"[T-1.6 TODO] Prisma migrate deploy\"",
     "seed": "echo \"[T-1.7 TODO] seed super admin\""

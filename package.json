@@ -19,11 +19,22 @@
     "build": "npm run build -w @arkiv/shared && npm run build -w @arkiv/server && npm run build -w @arkiv/web",
     "start": "npm run start -w @arkiv/server",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "lint": "npm run lint --workspaces --if-present",
+    "lint": "eslint . && npm run format:check",
+    "format": "prettier --write \"**/*.{ts,tsx,js,mjs,json}\"",
+    "format:check": "prettier --check \"**/*.{ts,tsx,js,mjs,json}\"",
     "test": "npm run test --workspaces --if-present",
     "migrate": "npm run migrate -w @arkiv/server",
     "seed": "npm run seed -w @arkiv/server",
     "check:layers": "node scripts/check-layering.mjs",
     "verify": "npm run check:layers && npm run typecheck && npm run lint && npm run test"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.5",
+    "@types/node": "22.20.8",
+    "eslint": "9.39.5",
+    "globals": "15.15.0",
+    "prettier": "3.10.3",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.77.0"
   }
 }

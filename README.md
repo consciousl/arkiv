@@ -73,7 +73,7 @@ config/                                                 配置文件
 
 ## 快速开始
 
-**现阶段（阶段 0 实现中）**：已有根 `package.json`（npm workspaces）、`package-lock.json`、`.npmrc` 与根脚本；`npm install` 后可用 `npm run dev`（并行拉起前后端）、`npm run verify`（分层检查 + typecheck + lint + test）。子包的启动/校验脚本目前是标注后续任务号的占位，真实服务在 T-0.5 / T-0.6 落地；`.env.example`、`prisma/schema.prisma` 与应用源码尚未建立。
+**现阶段（阶段 0 实现中）**：已有根 `package.json`（npm workspaces）、`package-lock.json`、`.npmrc`、TS strict / ESLint / Prettier 基线与根脚本；`npm install` 后可用 `npm run dev`（并行拉起前后端）、`npm run verify`（分层检查 + typecheck + eslint + prettier + test）。其中 typecheck / lint / 格式检查已是真实校验，test 与前后端启动脚本仍是标注任务号的占位，真实服务在 T-0.5 / T-0.6 落地；`.env.example`、`prisma/schema.prisma` 与应用源码尚未建立。
 
 **后续实现阶段**（从 TODO 阶段 0 起逐步具备，命令以届时仓库为准）：
 

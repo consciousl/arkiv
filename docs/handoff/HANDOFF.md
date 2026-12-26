@@ -22,7 +22,9 @@
 | Node | v22.23.4（LTS 22）；`C:\Users\admin\.workbuddy\binaries\node\versions\22.23.4-6\node.exe` |
 | npm | 10.9.9；registry `https://registry.npmjs.org/`，`npm view` 实测可用 |
 | pnpm | 未安装 → **包管理已定 npm workspaces**（`packages/shared`、`apps/server`、`apps/web`；`.npmrc` 开 `engine-strict`、`save-exact`；`package-lock.json` 入库） |
-| 根脚本 | `dev / build / start / typecheck / lint / test / migrate / seed / check:layers / verify`；`scripts/dev.mjs` 零依赖并行启动 |
+| 根脚本 | `dev / build / start / typecheck / lint / format / format:check / test / migrate / seed / check:layers / verify`；`scripts/dev.mjs` 零依赖并行启动 |
+| 代码基线 | TS 5.9.3 strict + `tsconfig.base.json` 路径别名 `@arkiv/shared`；ESLint 9.39.5 flat config；Prettier 3.10.3；根依赖固定在 `devDependencies`（`.npmrc save-exact`） |
+| 提交前校验 | `npm run verify` = 分层检查 + 三包 typecheck + `eslint .` + `prettier --check` + 三包 test |
 | MySQL | 本机服务 `MySQL80` Running，`mysql.exe` Ver 8.0.45 for Win64；`127.0.0.1:3306` 通；配置在 `C:\ProgramData\MySQL\MySQL Server 8.0\my.ini` |
 | MySQL root | **需要密码**（空密码 1045），尚未取得，见 §6 已知问题；T-0.4 前需解决 |
 | Git | 2.55.0.windows.3；分支 `main`，远端 `git@github.com:consciousl/arkiv.git`（SSH），`git ls-remote` 实测可用 |
@@ -35,11 +37,11 @@
 | 项 | 值 |
 | --- | --- |
 | 当前阶段 | 阶段 0 · 工程骨架与开发环境 |
-| 最近完成 | T-0.2 运行时、包管理与根脚本 |
-| 下一个任务 | **T-0.3 TypeScript / lint / format 基线** |
-| 已完成功能点 | 2 / 128 |
+| 最近完成 | T-0.3 TypeScript / lint / format 基线 |
+| 下一个任务 | **T-0.4 本机安装 MySQL 8.x 与连通验证**（需要用户提供本机 MySQL 管理员凭据，见 §6） |
+| 已完成功能点 | 3 / 128 |
 | 最近提交 | 见下方提交索引 |
-| 交接卡 | `records/T-0.1.md`、`records/T-0.2.md` |
+| 交接卡 | `records/T-0.1.md` ～ `records/T-0.3.md` |
 
 ### 提交索引（每个功能点一条）
 
@@ -47,6 +49,7 @@
 | --- | --- | --- |
 | T-0.1 | `feat(T-0.1): 固化分层约束检查与交接体系` | `records/T-0.1.md` |
 | T-0.2 | `feat(T-0.2): 固定 Node 与 npm workspaces 根脚本` | `records/T-0.2.md` |
+| T-0.3 | `feat(T-0.3): 落地 TS strict 与 ESLint/Prettier 基线` | `records/T-0.3.md` |
 
 ## 4. 新会话恢复流程（照做即可，不要凭记忆推测）
 
@@ -66,7 +69,7 @@
 
 ## 6. 已知问题 / 待解决
 
-- **MySQL root 密码未知**：空密码被拒（1045）。需要用户提供，或用本机 MySQL 安装时设置的账号；T-0.4（建库、连通验证）依赖此，但 T-0.1～T-0.3 不依赖。届时可先用 `config` 中的连接信息模板占位，不硬编码密码。
+- **MySQL root 密码未知**：空密码被拒（1045），`my.ini` / `installer_config.xml` 无凭据线索。**T-0.4 的实际建库与连通验证需要用户给出本机 MySQL 的管理员账号与密码**；在此之前可先完成不依赖凭据的 `.env.example`、连通性检查脚本与启动说明，并在交接卡中如实标注未验证项，不得假装通过。凭据属于敏感信息：只写入被 `.gitignore` 忽略的 `.env`，不写入任何入库文档。
 - 其余无。发现新问题请在完成对应功能点时追加到本节，并在交接卡中标注。
 
 ## 7. 目录说明

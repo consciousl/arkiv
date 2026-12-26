@@ -15,15 +15,20 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const SERVER_SRC = join(ROOT, 'apps', 'server', 'src');
 
 const RULES = [
   {
     dir: 'apps/server/src/modules',
     forbiddenImports: [/['"](?:node:)?fs(?:\/promises)?['"]/, /['"]node:child_process['"]/],
     forbiddenPatterns: [
-      { re: /\$queryRaw|\$executeRaw|\b(?:SELECT|INSERT\s+INTO|UPDATE\s+\w+\s+SET|DELETE\s+FROM)\b/i, why: '业务模块不得直接写 SQL，请走 database/' },
-      { re: /\b(?:createReadStream|createWriteStream|readFileSync|writeFileSync|unlinkSync|rmSync|mkdirSync)\b/, why: '业务模块不得直接操作文件系统，请走 storage/' },
+      {
+        re: /\$queryRaw|\$executeRaw|\b(?:SELECT|INSERT\s+INTO|UPDATE\s+\w+\s+SET|DELETE\s+FROM)\b/i,
+        why: '业务模块不得直接写 SQL，请走 database/',
+      },
+      {
+        re: /\b(?:createReadStream|createWriteStream|readFileSync|writeFileSync|unlinkSync|rmSync|mkdirSync)\b/,
+        why: '业务模块不得直接操作文件系统，请走 storage/',
+      },
     ],
   },
   {
@@ -78,7 +83,9 @@ for (const rule of RULES) {
         let m;
         while ((m = importRe.exec(line)) !== null) {
           if (re.test(m[1]) || re.test(line)) {
-            violations.push(`${relative(ROOT, file)}:${i + 1} 禁止的依赖 ${m[1]}（${rule.dir} 分层约束）`);
+            violations.push(
+              `${relative(ROOT, file)}:${i + 1} 禁止的依赖 ${m[1]}（${rule.dir} 分层约束）`,
+            );
             break;
           }
         }

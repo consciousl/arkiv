@@ -67,9 +67,10 @@
   - 📌 实现（2026-12-26）：Node 22 LTS + npm 10（`engines` + `.npmrc engine-strict`）；npm workspaces 三包；`package-lock.json` 入库；根脚本 8+3 个，`scripts/dev.mjs` 零依赖并行启动。子包脚本为标注后续任务号的 ASCII 占位，随对应任务替换（避免阶段 0 各任务互相提前实现）。
   - ✅ 完成标准：换一台机器按 README 装依赖后可一键 `dev`（已验：`npm install` → `npm run dev` / `npm run verify` 全通过）。
 
-- [ ] **T-0.3 TypeScript / lint / format 基线** · 映射 `§6.4 工程质量` · 依赖 `T-0.2` · 规模 S
+- [x] **T-0.3 TypeScript / lint / format 基线** · 映射 `§6.4 工程质量` · 依赖 `T-0.2` · 规模 S
   - TS strict、路径别名、ESLint + Prettier、`typecheck` 与 `lint` 脚本；提交前可跑。
-  - ✅ 完成标准：空项目 `typecheck`、`lint` 均无错误。
+  - 📌 实现（2026-12-26）：`tsconfig.base.json`（strict、路径别名 `@arkiv/shared`）+ 三包 tsconfig（server CJS / web & shared Bundler ESM）；ESLint 9 flat config（JS 与 TS 分开配置）、Prettier（`endOfLine: auto` 兼容 Windows CRLF）；根 `lint` = `eslint . && format:check`，新增 `format`/`format:check`；三个子包的 `typecheck`/`lint` 占位替换为真实命令，shared `build` 改为 `tsc -p`。三包各放一个占位 `.ts`（`export {}`）供 tsc 有输入。顺带修掉 T-0.1 分层脚本里未使用常量并统一格式。
+  - ✅ 完成标准：空项目 `typecheck`、`lint` 均无错误（已验 `npm run verify` 全绿；并反向探针验证 typecheck 与 eslint 能检出错误）。
 
 - [ ] **T-0.4 本机安装 MySQL 8.x 与连通验证** · 映射 `N2 / Q6 / §0.3 / §6.1 本地运行方式 / R6` · 依赖 `T-0.2` · 规模 M
   - **直接在本机安装 MySQL 8.x 并作为本地服务运行**（Windows 用安装包/服务，非 Docker、非容器、非镜像）；应用通过 `127.0.0.1:3306` 连接，端口与账号在 `.env` 配置化。
@@ -843,3 +844,4 @@
 | T-0.1（部分） | 2026-12-26 | 代码目录骨架已初始化（apps/server、apps/web、packages/shared、prisma、scripts、config，25 个 .gitkeep）；**未写源码、未勾选任务**，剩余：工程配置/依赖落地后验证分层调用方向 |
 | T-0.1 | 2026-12-26 | 新增 `scripts/check-layering.mjs` 分层静态检查并正反例验证通过；建立 `docs/handoff/` 按功能点交接体系；同步 AGENTS/README/TODO。遗留：阶段 0 配置依赖落地后复跑分层检查（T-0.3） |
 | T-0.2 | 2026-12-26 | Node 22 + npm workspaces + 锁文件 + 根脚本 + 零依赖 dev.mjs；`npm install`/`npm run dev`/`npm run verify` 实测通过。子包占位脚本按任务号逐步替换 |
+| T-0.3 | 2026-12-26 | TS strict + 路径别名 + ESLint 9 flat + Prettier 落地，`npm run verify` 全绿并做反向探针；子包 typecheck/lint 与 shared build 已由占位换成真实命令。遗留：应用源码仍是三处占位 `.ts` |
