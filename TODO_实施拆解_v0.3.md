@@ -159,9 +159,10 @@
 **前置**：阶段 1。
 **完成标志**：一个临时测试接口能验证守卫、限流、日志、错误响应、存储读写全部生效。
 
-- [ ] **T-2.1 统一响应体、错误码与异常过滤器** · 映射 `§6.2 / §6.4` · 依赖 `T-0.6` · 规模 M
+- [x] **T-2.1 统一响应体、错误码与异常过滤器** · 映射 `§6.2 / §6.4` · 依赖 `T-0.6` · 规模 M
   - 统一成功/失败结构、业务错误码（如格式非法、超上限、任务不存在、越权、分片缺失、空间不足）；全局异常过滤器只返回可展示信息，**不泄露堆栈、SQL、磁盘路径**。
-  - ✅ 完成标准：故意抛异常时前端拿到的是错误码 + 中文提示，日志里才有堆栈。
+  - 📌 实现（2026-12-26）：`packages/shared/src/errors.ts` 补齐业务错误码（保留原码值，新增 `INVALID_CHUNK/TASK_EXPIRED/TASK_CONFLICT/INVALID_CREDENTIALS/RESOURCE_NOT_FOUND/405/409/413/429`）、中文提示与 `getErrorMessage`；`common/errors/app-error.ts` 提供 `AppError` + 错误码→HTTP 状态映射与静态工厂；`common/responses/api-response.ts` 提供 `ok()`；`GlobalExceptionFilter` 处理 `AppError` / `HttpException` / Prisma `P2002`/`P2025` / 未知异常，响应仅 `{ code, message, data: null }`，堆栈与内部原因写 `http.exception` 结构化日志（URL 敏感参数脱敏）。
+  - ✅ 完成标准：故意抛异常时前端拿到的是错误码 + 中文提示，日志里才有堆栈（已验：8 类临时测试接口覆盖成功、业务异常、带内部原因异常、普通 Error、413/429/404、Prisma P2002；响应均只含安全文案，无堆栈/SQL/磁盘路径；服务端日志含 `http.exception`、requestId、堆栈与原因）。
 
 - [ ] **T-2.2 pino 结构化应用日志** · 映射 `FR-63 / §6.4` · 依赖 `T-0.6` · 规模 M
   - JSON 结构化日志：request id、耗时、状态码、错误、慢请求、上传任务异常；日志级别配置化；与操作日志（`audit_logs`）**物理与用途分离**。
@@ -875,3 +876,4 @@
 | T-1.6 | 2026-12-26 | 迁移入库 + deploy/status/rollback/reset 脚本化；重复迁移幂等、回滚后重建与索引校验全通过 |
 | T-1.7 | 2026-12-26 | `seed.ts` 落地首个超管（bcrypt `$2b$12$` + `must_change_password=true`），幂等与失败路径实测通过。**依赖偏差**：T-3.1 未做，bcrypt 算法/成本与后续 T-3.1 保持一致 |
 | T-1.8 | 2026-12-26 | `DatabaseService` + `TransactionRunner` 落地，连接池/慢查询/事务原子性探针通过；`check:layers` 增补禁止 `new PrismaClient`；阶段 1 完成 |
+| T-2.1 | 2026-12-26 | 共享业务错误码扩展 + `AppError` + `ok()` + 全局异常过滤器（含 Prisma 错误映射与日志/响应分离）；8 类异常端到端探针全通过 |
