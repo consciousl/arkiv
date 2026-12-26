@@ -87,7 +87,7 @@ config/                                                 配置文件
    FLUSH PRIVILEGES;
    ```
 
-3. 复制 `.env.example` 为 `.env`，填写 `DB_PASSWORD`（`DATABASE_URL` 留空时自动由连接字段组装）；其余可覆盖项见 `.env.example`，默认值在 `config/default.yaml`（`.env` 不入库）。
+3. 复制 `.env.example` 为 `.env`，填写 `DB_PASSWORD`（`DATABASE_URL` 留空时自动由连接字段组装）与 `SESSION_SECRET`（用 `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` 生成 ≥32 位随机值，占位 `CHANGE_ME` 会导致启动失败）；其余可覆盖项见 `.env.example`，默认值在 `config/default.yaml`（`.env` 不入库）。
 4. `npm install` → `npm run check:db`（打印 MySQL 版本、库、字符集与引擎，即连通成功）→ `npm run migrate`（应用 Prisma 迁移，可重复执行）→ `npm run check:indexes`（核对索引与唯一约束）→ `npm run seed`（创建首个超管，账号与密码来自本地 `.env` 的 `ADMIN_INITIAL_USERNAME` / `ADMIN_INITIAL_PASSWORD`，幂等）→ `npm run dev`。
 5. 迁移管理：`npm run migrate:status` 查看版本；`npm run migrate:rollback -- --confirm` 回滚最近一次迁移（默认 dry-run，会删除表内数据）；`npm run migrate:reset -- --confirm` 一键重建本地库（回滚全部 + 重新迁移 + 索引校验）。
 6. 按 `TODO_实施拆解_v0.3.md` 的任务号推进，逐个勾选并完成文末进度记录表；跨会话续做先读 `docs/handoff/HANDOFF.md`。

@@ -68,6 +68,8 @@ upload:
 session:
   idleHours: 8
   cleanupIntervalMinutes: 10
+  # 签名密钥仅由 .env 的 SESSION_SECRET 提供；留空或占位值启动直接失败
+  secret: ''
   cookieName: arkiv_session
   sameSite: lax
   secure: false

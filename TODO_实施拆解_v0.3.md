@@ -174,9 +174,10 @@
   - 📌 实现（2026-12-26）：`prisma/schema.prisma` 增补第 6 张表 `sessions`（`token_hash` 唯一、`user_id`/`expires_at` 索引、外键 `onDelete: Cascade`），新增迁移 `20261226010000_add_sessions/{migration.sql,rollback.sql}` 并同步 `check-indexes`；`common/session/session.service.ts` + 全局 `SessionModule`：256 位随机令牌、服务端只存 SHA-256 哈希、滑动闲置续期（`SESSION_IDLE_HOURS`，默认 8h，下限放宽至 0.01h 便于小规格/测试配置）、`validate` 同时校验用户 `ACTIVE`、`revoke` / `revokeAllForUser` / `cleanupExpired`（`SESSION_CLEANUP_INTERVAL_MINUTES` 定时清理并 `unref`）。
   - ✅ 完成标准：重启服务后未过期会话仍有效；调小闲置时长后超时即失效（已验：创建/校验身份、进程重启后仍有效、改 `SESSION_IDLE_HOURS=0.01` 且到期后拒绝并清理、`revoke`、按用户批量撤销、过期清理、停用用户会话拒绝全部通过；`npm run check:indexes` 与 `npm run verify` 全绿）。
 
-- [ ] **T-2.4 认证守卫 + 签名 Cookie** · 映射 `FR-02 / §6.2` · 依赖 `T-2.3` · 规模 M
+- [x] **T-2.4 认证守卫 + 签名 Cookie** · 映射 `FR-02 / §6.2` · 依赖 `T-2.3` · 规模 M
   - httpOnly + SameSite + 签名 cookie；守卫统一校验会话；未登录访问**任何页面/接口**均被拦截（前端 401 跳登录页）。
-  - ✅ 完成标准：curl 直接调任意业务接口返回 401；篡改 cookie 签名被拒。
+  - 📌 实现（2026-12-26）：`config` 与 `.env.example` 增补必填 `SESSION_SECRET`（≥32 位随机值，占位 `CHANGE_ME` 启动即失败）；`SignedCookieService`（HMAC-SHA256 签名 + `timingSafeEqual` 恒定时间比较、`HttpOnly`/`SameSite`/`Path=/`/`Max-Age` 属性与清除）；`SessionAuthService` 统一认证核心；`AuthMiddleware` 在 Express 应用级覆盖全部 `/api/*`（含未注册路由）返回 401，保留 `/health` 公开与 `/storage/*` 404；`AuthGuard` 经 `APP_GUARD` 注册并支持 `@Public()` 元数据（公开 API 路径同时在 `SessionAuthService.isPublicApiPath` 登记）；`/health` 标 `@Public()`。
+  - ✅ 完成标准：curl 直接调任意业务接口返回 401；篡改 cookie 签名被拒（已验：`/health` 200、`/api/ping` 与 `/api/unknown-route` 未登录 401、`/storage/probe.txt` 404；有效签名 cookie 200；篡改签名/未签名/错误密钥签名/撤销会话均 401；Set-Cookie 属性检查通过；`SESSION_SECRET=CHANGE_ME` 启动失败并给出具体原因）。
 
 - [ ] **T-2.5 角色守卫与数据归属校验工具** · 映射 `§3 P01～P08 / §3 权限实现要求` · 依赖 `T-2.4` · 规模 M
   - 角色守卫（超管/子管理员）；归属校验工具用于「删除他人资源」「操作他人 upload_id」等场景；明确前端隐藏按钮**不算**权限控制。
@@ -881,3 +882,4 @@
 | T-2.1 | 2026-12-26 | 共享业务错误码扩展 + `AppError` + `ok()` + 全局异常过滤器（含 Prisma 错误映射与日志/响应分离）；8 类异常端到端探针全通过 |
 | T-2.2 | 2026-12-26 | pino 结构化应用日志 + requestId 贯穿 + 脱敏 + 慢请求/慢查询 + upload_id 链路追踪；`APP_FILTER` 注入化，`DatabaseService` 慢查询接入 pino |
 | T-2.3 | 2026-12-26 | 新增 `sessions` 表与迁移；`SessionService` 落 MySQL、只存令牌哈希、滑动续期、重启有效与过期清理全通过 |
+| T-2.4 | 2026-12-26 | `SESSION_SECRET` 必填校验 + HMAC 签名 cookie + Express 应用级认证中间件 + 全局 `AuthGuard`；未登录/篡改/撤销全链路 401 实测通过 |

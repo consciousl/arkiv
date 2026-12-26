@@ -45,6 +45,8 @@ export interface UploadConfig {
 export interface SessionConfig {
   idleHours: number;
   cleanupIntervalMinutes: number;
+  /** HMAC-SHA256 签名密钥（不入库，来自本地 .env） */
+  secret: string;
   cookieName: string;
   sameSite: 'lax' | 'strict' | 'none';
   secure: boolean;

@@ -3,6 +3,7 @@ import { RequestMethod } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { AppLoggerService } from './common/logging/app-logger.service';
+import { registerAuthMiddleware } from './common/session/register-auth-middleware';
 import { RequestLogInterceptor } from './common/interceptors/request-log.interceptor';
 import { AppValidationPipe } from './common/pipes/app-validation.pipe';
 import { loadAppConfig } from './config/config-loader';
@@ -22,7 +23,8 @@ async function bootstrap(): Promise<void> {
   app.setGlobalPrefix(config.server.apiPrefix, {
     exclude: [{ path: 'health', method: RequestMethod.GET }],
   });
-  // 全局异常过滤器由 APP_FILTER 注入（见 AppModule）；其余横切挂载点逐任务替换占位
+  // 全局异常过滤器/守卫由 APP_FILTER、APP_GUARD 注入（见 AppModule）
+  registerAuthMiddleware(app);
   app.useGlobalPipes(new AppValidationPipe());
   app.useGlobalInterceptors(new RequestLogInterceptor(app.get(AppLoggerService)));
   app.enableShutdownHooks();

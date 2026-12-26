@@ -96,6 +96,7 @@ export function loadAppConfig(): AppConfig {
         'SESSION_CLEANUP_INTERVAL_MINUTES',
         session.cleanupIntervalMinutes,
       ),
+      secret: envOr('SESSION_SECRET', session.secret),
       cookieName: envOr('SESSION_COOKIE_NAME', session.cookieName),
       sameSite: envOr('SESSION_SAME_SITE', session.sameSite),
       secure: envOr('SESSION_SECURE', session.secure),

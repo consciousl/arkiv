@@ -85,6 +85,7 @@ const schema = z
     session: z.object({
       idleHours: numFromEnv('会话闲置时长必须 ≥ 0.01 小时', 0.01),
       cleanupIntervalMinutes: intFromEnv('过期会话清理间隔必须 ≥ 1 分钟'),
+      secret: z.string(),
       cookieName: z.string().min(1, '会话 cookie 名称不能为空'),
       sameSite: z.enum(['lax', 'strict', 'none']),
       secure: bool,
@@ -196,6 +197,11 @@ export function parseAppConfig(raw: unknown): AppConfig {
   }
 
   const cfg: AppConfig = result.data;
+  if (cfg.session.secret.length < 32 || cfg.session.secret === 'CHANGE_ME') {
+    throw new ConfigValidationError([
+      'session.secret: 必须在 .env 中配置至少 32 位的随机 SESSION_SECRET（不得使用 CHANGE_ME）',
+    ]);
+  }
   if (cfg.database.password === 'CHANGE_ME' || cfg.admin.initialPassword === 'CHANGE_ME') {
     console.warn(
       '[config] 检测到 CHANGE_ME 占位密码：正式使用前请在 .env 中填写真实密码（T-0.4 凭据到位后需复验数据库连通）',
