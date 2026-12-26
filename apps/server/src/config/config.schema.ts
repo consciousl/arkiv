@@ -103,6 +103,8 @@ const schema = z
     }),
     logging: z.object({
       level: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']),
+      file: z.string(),
+      slowRequestMs: numFromEnv('慢请求阈值必须 ≥ 1 毫秒'),
     }),
   })
   .superRefine((cfg, ctx) => {

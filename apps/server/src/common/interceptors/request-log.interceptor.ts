@@ -1,13 +1,76 @@
-import { CallHandler, ExecutionContext, Injectable, NestInterceptor } from '@nestjs/common';
-import { Observable } from 'rxjs';
+import { randomUUID } from 'node:crypto';
+import {
+  CallHandler,
+  ExecutionContext,
+  HttpException,
+  Injectable,
+  NestInterceptor,
+} from '@nestjs/common';
+import { Observable, tap } from 'rxjs';
+import { AppLoggerService } from '../logging/app-logger.service';
+import { safeUrl } from '../logging/safe-url';
+
+interface HttpRequestLike {
+  id?: string;
+  method?: string;
+  originalUrl?: string;
+  url?: string;
+  headers?: Record<string, string | undefined>;
+  log?: ReturnType<AppLoggerService['child']>;
+}
+interface HttpResponseLike {
+  statusCode?: number;
+  setHeader?: (name: string, value: string) => void;
+}
 
 /**
- * 全局拦截器挂载点（T-0.6）。
- * T-2.2 将在此接入 request id / 耗时 / 状态码 / 慢请求的 pino 结构化日志。
+ * 全局请求日志拦截器（T-2.2 / FR-63 / §6.4）：
+ * - 分配/透传 requestId 并写入响应头 X-Request-Id，挂到 req.id 与 req.log（子 logger）
+ * - 记录 method / url / status / durationMs，超过 LOG_SLOW_REQUEST_MS 时额外输出慢请求告警
+ * - 与 audit_logs 分离：这里是应用运行日志，不写数据库
  */
 @Injectable()
 export class RequestLogInterceptor implements NestInterceptor {
-  intercept(_context: ExecutionContext, next: CallHandler): Observable<unknown> {
-    return next.handle();
+  constructor(private readonly logger: AppLoggerService) {}
+
+  intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
+    const http = context.switchToHttp();
+    const request = http.getRequest<HttpRequestLike>();
+    const response = http.getResponse<HttpResponseLike>();
+    const requestId =
+      typeof request.headers?.['x-request-id'] === 'string' &&
+      request.headers['x-request-id'].trim() !== ''
+        ? request.headers['x-request-id'].trim()
+        : randomUUID();
+    request.id = requestId;
+    response.setHeader?.('X-Request-Id', requestId);
+
+    const url = safeUrl(request.originalUrl ?? request.url ?? '');
+    const method = request.method ?? 'UNKNOWN';
+    const log = this.logger.child({ requestId, method, url });
+    request.log = log;
+
+    const startedAt = Date.now();
+    return next.handle().pipe(
+      tap({
+        next: () => this.finish(log, response.statusCode ?? 200, startedAt),
+        error: (err: unknown) => {
+          const status = err instanceof HttpException ? err.getStatus() : 500;
+          this.finish(log, status, startedAt);
+        },
+      }),
+    );
+  }
+
+  private finish(
+    log: ReturnType<AppLoggerService['child']>,
+    status: number,
+    startedAt: number,
+  ): void {
+    const durationMs = Date.now() - startedAt;
+    log.info({ event: 'http.request', status, durationMs }, 'http.request');
+    if (durationMs >= this.logger.slowRequestMs) {
+      log.warn({ event: 'http.slow_request', status, durationMs }, 'http.slow_request');
+    }
   }
 }

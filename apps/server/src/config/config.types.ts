@@ -66,6 +66,10 @@ export interface AdminConfig {
 
 export interface LoggingConfig {
   level: 'fatal' | 'error' | 'warn' | 'info' | 'debug' | 'trace' | 'silent';
+  /** 可选应用日志文件路径；为空则只写 stdout（容器外由进程管理器采集） */
+  file: string;
+  /** 慢请求日志阈值（毫秒） */
+  slowRequestMs: number;
 }
 
 export interface AppConfig {

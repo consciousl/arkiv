@@ -1,6 +1,7 @@
 import { Injectable, OnApplicationShutdown } from '@nestjs/common';
 import { Prisma, PrismaClient } from '@prisma/client';
 import { AppConfigService } from '../config/config.service';
+import { AppLoggerService } from '../common/logging/app-logger.service';
 
 export interface SlowQueryEntry {
   at: string;
@@ -36,7 +37,10 @@ export class DatabaseService implements OnApplicationShutdown {
   readonly slowQueryMs: number;
   private readonly slowListeners = new Set<(entry: SlowQueryEntry) => void>();
 
-  constructor(private readonly config: AppConfigService) {
+  constructor(
+    private readonly config: AppConfigService,
+    private readonly logger: AppLoggerService,
+  ) {
     const db = config.database;
     this.slowQueryMs = db.slowQueryMs;
     this.client = new PrismaClient<QueryLogOptions, 'query'>({
@@ -51,7 +55,7 @@ export class DatabaseService implements OnApplicationShutdown {
         target: event.target,
         query: event.query.slice(0, 500),
       };
-      console.warn(JSON.stringify({ level: 'warn', event: 'db.slow_query', ...entry }));
+      this.logger.warn({ event: 'db.slow_query', ...entry }, 'db.slow_query');
       for (const listener of this.slowListeners) {
         try {
           listener(entry);

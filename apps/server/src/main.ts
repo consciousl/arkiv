@@ -2,7 +2,7 @@ import 'reflect-metadata';
 import { RequestMethod } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
-import { GlobalExceptionFilter } from './common/filters/global-exception.filter';
+import { AppLoggerService } from './common/logging/app-logger.service';
 import { RequestLogInterceptor } from './common/interceptors/request-log.interceptor';
 import { AppValidationPipe } from './common/pipes/app-validation.pipe';
 import { loadAppConfig } from './config/config-loader';
@@ -22,10 +22,9 @@ async function bootstrap(): Promise<void> {
   app.setGlobalPrefix(config.server.apiPrefix, {
     exclude: [{ path: 'health', method: RequestMethod.GET }],
   });
-  // 全局 pipes / filters / interceptors 挂载点（具体实现见 T-2.1 / T-2.2 / T-2.6）
+  // 全局异常过滤器由 APP_FILTER 注入（见 AppModule）；其余横切挂载点逐任务替换占位
   app.useGlobalPipes(new AppValidationPipe());
-  app.useGlobalFilters(new GlobalExceptionFilter());
-  app.useGlobalInterceptors(new RequestLogInterceptor());
+  app.useGlobalInterceptors(new RequestLogInterceptor(app.get(AppLoggerService)));
   app.enableShutdownHooks();
 
   await app.listen(config.server.port, config.server.host);

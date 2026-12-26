@@ -111,6 +111,10 @@ export function loadAppConfig(): AppConfig {
     },
     logging: {
       level: envOr('LOG_LEVEL', logging.level),
+      file: String(envOr('LOG_FILE', logging.file) ?? '').trim()
+        ? resolvePath(root, envOr('LOG_FILE', logging.file))
+        : '',
+      slowRequestMs: envOr('LOG_SLOW_REQUEST_MS', logging.slowRequestMs),
     },
   };
   if (!raw.database.url) raw.database.url = buildDatabaseUrl(raw.database);

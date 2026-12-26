@@ -86,3 +86,6 @@ admin:
 
 logging:
   level: info
+  # 留空只写 stdout；填写路径（相对仓库根或绝对路径）时同时落盘到应用日志文件，与 audit_logs 物理分离
+  file: ''
+  slowRequestMs: 1000

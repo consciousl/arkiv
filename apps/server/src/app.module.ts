@@ -1,11 +1,15 @@
 import { Module, OnApplicationShutdown } from '@nestjs/common';
+import { APP_FILTER } from '@nestjs/core';
 import { ConfigModule } from './config/config.module';
 import { DatabaseModule } from './database/database.module';
+import { GlobalExceptionFilter } from './common/filters/global-exception.filter';
+import { LoggingModule } from './common/logging/logging.module';
 import { HealthModule } from './modules/health/health.module';
 
 /** 应用根模块：后续业务模块按任务号逐个注册进来。 */
 @Module({
-  imports: [ConfigModule, DatabaseModule, HealthModule],
+  imports: [ConfigModule, LoggingModule, DatabaseModule, HealthModule],
+  providers: [{ provide: APP_FILTER, useClass: GlobalExceptionFilter }],
 })
 export class AppModule implements OnApplicationShutdown {
   onApplicationShutdown(): void {

@@ -1,15 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import {
-  ArgumentsHost,
-  Catch,
-  ExceptionFilter,
-  HttpException,
-  HttpStatus,
-  Logger,
-} from '@nestjs/common';
+import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { ERROR_MESSAGES, ErrorCode, getErrorMessage } from '@arkiv/shared';
 import { AppError } from '../errors/app-error';
+import { AppLoggerService } from '../logging/app-logger.service';
+import { safeUrl } from '../logging/safe-url';
 
 interface ResolvedError {
   status: number;
@@ -18,18 +13,6 @@ interface ResolvedError {
   /** 仅写服务器日志，绝不进入响应体 */
   stack?: string;
   cause?: unknown;
-}
-
-function safeUrl(url: string): string {
-  try {
-    const parsed = new URL(url, 'http://localhost');
-    for (const key of [...parsed.searchParams.keys()]) {
-      if (/pass|token|secret|key/i.test(key)) parsed.searchParams.set(key, '<redacted>');
-    }
-    return `${parsed.pathname}${parsed.search}`;
-  } catch {
-    return '<invalid-url>';
-  }
 }
 
 function resolveError(exception: unknown): ResolvedError {
@@ -111,14 +94,13 @@ function resolveError(exception: unknown): ResolvedError {
 }
 
 /**
- * 全局异常过滤器（T-2.1 / §6.2 / §6.4）：
+ * 全局异常过滤器（T-2.1 / T-2.2 / §6.2 / §6.4）：
  * - 响应体只包含 { code, message, data: null }，绝不泄露堆栈、SQL 或磁盘路径
- * - 堆栈、内部原因写入结构化服务端日志，便于按 requestId 定位
- * - T-2.2 接入 pino 后把日志输出替换为结构化日志器
+ * - 堆栈与内部原因经 pino 写结构化应用日志，携带 requestId 与 uploadId（若链路已绑定）
  */
 @Catch()
 export class GlobalExceptionFilter implements ExceptionFilter {
-  private readonly logger = new Logger(GlobalExceptionFilter.name);
+  constructor(private readonly logger: AppLoggerService) {}
 
   catch(exception: unknown, host: ArgumentsHost): void {
     const ctx = host.switchToHttp();
@@ -128,6 +110,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       originalUrl?: string;
       url?: string;
       headers?: Record<string, string | undefined>;
+      log?: ReturnType<AppLoggerService['child']>;
     }>();
     const response = ctx.getResponse<{
       status: (code: number) => { json: (body: unknown) => void };
@@ -145,12 +128,9 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       stack: resolved.stack,
       cause: resolved.cause instanceof Error ? resolved.cause.message : resolved.cause,
     };
-
-    if (resolved.status >= 500) {
-      this.logger.error(JSON.stringify(logEntry));
-    } else {
-      this.logger.warn(JSON.stringify(logEntry));
-    }
+    const log = request.log ?? this.logger.child({ requestId });
+    if (resolved.status >= 500) log.error(logEntry, 'http.exception');
+    else log.warn(logEntry, 'http.exception');
 
     response.status(resolved.status).json({
       code: resolved.code,

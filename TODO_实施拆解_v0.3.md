@@ -164,9 +164,10 @@
   - 📌 实现（2026-12-26）：`packages/shared/src/errors.ts` 补齐业务错误码（保留原码值，新增 `INVALID_CHUNK/TASK_EXPIRED/TASK_CONFLICT/INVALID_CREDENTIALS/RESOURCE_NOT_FOUND/405/409/413/429`）、中文提示与 `getErrorMessage`；`common/errors/app-error.ts` 提供 `AppError` + 错误码→HTTP 状态映射与静态工厂；`common/responses/api-response.ts` 提供 `ok()`；`GlobalExceptionFilter` 处理 `AppError` / `HttpException` / Prisma `P2002`/`P2025` / 未知异常，响应仅 `{ code, message, data: null }`，堆栈与内部原因写 `http.exception` 结构化日志（URL 敏感参数脱敏）。
   - ✅ 完成标准：故意抛异常时前端拿到的是错误码 + 中文提示，日志里才有堆栈（已验：8 类临时测试接口覆盖成功、业务异常、带内部原因异常、普通 Error、413/429/404、Prisma P2002；响应均只含安全文案，无堆栈/SQL/磁盘路径；服务端日志含 `http.exception`、requestId、堆栈与原因）。
 
-- [ ] **T-2.2 pino 结构化应用日志** · 映射 `FR-63 / §6.4` · 依赖 `T-0.6` · 规模 M
+- [x] **T-2.2 pino 结构化应用日志** · 映射 `FR-63 / §6.4` · 依赖 `T-0.6` · 规模 M
   - JSON 结构化日志：request id、耗时、状态码、错误、慢请求、上传任务异常；日志级别配置化；与操作日志（`audit_logs`）**物理与用途分离**。
-  - ✅ 完成标准：制造一次分片异常，可从应用日志按 upload_id 定位完整链路。
+  - 📌 实现（2026-12-26）：安装 `pino@10.4.0`；`common/logging/app-logger.service.ts`（全局 `LoggingModule`，级别 `LOG_LEVEL`、可选 `LOG_FILE` 落盘、`LOG_SLOW_REQUEST_MS` 慢请求阈值、pino redact 脱敏 cookie/password/DATABASE_URL、`forUploadTask(uploadId)` 绑定任务链路）；`RequestLogInterceptor` 分配/透传 requestId 并回写 `X-Request-Id`、写入 `req.log`、记录 `http.request` 与 `http.slow_request`；`GlobalExceptionFilter` 改为注入 `AppLoggerService` 经 `APP_FILTER` 注册，异常日志携带 requestId 与 uploadId；`DatabaseService` 慢查询日志改走 pino（消除 T-1.8 遗留）。配置增补 `LOG_FILE` / `LOG_SLOW_REQUEST_MS`。
+  - ✅ 完成标准：制造一次分片异常，可从应用日志按 upload_id 定位完整链路（已验：模拟分片缺失异常，`uploadId` 串联 `upload.chunk_received` / `upload.chunk_missing` / `http.exception`（含堆栈）共 3 条日志，且 requestId 与响应头一致；`/health` 请求日志含状态码、耗时、慢请求告警与敏感 query 脱敏；`LOG_LEVEL=error` 过滤 info 生效；`npm run verify` 全绿）。
 
 - [ ] **T-2.3 会话服务（会话状态落 MySQL）** · 映射 `FR-02/03 / §7 会话 / §6.5 无状态会话` · 依赖 `T-1.4, T-1.8` · 规模 L
   - 随机令牌（服务端只存哈希）、可失效、闲置超时默认 8h 配置化、过期会话清理；会话不依赖单机内存业务状态，进程重启后仍可校验；上传任务状态同样落 MySQL 以便重启续传。
@@ -877,3 +878,4 @@
 | T-1.7 | 2026-12-26 | `seed.ts` 落地首个超管（bcrypt `$2b$12$` + `must_change_password=true`），幂等与失败路径实测通过。**依赖偏差**：T-3.1 未做，bcrypt 算法/成本与后续 T-3.1 保持一致 |
 | T-1.8 | 2026-12-26 | `DatabaseService` + `TransactionRunner` 落地，连接池/慢查询/事务原子性探针通过；`check:layers` 增补禁止 `new PrismaClient`；阶段 1 完成 |
 | T-2.1 | 2026-12-26 | 共享业务错误码扩展 + `AppError` + `ok()` + 全局异常过滤器（含 Prisma 错误映射与日志/响应分离）；8 类异常端到端探针全通过 |
+| T-2.2 | 2026-12-26 | pino 结构化应用日志 + requestId 贯穿 + 脱敏 + 慢请求/慢查询 + upload_id 链路追踪；`APP_FILTER` 注入化，`DatabaseService` 慢查询接入 pino |
