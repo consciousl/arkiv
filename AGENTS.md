@@ -23,6 +23,7 @@
 - T-1.5 已落地：`scripts/check-indexes.mjs` + `check:indexes` 逐条核对 §6.1 索引（唯一性、复合列顺序、前缀长度）与 InnoDB/utf8mb4，并以隔离探针做并发重复分片/重复任务 `ER_DUP_ENTRY` 验证；不在 `verify` 中（新克隆无数据库时不阻断）。
 - T-1.6 已落地：`prisma/migrations/20261226000000_init/{migration.sql,rollback.sql}` + `migration_lock.toml` 入库；`scripts/run-prisma.mjs` 加载根 `.env` 并组装 `DATABASE_URL`；根脚本 `migrate` / `migrate:status` / `migrate:rollback`（默认 dry-run，`--confirm` 执行，`--all` 全回滚）/ `migrate:reset`（回滚全部 + 兜底清理 + 重新迁移 + `check:indexes`）。迁移版本由 `_prisma_migrations` 记录；回滚/重建会删除业务数据，仅限本地开发并需显式 `--confirm`。
 - T-1.7 已落地：`apps/server/src/database/seed.ts` 用 `bcryptjs` + `config.admin.passwordHashRounds` 创建首个 `SUPER_ADMIN`（`must_change_password=true`），幂等且明文密码不落日志。**依赖偏差**：T-3.1 尚未实现，后续密码哈希/校验须沿用 `bcryptjs` 与同一成本参数，不要引入第二套算法。
+- T-1.8 已落地：`apps/server/src/database/database.service.ts`（`DatabaseService` 注入 `connection_limit=DB_POOL_SIZE`、Prisma query 事件慢查询日志 `DB_SLOW_QUERY_MS`、不记录 params、`onSlowQuery` 入口、优雅关闭）与 `transaction.util.ts`（`TransactionRunner.run` 统一事务，超时 `DB_TRANSACTION_TIMEOUT_MS`）；`DatabaseModule` 为 `@Global()` 并挂入 `AppModule`。业务模块一律注入 `DatabaseService`/`TransactionRunner`，不得自建 `PrismaClient` 或写 SQL（分层脚本已强制）。
 - 仍**不要假设存在** `prisma/schema.prisma` 或真实应用源码；按 `TODO_实施拆解_v0.3.md` 阶段 0 继续推进。
 - `.workbuddy/` 是 WorkBuddy 的项目内部记忆目录，已被 `.gitignore` 忽略，**不属于仓库内容、不要读取其中内容作为需求依据、也不要提交**。
 

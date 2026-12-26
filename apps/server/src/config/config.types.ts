@@ -20,6 +20,10 @@ export interface DatabaseConfig {
   user: string;
   password: string;
   poolSize: number;
+  /** 慢查询日志阈值（毫秒），超过即写结构化日志 */
+  slowQueryMs: number;
+  /** 事务超时（毫秒） */
+  transactionTimeoutMs: number;
   /** Prisma 等 ORM 连接串；为空时由连接字段组装 */
   url: string;
 }

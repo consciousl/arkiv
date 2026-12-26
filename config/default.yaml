@@ -21,6 +21,8 @@ database:
   user: arkiv
   password: CHANGE_ME
   poolSize: 10
+  slowQueryMs: 200
+  transactionTimeoutMs: 30000
   # 可选 ORM 连接串覆盖；为空时由 host/port/name/user/password 组装
   url: ''
 

@@ -73,7 +73,7 @@ config/                                                 配置文件
 
 ## 快速开始
 
-**现阶段（阶段 1 进行中）**：已有 npm workspaces、TS strict / ESLint / Prettier 基线、`config/default.yaml` + `.env.example` 全量配置清单、MySQL 连通与索引校验脚本、忽略规则与敏感信息检查、**Vite + React + AntD 中文前端骨架**（路由 / Layout / 统一请求封装 / 401 跳登录）、**NestJS 后端骨架**（统一 `api` 前缀、全局 pipes/filters/interceptors 挂载点、优雅关闭、`/health`）、**`@arkiv/shared` 共享类型与常量**，以及 **Prisma 5 表数据模型与可重复执行/可回滚的迁移脚本**。`npm install` 后可用 `npm run dev`（一条命令并行拉起前后端：后端 3000、前端 5173；Vite proxy 转发 `/api` 与 `/health`）、`npm run verify`、`npm run build`、`npm run migrate`、`npm run check:db`、`npm run check:indexes`。typecheck / lint / 格式检查、分层与敏感信息检查、三包构建、`/health`、`check:db`、`check:indexes`、迁移与首个超管 seed 均为真实校验；仅三包 `test` 仍是标注 T-14.1 的占位。
+**现阶段（阶段 1 完成，进入阶段 2）**：已有 npm workspaces、TS strict / ESLint / Prettier 基线、`config/default.yaml` + `.env.example` 全量配置清单、MySQL 连通与索引校验脚本、忽略规则与敏感信息检查、**Vite + React + AntD 中文前端骨架**（路由 / Layout / 统一请求封装 / 401 跳登录）、**NestJS 后端骨架**（统一 `api` 前缀、全局 pipes/filters/interceptors 挂载点、优雅关闭、`/health`）、**`@arkiv/shared` 共享类型与常量**，以及 **Prisma 5 表数据模型与可重复执行/可回滚的迁移脚本**。`npm install` 后可用 `npm run dev`（一条命令并行拉起前后端：后端 3000、前端 5173；Vite proxy 转发 `/api` 与 `/health`）、`npm run verify`、`npm run build`、`npm run migrate`、`npm run check:db`、`npm run check:indexes`。typecheck / lint / 格式检查、分层与敏感信息检查、三包构建、`/health`、`check:db`、`check:indexes`、迁移与首个超管 seed 均为真实校验；仅三包 `test` 仍是标注 T-14.1 的占位。
 
 **后续实现阶段**（从 TODO 阶段 0 起逐步具备，命令以届时仓库为准）：
 

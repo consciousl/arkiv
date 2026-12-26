@@ -73,6 +73,8 @@ export function loadAppConfig(): AppConfig {
       user: envOr('DB_USER', db.user),
       password: envOr('DB_PASSWORD', db.password),
       poolSize: envOr('DB_POOL_SIZE', db.poolSize),
+      slowQueryMs: envOr('DB_SLOW_QUERY_MS', db.slowQueryMs),
+      transactionTimeoutMs: envOr('DB_TRANSACTION_TIMEOUT_MS', db.transactionTimeoutMs),
       url: envOr('DATABASE_URL', db.url ?? ''),
     },
     upload: {

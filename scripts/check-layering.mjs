@@ -26,6 +26,10 @@ const RULES = [
         why: '业务模块不得直接写 SQL，请走 database/',
       },
       {
+        re: /\bnew\s+PrismaClient\b/,
+        why: '业务模块不得自行创建数据库客户端，请注入 database/ 的 DatabaseService',
+      },
+      {
         re: /\b(?:createReadStream|createWriteStream|readFileSync|writeFileSync|unlinkSync|rmSync|mkdirSync)\b/,
         why: '业务模块不得直接操作文件系统，请走 storage/',
       },

@@ -11,6 +11,7 @@
 import bcrypt from 'bcryptjs';
 import { PrismaClient, UserRole, UserStatus } from '@prisma/client';
 import { loadAppConfig } from '../config/config-loader';
+import { withConnectionLimit } from './database.service';
 
 async function main(): Promise<void> {
   const config = loadAppConfig();
@@ -23,7 +24,11 @@ async function main(): Promise<void> {
   }
 
   const prisma = new PrismaClient({
-    datasources: { db: { url: config.database.url } },
+    datasources: {
+      db: {
+        url: withConnectionLimit(config.database.url, config.database.poolSize),
+      },
+    },
   });
   try {
     const existingSuperAdmin = await prisma.user.findFirst({

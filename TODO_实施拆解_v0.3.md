@@ -146,9 +146,10 @@
   - ⚠️ **依赖偏差（已记录）**：T-3.1（密码不可逆哈希与策略）尚未实现；本任务先用 `bcryptjs` + 配置中的哈希成本落地 seed，T-3.1 沿用同一算法与成本参数并补齐密码强度策略与恒定时间校验，避免两套哈希逻辑。
   - ✅ 完成标准：空库执行 seed 后可用初始账号登录，且被提示修改密码（已验：两次 `npm run seed` 首次创建、二次幂等跳过；库中 `$2b$12$` 哈希且 `bcrypt.compare` 通过、`must_change_password=1`、输出无明文密码；`ADMIN_INITIAL_PASSWORD=CHANGE_ME` 失败退出 1。登录接口与首次登录改密提示待 T-3.2 / T-3.4 接入）。
 
-- [ ] **T-1.8 连接池与数据访问层封装** · 映射 `§6.1 连接 / §6.4 代码分层` · 依赖 `T-1.6` · 规模 M
+- [x] **T-1.8 连接池与数据访问层封装** · 映射 `§6.1 连接 / §6.4 代码分层` · 依赖 `T-1.6` · 规模 M
   - 连接池大小配置化、参数化查询 / ORM（禁止字符串拼接 SQL）；提供统一事务工具（合并写 resources + 清理上传任务共用一个事务）。
-  - ✅ 完成标准：业务代码无裸 SQL 拼接；并发下连接池不耗尽，有慢查询日志入口。
+  - 📌 实现（2026-12-26）：`database/database.service.ts`（`DatabaseService` 全局注入，`withConnectionLimit` 把 `DB_POOL_SIZE` 注入 Prisma `connection_limit`，`$on('query')` 超过 `DB_SLOW_QUERY_MS` 写结构化慢查询日志且不记录绑定参数，提供 `onSlowQuery` 监听入口供 T-2.6 pino 接入，`onApplicationShutdown` 断开连接）；`database/transaction.util.ts`（`TransactionRunner.run` 统一 `ReadCommitted` 事务并应用 `DB_TRANSACTION_TIMEOUT_MS`）；`DatabaseModule` 全局注册并挂入 `AppModule`；`config/default.yaml` 与 `.env.example` 增补 `DB_SLOW_QUERY_MS` / `DB_TRANSACTION_TIMEOUT_MS`；`scripts/check-layering.mjs` 新增禁止 `modules/` 内 `new PrismaClient`。`seed.ts` 复用 `withConnectionLimit`。
+  - ✅ 完成标准：业务代码无裸 SQL 拼接；并发下连接池不耗尽，有慢查询日志入口（已验：`DB_POOL_SIZE=3` 下 30 个并发事务全部完成；慢查询监听与结构化日志触发且无密码泄露；事务异常回滚无残留行、合并写 resources + 清理任务原子性通过；`check:layers` 正向与反向探针通过；`npm run verify` 全绿）。
 
 ---
 
@@ -873,3 +874,4 @@
 | T-1.5 | 2026-12-26 | 初始 DDL 应用到本机库，`npm run check:indexes` 逐条核对 10 个索引与并发唯一约束探针全通过；迁移文件与回滚留给 T-1.6 |
 | T-1.6 | 2026-12-26 | 迁移入库 + deploy/status/rollback/reset 脚本化；重复迁移幂等、回滚后重建与索引校验全通过 |
 | T-1.7 | 2026-12-26 | `seed.ts` 落地首个超管（bcrypt `$2b$12$` + `must_change_password=true`），幂等与失败路径实测通过。**依赖偏差**：T-3.1 未做，bcrypt 算法/成本与后续 T-3.1 保持一致 |
+| T-1.8 | 2026-12-26 | `DatabaseService` + `TransactionRunner` 落地，连接池/慢查询/事务原子性探针通过；`check:layers` 增补禁止 `new PrismaClient`；阶段 1 完成 |

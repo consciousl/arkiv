@@ -60,6 +60,8 @@ const schema = z
       user: z.string().min(1, 'MySQL 用户不能为空'),
       password: z.string().min(1, 'MySQL 密码不能为空'),
       poolSize: intFromEnv('连接池大小必须 ≥ 1'),
+      slowQueryMs: numFromEnv('慢查询阈值必须 ≥ 1 毫秒'),
+      transactionTimeoutMs: intFromEnv('事务超时必须 ≥ 1 毫秒'),
       url: z.string(),
     }),
     upload: z.object({
