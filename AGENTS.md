@@ -19,6 +19,7 @@
 - T-1.1 已落地：`config/default.yaml`（附录 E 全量默认值）+ `apps/server/src/config/{config.types,config-loader}.ts`（`.env`/进程环境变量覆盖、存储路径绝对化、数据库连接串组装）+ `.env.example` 全量 30 键覆盖；`main.ts`、`database-probe.ts`、`check-db.mjs` 统一读配置，不再硬编码端口/前缀/连接信息。`config/` 为最底层，不得反向依赖 `database/`、`storage/`、`modules/`。
 - T-1.2 已落地：`apps/server/src/config/config.schema.ts`（zod 4）在启动阶段一次性校验类型/范围/枚举与交叉约束（分片 1～20MB、上限 > 阈值、请求体限制 ≥ 上限、存储根与分片临时目录分离不嵌套）；`main.ts` 捕获校验错误打印具体字段并退出 1。`CHANGE_ME` 占位密码仅告警不阻断本地开发启动，凭据到位后复验。
 - T-1.3 已落地：全局 `ConfigModule` + `AppConfigService`（只读、深度冻结的 `AppConfig` 与分组 getter），`AppModule` 注册；`database/database-probe.ts` 改为 `@Injectable() DatabaseProbe` 注入配置服务并经 `DatabaseModule` 提供给 `HealthModule`。后续业务模块统一注入 `AppConfigService`，不直接调用 `loadAppConfig()`；`main.ts` 仅保留启动前读取端口/前缀的底层入口。
+- T-1.4 已落地：`prisma/schema.prisma` 定义 `users`/`resources`/`audit_logs`/`upload_tasks`/`upload_chunks` 5 表（附录 C 字段 + 附录 §6.1 索引/唯一约束草案，`resources.group_id` 预留不启用，路径字段只存相对路径）；`prisma@6.19.3` / `@prisma/client@6.19.3`；根脚本 `prisma:validate` / `prisma:generate` 与 `scripts/validate-prisma.mjs`（无 `.env` 时用占位 `DATABASE_URL` 做纯 schema 校验，已纳入 `verify`）。**依赖偏差**：T-0.4 凭据未到位，迁移与 `SHOW INDEX` 实测待补。
 - 仍**不要假设存在** `prisma/schema.prisma` 或真实应用源码；按 `TODO_实施拆解_v0.3.md` 阶段 0 继续推进。
 - `.workbuddy/` 是 WorkBuddy 的项目内部记忆目录，已被 `.gitignore` 忽略，**不属于仓库内容、不要读取其中内容作为需求依据、也不要提交**。
 

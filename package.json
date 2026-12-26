@@ -28,7 +28,9 @@
     "check:layers": "node scripts/check-layering.mjs",
     "check:sensitive": "node scripts/check-sensitive.mjs",
     "check:db": "node scripts/check-db.mjs",
-    "verify": "npm run build -w @arkiv/shared && npm run check:layers && npm run check:sensitive && npm run typecheck && npm run lint && npm run test"
+    "prisma:validate": "node scripts/validate-prisma.mjs validate",
+    "prisma:generate": "node scripts/validate-prisma.mjs generate",
+    "verify": "npm run build -w @arkiv/shared && npm run check:layers && npm run check:sensitive && npm run prisma:validate && npm run typecheck && npm run lint && npm run test"
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",

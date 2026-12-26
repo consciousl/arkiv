@@ -123,10 +123,12 @@
   - 📌 实现（2026-12-26）：新增 `apps/server/src/config/config.service.ts`（`AppConfigService` 注入即用、深度冻结的只读 `AppConfig` 与 8 个分组 getter）与 `config.module.ts`（`@Global()`）；`app.module.ts` 注册 `ConfigModule`；`database/database-probe.ts` 改为 `@Injectable() DatabaseProbe` 注入 `AppConfigService`，经 `DatabaseModule` 提供给 `HealthModule`/`HealthService`；`main.ts` 保留 `loadAppConfig()` 作为 Nest 启动前的端口/前缀入口。
   - ✅ 完成标准：改端口、存储路径、分片大小后重启即生效（已验：覆盖 `SERVER_PORT`/`STORAGE_ROOT`/`UPLOAD_CHUNK_SIZE_BYTES`/`UPLOAD_CHUNK_CONCURRENCY`/`DB_POOL_SIZE` 后 `AppConfigService` 注入值正确且深度冻结，严格模式写入抛 TypeError；覆盖端口 3108 启动 `/health` 200；`npm run verify` 全绿）。
 
-- [ ] **T-1.4 Prisma schema：5 张表** · 映射 `§0.3 数据模型 / §6.1` · 依赖 `T-0.4` · 规模 L
+- [x] **T-1.4 Prisma schema：5 张表** · 映射 `§0.3 数据模型 / §6.1` · 依赖 `T-0.4` · 规模 L
   - `users`、`resources`、`audit_logs`、`upload_tasks`、`upload_chunks`，字段草案见附录 C；`resources` 预留 `group_id`（Q2 模型预留，本版不启用）；数据库只存**相对路径**。
   - 关键字段：`upload_tasks` 含 uploader_id、file_key、状态、目标相对路径、总分片数、chunk_size、整体摘要、expires_at；`upload_chunks` 含 upload_id、chunk_index、size、hash、相对路径、created_at。
-  - ✅ 完成标准：`prisma validate` 通过，字段能支撑 §5.5 五个接口与 §5.3 全部异常场景。
+  - 📌 实现（2026-12-26）：`prisma/schema.prisma` 落地 5 张表 + 4 个枚举（UserRole / UserStatus / AuditResult / UploadTaskStatus），字段按附录 C 并附 §6.1 索引与唯一约束草案；所有路径字段存相对路径；安装 `prisma@6.19.3` / `@prisma/client@6.19.3`；新增根脚本 `prisma:validate`、`prisma:generate` 与跨环境 `scripts/validate-prisma.mjs`（纳入 `verify`）。
+  - ⚠️ **依赖偏差（已记录）**：T-1.4 标注依赖 T-0.4；缺 MySQL 凭据不影响 schema 定义与校验，本任务先落地并验证 `prisma validate` / `prisma generate`，实际迁移与 `SHOW INDEX` 核对留待凭据到位后（T-1.5/T-1.6）。
+  - ✅ 完成标准：`prisma validate` 通过，字段能支撑 §5.5 五个接口与 §5.3 全部异常场景（已验：附录 C 全字段与索引约束核对通过、`prisma validate` 与 `prisma generate` 成功、生成客户端含 5 个模型、`npm run verify` 全绿）。
 
 - [ ] **T-1.5 索引与唯一约束** · 映射 `§6.1 索引` · 依赖 `T-1.4` · 规模 M
   - `resources`: uploader_id、created_at、`original_name`(前缀)、`file_key`(唯一，秒传用)；`audit_logs`: created_at、user_id、action；`upload_tasks`: `uploader_id + file_key`(唯一)、expires_at；`upload_chunks`: `upload_id + chunk_index`(唯一)。
@@ -862,3 +864,4 @@
 | T-1.1 | 2026-12-26 | `config/default.yaml` + 类型化 `config-loader` + `.env.example` 全量覆盖（30 键），主程序/探测/检查脚本统一读配置；默认与覆盖探针通过。范围校验待 T-1.2，只读服务待 T-1.3 |
 | T-1.2 | 2026-12-26 | zod 4 配置 schema + 启动阶段一次性校验（含 6 类交叉约束），14 组正反例与非法启动探针通过；`CHANGE_ME` 占位密码暂为告警不阻断本地启动 |
 | T-1.3 | 2026-12-26 | 全局 `ConfigModule` + 深度冻结只读 `AppConfigService`，`DatabaseProbe` 改为注入配置服务；覆盖重启与只读探针通过 |
+| T-1.4 | 2026-12-26 | `prisma/schema.prisma` 5 表 + 4 枚举落地，`prisma validate` / `prisma generate` 与 `verify` 全绿。**依赖偏差**：T-0.4 凭据未到位，实库迁移与 `SHOW INDEX` 待补 |
