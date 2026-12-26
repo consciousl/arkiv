@@ -83,7 +83,8 @@ const schema = z
       ),
     }),
     session: z.object({
-      idleHours: numFromEnv('会话闲置时长必须 ≥ 1 小时'),
+      idleHours: numFromEnv('会话闲置时长必须 ≥ 0.01 小时', 0.01),
+      cleanupIntervalMinutes: intFromEnv('过期会话清理间隔必须 ≥ 1 分钟'),
       cookieName: z.string().min(1, '会话 cookie 名称不能为空'),
       sameSite: z.enum(['lax', 'strict', 'none']),
       secure: bool,

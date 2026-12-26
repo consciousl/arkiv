@@ -169,9 +169,10 @@
   - 📌 实现（2026-12-26）：安装 `pino@10.4.0`；`common/logging/app-logger.service.ts`（全局 `LoggingModule`，级别 `LOG_LEVEL`、可选 `LOG_FILE` 落盘、`LOG_SLOW_REQUEST_MS` 慢请求阈值、pino redact 脱敏 cookie/password/DATABASE_URL、`forUploadTask(uploadId)` 绑定任务链路）；`RequestLogInterceptor` 分配/透传 requestId 并回写 `X-Request-Id`、写入 `req.log`、记录 `http.request` 与 `http.slow_request`；`GlobalExceptionFilter` 改为注入 `AppLoggerService` 经 `APP_FILTER` 注册，异常日志携带 requestId 与 uploadId；`DatabaseService` 慢查询日志改走 pino（消除 T-1.8 遗留）。配置增补 `LOG_FILE` / `LOG_SLOW_REQUEST_MS`。
   - ✅ 完成标准：制造一次分片异常，可从应用日志按 upload_id 定位完整链路（已验：模拟分片缺失异常，`uploadId` 串联 `upload.chunk_received` / `upload.chunk_missing` / `http.exception`（含堆栈）共 3 条日志，且 requestId 与响应头一致；`/health` 请求日志含状态码、耗时、慢请求告警与敏感 query 脱敏；`LOG_LEVEL=error` 过滤 info 生效；`npm run verify` 全绿）。
 
-- [ ] **T-2.3 会话服务（会话状态落 MySQL）** · 映射 `FR-02/03 / §7 会话 / §6.5 无状态会话` · 依赖 `T-1.4, T-1.8` · 规模 L
+- [x] **T-2.3 会话服务（会话状态落 MySQL）** · 映射 `FR-02/03 / §7 会话 / §6.5 无状态会话` · 依赖 `T-1.4, T-1.8` · 规模 L
   - 随机令牌（服务端只存哈希）、可失效、闲置超时默认 8h 配置化、过期会话清理；会话不依赖单机内存业务状态，进程重启后仍可校验；上传任务状态同样落 MySQL 以便重启续传。
-  - ✅ 完成标准：重启服务后未过期会话仍有效；调小闲置时长后超时即失效。
+  - 📌 实现（2026-12-26）：`prisma/schema.prisma` 增补第 6 张表 `sessions`（`token_hash` 唯一、`user_id`/`expires_at` 索引、外键 `onDelete: Cascade`），新增迁移 `20261226010000_add_sessions/{migration.sql,rollback.sql}` 并同步 `check-indexes`；`common/session/session.service.ts` + 全局 `SessionModule`：256 位随机令牌、服务端只存 SHA-256 哈希、滑动闲置续期（`SESSION_IDLE_HOURS`，默认 8h，下限放宽至 0.01h 便于小规格/测试配置）、`validate` 同时校验用户 `ACTIVE`、`revoke` / `revokeAllForUser` / `cleanupExpired`（`SESSION_CLEANUP_INTERVAL_MINUTES` 定时清理并 `unref`）。
+  - ✅ 完成标准：重启服务后未过期会话仍有效；调小闲置时长后超时即失效（已验：创建/校验身份、进程重启后仍有效、改 `SESSION_IDLE_HOURS=0.01` 且到期后拒绝并清理、`revoke`、按用户批量撤销、过期清理、停用用户会话拒绝全部通过；`npm run check:indexes` 与 `npm run verify` 全绿）。
 
 - [ ] **T-2.4 认证守卫 + 签名 Cookie** · 映射 `FR-02 / §6.2` · 依赖 `T-2.3` · 规模 M
   - httpOnly + SameSite + 签名 cookie；守卫统一校验会话；未登录访问**任何页面/接口**均被拦截（前端 401 跳登录页）。
@@ -879,3 +880,4 @@
 | T-1.8 | 2026-12-26 | `DatabaseService` + `TransactionRunner` 落地，连接池/慢查询/事务原子性探针通过；`check:layers` 增补禁止 `new PrismaClient`；阶段 1 完成 |
 | T-2.1 | 2026-12-26 | 共享业务错误码扩展 + `AppError` + `ok()` + 全局异常过滤器（含 Prisma 错误映射与日志/响应分离）；8 类异常端到端探针全通过 |
 | T-2.2 | 2026-12-26 | pino 结构化应用日志 + requestId 贯穿 + 脱敏 + 慢请求/慢查询 + upload_id 链路追踪；`APP_FILTER` 注入化，`DatabaseService` 慢查询接入 pino |
+| T-2.3 | 2026-12-26 | 新增 `sessions` 表与迁移；`SessionService` 落 MySQL、只存令牌哈希、滑动续期、重启有效与过期清理全通过 |

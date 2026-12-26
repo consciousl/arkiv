@@ -92,6 +92,10 @@ export function loadAppConfig(): AppConfig {
     },
     session: {
       idleHours: envOr('SESSION_IDLE_HOURS', session.idleHours),
+      cleanupIntervalMinutes: envOr(
+        'SESSION_CLEANUP_INTERVAL_MINUTES',
+        session.cleanupIntervalMinutes,
+      ),
       cookieName: envOr('SESSION_COOKIE_NAME', session.cookieName),
       sameSite: envOr('SESSION_SAME_SITE', session.sameSite),
       secure: envOr('SESSION_SECURE', session.secure),

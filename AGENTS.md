@@ -26,6 +26,7 @@
 - T-1.8 已落地：`apps/server/src/database/database.service.ts`（`DatabaseService` 注入 `connection_limit=DB_POOL_SIZE`、Prisma query 事件慢查询日志 `DB_SLOW_QUERY_MS`、不记录 params、`onSlowQuery` 入口、优雅关闭）与 `transaction.util.ts`（`TransactionRunner.run` 统一事务，超时 `DB_TRANSACTION_TIMEOUT_MS`）；`DatabaseModule` 为 `@Global()` 并挂入 `AppModule`。业务模块一律注入 `DatabaseService`/`TransactionRunner`，不得自建 `PrismaClient` 或写 SQL（分层脚本已强制）。
 - T-2.1 已落地：`packages/shared/src/errors.ts` 完整业务错误码与 `getErrorMessage`；`common/errors/app-error.ts` 的 `AppError` + HTTP 状态映射；`common/responses/api-response.ts` 的 `ok()`；`GlobalExceptionFilter` 通过 `APP_FILTER` 注入，响应仅 `{ code, message, data: null }`，堆栈/SQL/路径只写服务端日志。
 - T-2.2 已落地：`common/logging/`（`AppLoggerService` 全局 pino JSON 日志、`LoggingModule`、`safeUrl`）；`RequestLogInterceptor` 分配/透传 `requestId`、回写 `X-Request-Id`、写 `req.log`、记录 `http.request`/`http.slow_request`；`LOG_LEVEL` / `LOG_FILE`（默认空=stdout）/ `LOG_SLOW_REQUEST_MS` 配置化；敏感字段由 pino redact 脱敏。应用日志与 `audit_logs` 物理分离。**分片模块约定**：解析出 `upload_id` 后执行 `request.log = appLogger.forUploadTask(uploadId, { requestId: request.id })`，使后续异常日志自动带 `uploadId` 可按任务定位完整链路。
+- T-2.3 已落地：`sessions` 表（第 6 张表，迁移 `20261226010000_add_sessions`）+ 全局 `SessionService`：随机 256 位令牌仅以 SHA-256 哈希落 MySQL、闲置滑动续期 `SESSION_IDLE_HOURS`、主动撤销/批量撤销/定时清理 `SESSION_CLEANUP_INTERVAL_MINUTES`、校验用户 `ACTIVE`。会话状态不依赖单机内存，进程重启仍有效；T-2.4 将在此之上封装签名 cookie 与认证守卫。
 - 仍**不要假设存在** `prisma/schema.prisma` 或真实应用源码；按 `TODO_实施拆解_v0.3.md` 阶段 0 继续推进。
 - `.workbuddy/` 是 WorkBuddy 的项目内部记忆目录，已被 `.gitignore` 忽略，**不属于仓库内容、不要读取其中内容作为需求依据、也不要提交**。
 

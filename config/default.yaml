@@ -67,6 +67,7 @@ upload:
 
 session:
   idleHours: 8
+  cleanupIntervalMinutes: 10
   cookieName: arkiv_session
   sameSite: lax
   secure: false

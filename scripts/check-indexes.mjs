@@ -63,6 +63,11 @@ const EXPECTED_INDEXES = {
       ],
     },
   ],
+  sessions: [
+    { name: 'sessions_user_id_idx', unique: false, columns: [['user_id', null]] },
+    { name: 'sessions_expires_at_idx', unique: false, columns: [['expires_at', null]] },
+    { name: 'sessions_token_hash_key', unique: true, columns: [['token_hash', null]] },
+  ],
 };
 
 let connection;

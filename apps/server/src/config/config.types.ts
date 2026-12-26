@@ -44,6 +44,7 @@ export interface UploadConfig {
 
 export interface SessionConfig {
   idleHours: number;
+  cleanupIntervalMinutes: number;
   cookieName: string;
   sameSite: 'lax' | 'strict' | 'none';
   secure: boolean;
