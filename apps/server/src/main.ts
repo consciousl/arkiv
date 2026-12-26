@@ -8,7 +8,14 @@ import { AppValidationPipe } from './common/pipes/app-validation.pipe';
 import { loadAppConfig } from './config/config-loader';
 
 async function bootstrap(): Promise<void> {
-  const config = loadAppConfig();
+  let config;
+  try {
+    config = loadAppConfig();
+  } catch (err) {
+    // 启动阶段一次性校验，打印具体字段与原因后退出，绝不带病运行
+    console.error(err instanceof Error ? err.message : String(err));
+    process.exit(1);
+  }
   const app = await NestFactory.create(AppModule);
 
   // 统一 API 前缀；/health 按附录 D 保持无前缀，供前端与运维直接探测

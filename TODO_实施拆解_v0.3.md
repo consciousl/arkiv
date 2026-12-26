@@ -113,9 +113,10 @@
   - 📌 实现（2026-12-26）：`config/default.yaml` 落地附录 E 全量默认值（含请求体大小限制、密码哈希成本、cookie 参数、秒传开关、登录/上传/分片限流）；`apps/server/src/config/config.types.ts` + `config-loader.ts` 实现 `.env`/进程环境变量覆盖与路径绝对化、数据库连接串组装；`main.ts`、`database-probe.ts`、`scripts/check-db.mjs` 全部改读配置，删除临时 `common/load-env.ts`；`.env.example` 列出全部 30 个覆盖键。范围与交叉约束校验留待 T-1.2，只读配置服务留待 T-1.3。
   - ✅ 完成标准：附录 E 的配置清单每一项都能从配置读出，代码中无对应硬编码（已验：默认配置断言、30 个 env 覆盖键与 .env.example 一一对应、`SERVER_PORT=3102 API_PREFIX=rest` 启动后 `/health` 200 且 `/api/health` 404、`npm run verify` 全绿）。
 
-- [ ] **T-1.2 配置 schema 校验与启动校验** · 映射 `FR-70 / §6.4` · 依赖 `T-1.1` · 规模 M
+- [x] **T-1.2 配置 schema 校验与启动校验** · 映射 `FR-70 / §6.4` · 依赖 `T-1.1` · 规模 M
   - 用 zod/joi 定义 schema（类型、范围、必填），启动阶段一次性校验：分片大小 1～20MB、并发数 ≥1、路径合法性、上限 > 分片阈值等交叉约束。
-  - ✅ 完成标准：缺失/非法配置时启动失败并打印具体字段与原因，不在运行期才崩。
+  - 📌 实现（2026-12-26）：新增 `apps/server/src/config/config.schema.ts`（zod 4，类型/范围/枚举 + `superRefine` 交叉约束：分片 1～20MB、阈值 ≥ 分片大小、上限 > 阈值、请求体限制 ≥ 上限、并发/重试 ≥1、存储与临时目录绝对路径且相互分离不嵌套）；`config-loader.ts` 合并原始值后交由 `parseAppConfig()` 一次性校验，空字符串环境变量不再回退默认值；`main.ts` 捕获 `ConfigValidationError` 打印具体字段与原因并 `process.exit(1)`；安装 `zod` 依赖。
+  - ✅ 完成标准：缺失/非法配置时启动失败并打印具体字段与原因，不在运行期才崩（已验：14 组正反例全部通过，`SERVER_PORT=0` 启动报 `server.port: Too small: expected number to be >=1` 并退出 1，合法配置启动正常，`npm run verify` 全绿）。
 
 - [ ] **T-1.3 类型化配置服务** · 映射 `FR-70 / §6.5 配置外置` · 依赖 `T-1.2` · 规模 S
   - 提供只读、类型安全的配置访问入口；小规格演示机只改配置即可调低连接池/并发/限流。
@@ -858,3 +859,4 @@
 | T-0.7 | 2026-12-26 | `@arkiv/shared` 共享阈值/白名单/错误码/DTO + 双端构建解析 + Vite `/api`、`/health` proxy + Layout 健康状态展示；构建、校验、代理与渲染探针全通过 |
 | T-0.8 | 2026-12-26 | 忽略规则与敏感信息规范落地：`check:sensitive` 纳入 `verify`，`.env`/存储/日志/残片不入库，静态 URL 猜测实测 404，阶段 0 全部可验任务完成 |
 | T-1.1 | 2026-12-26 | `config/default.yaml` + 类型化 `config-loader` + `.env.example` 全量覆盖（30 键），主程序/探测/检查脚本统一读配置；默认与覆盖探针通过。范围校验待 T-1.2，只读服务待 T-1.3 |
+| T-1.2 | 2026-12-26 | zod 4 配置 schema + 启动阶段一次性校验（含 6 类交叉约束），14 组正反例与非法启动探针通过；`CHANGE_ME` 占位密码暂为告警不阻断本地启动 |
