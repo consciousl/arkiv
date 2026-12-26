@@ -140,9 +140,11 @@
   - 📌 实现（2026-12-26）：`prisma/migrations/20261226000000_init/{migration.sql,rollback.sql}` 与 `migration_lock.toml` 入库；`scripts/run-prisma.mjs` 统一加载 `.env` 并组装 `DATABASE_URL`；根脚本 `migrate` / `migrate:status` / `migrate:rollback`（默认 dry-run，`--confirm` 执行，`--all` 全回滚）/ `migrate:reset`（回滚全部 + 兜底清理 + `migrate deploy` + `check:indexes`）；迁移版本由 Prisma `_prisma_migrations` 表记录。
   - ✅ 完成标准：空库执行两次迁移结果一致；回滚后重建成功，不丢既有表结构定义（已验：`migrate:reset -- --confirm` 重建并 `check:indexes` 全通过；二次 `npm run migrate` 输出 `No pending migrations to apply`；`migrate:rollback -- --confirm` 后仅剩 `_prisma_migrations`，再 `npm run migrate` 重建成功且索引校验全通过）。
 
-- [ ] **T-1.7 初始化脚本：首个超管** · 映射 `§3 超管产生方式 / FR-04` · 依赖 `T-1.6, T-3.1` · 规模 M
+- [x] **T-1.7 初始化脚本：首个超管** · 映射 `§3 超管产生方式 / FR-04` · 依赖 `T-1.6, T-3.1` · 规模 M
   - 读取配置中的初始超管账号，密码哈希后入库；打上「初始密码、首次登录需改密」标记；脚本幂等（已有超管不重复创建）。
-  - ✅ 完成标准：空库执行 seed 后可用初始账号登录，且被提示修改密码。
+  - 📌 实现（2026-12-26）：`apps/server/src/database/seed.ts` 读取 `admin.initialUsername` / `initialPassword` / `passwordHashRounds`，用 `bcryptjs` 哈希（`$2b$12$`）写入 `users`，`role=SUPER_ADMIN`、`status=ACTIVE`、`must_change_password=true`；已有超管则跳过，账号冲突但不是超管则报错；占位或过短密码直接失败；明文密码不落日志与入库文件。根/server `seed` 脚本换成真实命令。
+  - ⚠️ **依赖偏差（已记录）**：T-3.1（密码不可逆哈希与策略）尚未实现；本任务先用 `bcryptjs` + 配置中的哈希成本落地 seed，T-3.1 沿用同一算法与成本参数并补齐密码强度策略与恒定时间校验，避免两套哈希逻辑。
+  - ✅ 完成标准：空库执行 seed 后可用初始账号登录，且被提示修改密码（已验：两次 `npm run seed` 首次创建、二次幂等跳过；库中 `$2b$12$` 哈希且 `bcrypt.compare` 通过、`must_change_password=1`、输出无明文密码；`ADMIN_INITIAL_PASSWORD=CHANGE_ME` 失败退出 1。登录接口与首次登录改密提示待 T-3.2 / T-3.4 接入）。
 
 - [ ] **T-1.8 连接池与数据访问层封装** · 映射 `§6.1 连接 / §6.4 代码分层` · 依赖 `T-1.6` · 规模 M
   - 连接池大小配置化、参数化查询 / ORM（禁止字符串拼接 SQL）；提供统一事务工具（合并写 resources + 清理上传任务共用一个事务）。
@@ -870,3 +872,4 @@
 | T-0.4（收尾） | 2026-12-26 | 凭据到位后建 `arkiv` 库与账号，`npm run check:db` 实测连接成功，`/health` 返回 `db: up`；解除 T-0.4 挂起与 T-0.6 依赖偏差 |
 | T-1.5 | 2026-12-26 | 初始 DDL 应用到本机库，`npm run check:indexes` 逐条核对 10 个索引与并发唯一约束探针全通过；迁移文件与回滚留给 T-1.6 |
 | T-1.6 | 2026-12-26 | 迁移入库 + deploy/status/rollback/reset 脚本化；重复迁移幂等、回滚后重建与索引校验全通过 |
+| T-1.7 | 2026-12-26 | `seed.ts` 落地首个超管（bcrypt `$2b$12$` + `must_change_password=true`），幂等与失败路径实测通过。**依赖偏差**：T-3.1 未做，bcrypt 算法/成本与后续 T-3.1 保持一致 |

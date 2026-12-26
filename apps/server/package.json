@@ -17,13 +17,14 @@
     "test": "echo \"[T-14.1 TODO] @arkiv/server test\"",
     "migrate": "node ../../scripts/run-prisma.mjs migrate deploy",
     "migrate:status": "node ../../scripts/run-prisma.mjs migrate status",
-    "seed": "echo \"[T-1.7 TODO] seed super admin\""
+    "seed": "npm run build && node dist/database/seed.js"
   },
   "dependencies": {
     "@nestjs/common": "12.7.6",
     "@nestjs/core": "12.7.6",
     "@nestjs/platform-express": "12.7.6",
     "@prisma/client": "6.19.3",
+    "bcryptjs": "3.0.3",
     "dotenv": "18.0.10",
     "mysql2": "3.27.0",
     "reflect-metadata": "0.2.2",
