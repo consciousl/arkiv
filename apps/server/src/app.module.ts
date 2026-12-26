@@ -6,6 +6,7 @@ import { GlobalExceptionFilter } from './common/filters/global-exception.filter'
 import { LoggingModule } from './common/logging/logging.module';
 import { RolesGuard } from './common/auth/roles.guard';
 import { SecurityModule } from './common/security/security.module';
+import { RateLimitModule } from './common/rate-limit/rate-limit.module';
 import { AuthGuard } from './common/session/auth.guard';
 import { SessionModule } from './common/session/session.module';
 import { HealthModule } from './modules/health/health.module';
@@ -18,6 +19,7 @@ import { HealthModule } from './modules/health/health.module';
     DatabaseModule,
     SessionModule,
     SecurityModule,
+    RateLimitModule,
     HealthModule,
   ],
   providers: [
