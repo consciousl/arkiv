@@ -4,6 +4,7 @@ import { ConfigModule } from './config/config.module';
 import { DatabaseModule } from './database/database.module';
 import { GlobalExceptionFilter } from './common/filters/global-exception.filter';
 import { LoggingModule } from './common/logging/logging.module';
+import { RolesGuard } from './common/auth/roles.guard';
 import { AuthGuard } from './common/session/auth.guard';
 import { SessionModule } from './common/session/session.module';
 import { HealthModule } from './modules/health/health.module';
@@ -13,7 +14,9 @@ import { HealthModule } from './modules/health/health.module';
   imports: [ConfigModule, LoggingModule, DatabaseModule, SessionModule, HealthModule],
   providers: [
     { provide: APP_FILTER, useClass: GlobalExceptionFilter },
+    // 顺序固定：先认证再判角色，AuthGuard 必须早于 RolesGuard
     { provide: APP_GUARD, useClass: AuthGuard },
+    { provide: APP_GUARD, useClass: RolesGuard },
   ],
 })
 export class AppModule implements OnApplicationShutdown {

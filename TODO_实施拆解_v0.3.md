@@ -179,9 +179,10 @@
   - 📌 实现（2026-12-26）：`config` 与 `.env.example` 增补必填 `SESSION_SECRET`（≥32 位随机值，占位 `CHANGE_ME` 启动即失败）；`SignedCookieService`（HMAC-SHA256 签名 + `timingSafeEqual` 恒定时间比较、`HttpOnly`/`SameSite`/`Path=/`/`Max-Age` 属性与清除）；`SessionAuthService` 统一认证核心；`AuthMiddleware` 在 Express 应用级覆盖全部 `/api/*`（含未注册路由）返回 401，保留 `/health` 公开与 `/storage/*` 404；`AuthGuard` 经 `APP_GUARD` 注册并支持 `@Public()` 元数据（公开 API 路径同时在 `SessionAuthService.isPublicApiPath` 登记）；`/health` 标 `@Public()`。
   - ✅ 完成标准：curl 直接调任意业务接口返回 401；篡改 cookie 签名被拒（已验：`/health` 200、`/api/ping` 与 `/api/unknown-route` 未登录 401、`/storage/probe.txt` 404；有效签名 cookie 200；篡改签名/未签名/错误密钥签名/撤销会话均 401；Set-Cookie 属性检查通过；`SESSION_SECRET=CHANGE_ME` 启动失败并给出具体原因）。
 
-- [ ] **T-2.5 角色守卫与数据归属校验工具** · 映射 `§3 P01～P08 / §3 权限实现要求` · 依赖 `T-2.4` · 规模 M
+- [x] **T-2.5 角色守卫与数据归属校验工具** · 映射 `§3 P01～P08 / §3 权限实现要求` · 依赖 `T-2.4` · 规模 M
   - 角色守卫（超管/子管理员）；归属校验工具用于「删除他人资源」「操作他人 upload_id」等场景；明确前端隐藏按钮**不算**权限控制。
-  - ✅ 完成标准：子管理员直接调删除他人资源、他人上传任务的接口均返回越权错误。
+  - 📌 实现（2026-12-26）：`common/auth/` 增补 `@Roles` / `@SuperAdminOnly` + `RolesGuard`（`APP_GUARD`，顺序在 `AuthGuard` 之后）、`@CurrentSession()` 与归属校验纯函数（`assertSuperAdmin`、`assertResourceDeleteAccess`、`assertUploadTaskOwner`、`assertSelfAccess`）；角色来自会话校验时的实时查库结果。
+  - ✅ 完成标准：子管理员直接调删除他人资源、他人上传任务的接口均返回越权错误（已验：真实超管 + 两名子管理员账号经完整认证链路端到端探针，未登录 401、子管理员 `@SuperAdminOnly` 403、删除他人资源 403、超管删他人资源 200、他人上传任务含超管均 403、本人操作 200、`@CurrentSession` 注入正确；`npm run verify` 全绿）。
 
 - [ ] **T-2.6 CSRF / XSS 防护与请求体大小限制** · 映射 `§6.2` · 依赖 `T-2.4, T-1.3` · 规模 M
   - 同源 + SameSite + CSRF token/双重校验；输出转义与 md 渲染消毒；全局请求体大小与频率限制（阈值配置化），但**分片上传必须走流式解析，不受整包读入内存的中间件影响**。
@@ -883,3 +884,4 @@
 | T-2.2 | 2026-12-26 | pino 结构化应用日志 + requestId 贯穿 + 脱敏 + 慢请求/慢查询 + upload_id 链路追踪；`APP_FILTER` 注入化，`DatabaseService` 慢查询接入 pino |
 | T-2.3 | 2026-12-26 | 新增 `sessions` 表与迁移；`SessionService` 落 MySQL、只存令牌哈希、滑动续期、重启有效与过期清理全通过 |
 | T-2.4 | 2026-12-26 | `SESSION_SECRET` 必填校验 + HMAC 签名 cookie + Express 应用级认证中间件 + 全局 `AuthGuard`；未登录/篡改/撤销全链路 401 实测通过 |
+| T-2.5 | 2026-12-26 | `RolesGuard` + `@Roles`/`@SuperAdminOnly` + `@CurrentSession` + 归属校验工具落地；P04/P05 与上传任务发起人严格校验端到端通过 |
