@@ -62,9 +62,10 @@
   - 📌 进展（2026-12-26）：目录骨架已初始化（25 个 `.gitkeep`，职责见 `AGENTS.md` §1.1）；本功能点新增 `scripts/check-layering.mjs` 静态检查，把「modules 不碰 fs/SQL、底层不反向依赖 modules」固化为可复现校验，并完成正/反例验证，故勾选。阶段 0 工程配置与依赖落地后仍需再跑一次该脚本复核（纳入 T-0.3 校验脚本）。
   - ✅ 完成标准：目录职责清晰，任一层调用方向不反向（路由不直接写 SQL、不直接操作 fs）。
 
-- [ ] **T-0.2 运行时、包管理与根脚本** · 映射 `§7 Node.js LTS 20/22` · 依赖 `T-0.1` · 规模 S
+- [x] **T-0.2 运行时、包管理与根脚本** · 映射 `§7 Node.js LTS 20/22` · 依赖 `T-0.1` · 规模 S
   - 固定 Node LTS（20 或 22）+ 包管理器（pnpm/npm），锁文件入库；根 `package.json` 提供 `dev / build / start / typecheck / lint / test / migrate / seed` 脚本。
-  - ✅ 完成标准：换一台机器按 README 装依赖后可一键 `dev`。
+  - 📌 实现（2026-12-26）：Node 22 LTS + npm 10（`engines` + `.npmrc engine-strict`）；npm workspaces 三包；`package-lock.json` 入库；根脚本 8+3 个，`scripts/dev.mjs` 零依赖并行启动。子包脚本为标注后续任务号的 ASCII 占位，随对应任务替换（避免阶段 0 各任务互相提前实现）。
+  - ✅ 完成标准：换一台机器按 README 装依赖后可一键 `dev`（已验：`npm install` → `npm run dev` / `npm run verify` 全通过）。
 
 - [ ] **T-0.3 TypeScript / lint / format 基线** · 映射 `§6.4 工程质量` · 依赖 `T-0.2` · 规模 S
   - TS strict、路径别名、ESLint + Prettier、`typecheck` 与 `lint` 脚本；提交前可跑。
@@ -841,3 +842,4 @@
 | --- | --- | --- |
 | T-0.1（部分） | 2026-12-26 | 代码目录骨架已初始化（apps/server、apps/web、packages/shared、prisma、scripts、config，25 个 .gitkeep）；**未写源码、未勾选任务**，剩余：工程配置/依赖落地后验证分层调用方向 |
 | T-0.1 | 2026-12-26 | 新增 `scripts/check-layering.mjs` 分层静态检查并正反例验证通过；建立 `docs/handoff/` 按功能点交接体系；同步 AGENTS/README/TODO。遗留：阶段 0 配置依赖落地后复跑分层检查（T-0.3） |
+| T-0.2 | 2026-12-26 | Node 22 + npm workspaces + 锁文件 + 根脚本 + 零依赖 dev.mjs；`npm install`/`npm run dev`/`npm run verify` 实测通过。子包占位脚本按任务号逐步替换 |

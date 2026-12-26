@@ -1,0 +1,13 @@
+{
+  "name": "@arkiv/web",
+  "version": "0.3.0",
+  "private": true,
+  "description": "React + Vite + Ant Design 前端",
+  "scripts": {
+    "dev": "echo \"[T-0.5 TODO] Vite dev server\"",
+    "build": "echo \"[T-0.5 TODO] Vite build\"",
+    "typecheck": "echo \"[T-0.3 TODO] @arkiv/web typecheck\"",
+    "lint": "echo \"[T-0.3 TODO] @arkiv/web lint\"",
+    "test": "echo \"[T-14.1 TODO] @arkiv/web test\""
+  }
+}

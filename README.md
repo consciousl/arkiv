@@ -73,13 +73,13 @@ config/                                                 配置文件
 
 ## 快速开始
 
-**现阶段（文档 + 骨架阶段）**：直接阅读上述文档即可。已有代码目录骨架，但仓库中没有可运行的程序、没有源码，也没有 `package.json`、`.env.example`、`prisma/schema.prisma`。
+**现阶段（阶段 0 实现中）**：已有根 `package.json`（npm workspaces）、`package-lock.json`、`.npmrc` 与根脚本；`npm install` 后可用 `npm run dev`（并行拉起前后端）、`npm run verify`（分层检查 + typecheck + lint + test）。子包的启动/校验脚本目前是标注后续任务号的占位，真实服务在 T-0.5 / T-0.6 落地；`.env.example`、`prisma/schema.prisma` 与应用源码尚未建立。
 
 **后续实现阶段**（从 TODO 阶段 0 起逐步具备，命令以届时仓库为准）：
 
 1. 确认本机 MySQL 8.x 已安装并运行，建库与账号（`utf8mb4` / InnoDB）。
-2. 复制 `.env.example` 为 `.env`，填写 MySQL 连接、端口、存储根路径与分片目录。
-3. 安装依赖、执行迁移与初始化脚本（生成首个超管），启动前后端。
+2. 复制 `.env.example` 为 `.env`，填写 MySQL 连接、端口、存储根路径与分片目录（当前版本尚未提供模板，随 T-0.4 / T-1.1 落地）。
+3. `npm install` → `npm run migrate` → `npm run seed` → `npm run dev`（当前 migrate/seed/dev 为占位，逐步随任务号替换）。
 4. 按 `TODO_实施拆解_v0.3.md` 的任务号推进，逐个勾选并完成文末进度记录表。
 
 验收口径见需求文档 §8 的 15 条，其中大文件专项为 §5.6 / §8.6～8.8。

@@ -1,0 +1,14 @@
+{
+  "name": "@arkiv/shared",
+  "version": "0.3.0",
+  "private": true,
+  "description": "前后端共享 DTO / 类型 / 常量",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "scripts": {
+    "build": "echo \"[T-0.3 TODO] @arkiv/shared has no build output (TS sources referenced via path aliases)\"",
+    "typecheck": "echo \"[T-0.3 TODO] @arkiv/shared typecheck\"",
+    "lint": "echo \"[T-0.3 TODO] @arkiv/shared lint\"",
+    "test": "echo \"[T-14.1 TODO] @arkiv/shared test\""
+  }
+}

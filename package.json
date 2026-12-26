@@ -1,0 +1,29 @@
+{
+  "name": "arkiv",
+  "version": "0.3.0",
+  "private": true,
+  "description": "Arkiv 资源管理系统（monorepo 根）",
+  "engines": {
+    "node": ">=22 <23",
+    "npm": ">=10"
+  },
+  "workspaces": [
+    "packages/shared",
+    "apps/server",
+    "apps/web"
+  ],
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:server": "npm run dev -w @arkiv/server",
+    "dev:web": "npm run dev -w @arkiv/web",
+    "build": "npm run build -w @arkiv/shared && npm run build -w @arkiv/server && npm run build -w @arkiv/web",
+    "start": "npm run start -w @arkiv/server",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "migrate": "npm run migrate -w @arkiv/server",
+    "seed": "npm run seed -w @arkiv/server",
+    "check:layers": "node scripts/check-layering.mjs",
+    "verify": "npm run check:layers && npm run typecheck && npm run lint && npm run test"
+  }
+}

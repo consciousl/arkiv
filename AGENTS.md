@@ -9,7 +9,8 @@
 
 - **当前处于「文档 + 目录骨架 → 阶段 0 实现中」阶段**：代码目录已建好，暂无可运行服务；已有需求文档、实施 TODO、本文件、README、`.gitignore`、目录骨架，以及 `scripts/check-layering.mjs`（分层检查）、`docs/handoff/`（功能点交接文档）。功能点进度以 `TODO_实施拆解_v0.3.md` 勾选与 `docs/handoff/HANDOFF.md` §3 为准。
 - 已初始化 Git：分支 `main`，远端 `git@github.com:consciousl/arkiv.git`（SSH），首个提交 `22108c5 docs: 添加需求文档 v0.3`。
-- 因此：**不要假设存在 `package.json`、`tsconfig.json`、`.env.example`、`prisma/schema.prisma` 或任何 `*.ts` 源码**；需要实现时按 `TODO_实施拆解_v0.3.md` 的阶段 0 继续（T-0.1 的目录部分已完成，工程配置与依赖仍未做）。
+- T-0.2 已落地：根 `package.json`（npm workspaces：`@arkiv/shared`、`@arkiv/server`、`@arkiv/web`）、`package-lock.json`、`.npmrc`（`engine-strict=true`、固定版本）、`scripts/dev.mjs`（零依赖并行启动前后端）、根脚本 `dev/build/start/typecheck/lint/test/migrate/seed/check:layers/verify`。子包脚本目前是**标注后续任务号的 ASCII 占位**，随 T-0.3/T-0.5/T-0.6/T-1.6/T-1.7/T-14.1 逐一替换。
+- 仍**不要假设存在** `tsconfig.json`、`.env.example`、`prisma/schema.prisma` 或任何应用 `*.ts` 源码；按 `TODO_实施拆解_v0.3.md` 阶段 0 继续推进。
 - `.workbuddy/` 是 WorkBuddy 的项目内部记忆目录，已被 `.gitignore` 忽略，**不属于仓库内容、不要读取其中内容作为需求依据、也不要提交**。
 
 ### 1.1 目录骨架（阶段 0 已落地的部分）

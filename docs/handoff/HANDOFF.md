@@ -21,7 +21,8 @@
 | OS / Shell | Windows (win32) / Git Bash；另有 PowerShell 工具 |
 | Node | v22.23.4（LTS 22）；`C:\Users\admin\.workbuddy\binaries\node\versions\22.23.4-6\node.exe` |
 | npm | 10.9.9；registry `https://registry.npmjs.org/`，`npm view` 实测可用 |
-| pnpm | 未安装 → **包管理选 npm workspaces** |
+| pnpm | 未安装 → **包管理已定 npm workspaces**（`packages/shared`、`apps/server`、`apps/web`；`.npmrc` 开 `engine-strict`、`save-exact`；`package-lock.json` 入库） |
+| 根脚本 | `dev / build / start / typecheck / lint / test / migrate / seed / check:layers / verify`；`scripts/dev.mjs` 零依赖并行启动 |
 | MySQL | 本机服务 `MySQL80` Running，`mysql.exe` Ver 8.0.45 for Win64；`127.0.0.1:3306` 通；配置在 `C:\ProgramData\MySQL\MySQL Server 8.0\my.ini` |
 | MySQL root | **需要密码**（空密码 1045），尚未取得，见 §6 已知问题；T-0.4 前需解决 |
 | Git | 2.55.0.windows.3；分支 `main`，远端 `git@github.com:consciousl/arkiv.git`（SSH），`git ls-remote` 实测可用 |
@@ -34,17 +35,18 @@
 | 项 | 值 |
 | --- | --- |
 | 当前阶段 | 阶段 0 · 工程骨架与开发环境 |
-| 最近完成 | T-0.1 仓库结构与模块划分 |
-| 下一个任务 | **T-0.2 运行时、包管理与根脚本** |
-| 已完成功能点 | 1 / 128 |
+| 最近完成 | T-0.2 运行时、包管理与根脚本 |
+| 下一个任务 | **T-0.3 TypeScript / lint / format 基线** |
+| 已完成功能点 | 2 / 128 |
 | 最近提交 | 见下方提交索引 |
-| 交接卡 | `records/T-0.1.md` |
+| 交接卡 | `records/T-0.1.md`、`records/T-0.2.md` |
 
 ### 提交索引（每个功能点一条）
 
 | 任务 | 提交信息 | 交接卡 |
 | --- | --- | --- |
 | T-0.1 | `feat(T-0.1): 固化分层约束检查与交接体系` | `records/T-0.1.md` |
+| T-0.2 | `feat(T-0.2): 固定 Node 与 npm workspaces 根脚本` | `records/T-0.2.md` |
 
 ## 4. 新会话恢复流程（照做即可，不要凭记忆推测）
 
