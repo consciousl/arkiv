@@ -26,6 +26,7 @@
 | 代码基线 | TS 5.9.3 strict + `tsconfig.base.json` 路径别名 `@arkiv/shared`；ESLint 9.39.5 flat config；Prettier 3.10.3；根依赖固定在 `devDependencies`（`.npmrc save-exact`） |
 | 提交前校验 | `npm run verify` = 分层检查 + 三包 typecheck + `eslint .` + `prettier --check` + 三包 test |
 | DB 相关 | `mysql2` / `dotenv` 装在 `@arkiv/server`（workspace 提升至根 node_modules）；`.env.example` 为连接模板；本机 `.env` 已复制模板、密码占位 `CHANGE_ME`（被 gitignore）；`npm run check:db` 为连通检查 |
+| 前端 | Vite 8.4.6 / React 19.3.1 / AntD 6.7.5 / react-router-dom 7.18.8（`@arkiv/web`，`type: module`）；dev 端口 `WEB_PORT`（默认 5173），`npm run build -w @arkiv/web` 可产出静态包 |
 | MySQL | 本机服务 `MySQL80` Running，`mysql.exe` Ver 8.0.45 for Win64；`127.0.0.1:3306` 通；配置在 `C:\ProgramData\MySQL\MySQL Server 8.0\my.ini` |
 | MySQL root | **需要密码**（空密码 1045），尚未取得，见 §6 已知问题；T-0.4 前需解决 |
 | Git | 2.55.0.windows.3；分支 `main`，远端 `git@github.com:consciousl/arkiv.git`（SSH），`git ls-remote` 实测可用 |
@@ -38,12 +39,12 @@
 | 项 | 值 |
 | --- | --- |
 | 当前阶段 | 阶段 0 · 工程骨架与开发环境 |
-| 最近完成 | T-0.4（**部分**：模板/连通脚本/文档已落地）→ 其后先行推进 T-0.5 |
-| 下一个任务 | **T-0.5 前端骨架（Vite + React + AntD）**（只依赖 T-0.1，不依赖 MySQL 凭据） |
-| 挂起任务 | **T-0.4**（待管理员凭据完成建库与连通实测）、**T-0.6**（依赖 T-0.4，`/health` 需数据库状态） |
-| 已完成功能点 | 3 / 128（T-0.4 未勾选，见 §6） |
+| 最近完成 | T-0.5 前端骨架（Vite + React + AntD） |
+| 下一个任务 | **T-0.6 后端骨架（NestJS）**；因 T-0.4 挂起，此任务先行实现但 `/health` 的数据库 `up` 状态需凭据到位后复验（偏差已在 TODO/交接卡记录） |
+| 挂起任务 | **T-0.4**（待管理员凭据完成建库与连通实测） |
+| 已完成功能点 | 4 / 128（T-0.4 未勾选，见 §6） |
 | 最近提交 | 见下方提交索引 |
-| 交接卡 | `records/T-0.1.md` ～ `records/T-0.4.md` |
+| 交接卡 | `records/T-0.1.md` ～ `records/T-0.5.md` |
 
 ### 提交索引（每个功能点一条）
 
@@ -53,6 +54,7 @@
 | T-0.2 | `feat(T-0.2): 固定 Node 与 npm workspaces 根脚本` | `records/T-0.2.md` |
 | T-0.3 | `feat(T-0.3): 落地 TS strict 与 ESLint/Prettier 基线` | `records/T-0.3.md` |
 | T-0.4（部分） | `feat(T-0.4): 落地 .env 模板与 MySQL 连通检查脚本` | `records/T-0.4.md` |
+| T-0.5 | `feat(T-0.5): 落地前端骨架与统一请求封装` | `records/T-0.5.md` |
 
 ## 4. 新会话恢复流程（照做即可，不要凭记忆推测）
 

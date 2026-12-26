@@ -2,12 +2,25 @@
   "name": "@arkiv/web",
   "version": "0.3.0",
   "private": true,
+  "type": "module",
   "description": "React + Vite + Ant Design 前端",
   "scripts": {
-    "dev": "echo \"[T-0.5 TODO] Vite dev server\"",
-    "build": "echo \"[T-0.5 TODO] Vite build\"",
+    "dev": "vite",
+    "build": "vite build",
     "typecheck": "tsc -p tsconfig.json",
     "lint": "eslint src",
     "test": "echo \"[T-14.1 TODO] @arkiv/web test\""
+  },
+  "dependencies": {
+    "antd": "6.7.5",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-router-dom": "7.18.8"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.4.0",
+    "vite": "8.4.6"
   }
 }

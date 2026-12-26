@@ -79,9 +79,10 @@
   - 📌 进展（2026-12-26，**部分完成、暂不勾选**）：本机 MySQL 8.0.45 服务 `MySQL80` 已运行、3306 通；已落地 `.env.example`（连接模板）、`scripts/check-db.mjs` + `npm run check:db`、README 本机建库 SQL 步骤、`mysql2`/`dotenv` 依赖；实测仓库无容器相关文件、无 SQLite 兜底；检查脚本的缺配置/非法端口/认证失败三条路径均给出明确中文提示且不回显密码。**阻塞**：未取得本机 MySQL 管理员凭据（空密码 1045），无法建库/建账号，也无法完成「连接成功」实测，故本任务保持 `- [ ]`。凭据到位后执行 README 步骤 2～4，实测通过再勾选。
   - ✅ 完成标准：应用启动时能连上本机 MySQL 并打印连接成功；**不做 SQLite 兜底**，避免与生产库行为不一致；仓库无容器相关文件。
 
-- [ ] **T-0.5 前端骨架（Vite + React + AntD）** · 映射 `§7 / §6.6 中文界面` · 依赖 `T-0.1` · 规模 M
+- [x] **T-0.5 前端骨架（Vite + React + AntD）** · 映射 `§7 / §6.6 中文界面` · 依赖 `T-0.1` · 规模 M
   - 路由骨架（登录页 / 资源列表 / 预览 / 账号管理 / 操作日志）、全局 Layout、AntD ConfigProvider 中文 locale、统一请求封装（携带 cookie、统一错误处理、401 跳转）。
-  - ✅ 完成标准：能显示中文空壳布局，401 时自动跳登录页。
+  - 📌 实现（2026-12-26）：Vite 8 + React 19 + AntD 6 + react-router-dom 7；`index.html`（zh-CN）、`vite.config.ts`（端口由 `WEB_PORT` 配置化）、`src/main.tsx`（ConfigProvider zhCN）、`src/router/index.tsx`（登录 / 资源列表 / 预览 / 账号管理 / 操作日志 / 404 骨架）、`src/components/layout/MainLayout.tsx`、`src/components/PagePlaceholder.tsx`、5 个中文空壳页、`src/api/client.ts`（cookie + 统一响应/中文错误 + 401 跳登录并带 redirect）。各页面明确标注由哪个后续任务号实现，不提前写业务。
+  - ✅ 完成标准：能显示中文空壳布局，401 时自动跳登录页（已验：dev 服务 `/`、`/resources` 返回中文标题；`request()` 401/成功/业务错误/网络失败四条路径通过；`vite build` 与 `npm run verify` 全绿）。
 
 - [ ] **T-0.6 后端骨架（NestJS）** · 映射 `§7` · 依赖 `T-0.1, T-0.4` · 规模 M
   - 统一 API 前缀、全局 pipes/filters/interceptors 挂载点、模块注册、优雅关闭（SIGTERM 关闭连接池/释放句柄）、`/health` 健康检查。
@@ -847,3 +848,4 @@
 | T-0.2 | 2026-12-26 | Node 22 + npm workspaces + 锁文件 + 根脚本 + 零依赖 dev.mjs；`npm install`/`npm run dev`/`npm run verify` 实测通过。子包占位脚本按任务号逐步替换 |
 | T-0.3 | 2026-12-26 | TS strict + 路径别名 + ESLint 9 flat + Prettier 落地，`npm run verify` 全绿并做反向探针；子包 typecheck/lint 与 shared build 已由占位换成真实命令。遗留：应用源码仍是三处占位 `.ts` |
 | T-0.4（部分） | 2026-12-26 | 本机 MySQL 8.0.45 服务确认；`.env.example`、`scripts/check-db.mjs`、`check:db`、README 建库步骤落地，脚本三条失败路径实测通过，`npm run verify` 全绿。**未勾选**：缺管理员凭据，建库与「连接成功」实测待用户补凭据后完成 |
+| T-0.5 | 2026-12-26 | 前端骨架落地（Vite/React/AntD/路由/Layout/中文 locale/统一请求封装），dev 服务与构建实测通过，401 跳转四条路径通过。遗留：Layout 用户名/登出与前路由守卫待 T-3.4；dev proxy 待 T-0.7；Vite 构建提示单 chunk >500kB（骨架期可接受） |
