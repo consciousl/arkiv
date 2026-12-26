@@ -29,6 +29,14 @@ function extList(value: unknown): unknown {
     .filter(Boolean);
 }
 
+function originList(value: unknown): unknown {
+  if (typeof value !== 'string') return value;
+  return value
+    .split(',')
+    .map((item) => item.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+}
+
 const port = z.number().int().min(1).max(65535);
 const bool = z.preprocess(boolean, z.boolean());
 const intFromEnv = (message: string, min = 1) =>
@@ -107,6 +115,19 @@ const schema = z
       level: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']),
       file: z.string(),
       slowRequestMs: numFromEnv('慢请求阈值必须 ≥ 1 毫秒'),
+    }),
+    security: z.object({
+      csrfEnabled: bool,
+      csrfCookieName: z.string().min(1, 'CSRF cookie 名称不能为空'),
+      csrfHeaderName: z.string().min(1, 'CSRF 请求头名称不能为空'),
+      allowedOrigins: z.preprocess(
+        originList,
+        z.array(
+          z.string().regex(/^https?:\/\/[^/]+$/i, '允许的 Origin 须为 http(s)://host[:port]'),
+        ),
+      ),
+      jsonBodyLimitBytes: intFromEnv('JSON 请求体上限必须大于 0'),
+      formBodyLimitBytes: intFromEnv('表单请求体上限必须大于 0'),
     }),
   })
   .superRefine((cfg, ctx) => {

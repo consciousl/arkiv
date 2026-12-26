@@ -75,6 +75,19 @@ export interface LoggingConfig {
   slowRequestMs: number;
 }
 
+export interface SecurityConfig {
+  /** 同源 + 双重提交 CSRF 校验开关 */
+  csrfEnabled: boolean;
+  csrfCookieName: string;
+  csrfHeaderName: string;
+  /** 额外允许的 Origin（如前端独立域名）；空数组时按请求 Host 判定同源 */
+  allowedOrigins: string[];
+  /** JSON 请求体上限（字节）；超出返回 413 */
+  jsonBodyLimitBytes: number;
+  /** urlencoded 表单请求体上限（字节）；multipart/octet-stream 走流式解析，不受此限 */
+  formBodyLimitBytes: number;
+}
+
 export interface AppConfig {
   server: ServerConfig;
   storage: StorageConfig;
@@ -84,4 +97,5 @@ export interface AppConfig {
   rateLimit: RateLimitConfig;
   admin: AdminConfig;
   logging: LoggingConfig;
+  security: SecurityConfig;
 }

@@ -5,13 +5,21 @@ import { DatabaseModule } from './database/database.module';
 import { GlobalExceptionFilter } from './common/filters/global-exception.filter';
 import { LoggingModule } from './common/logging/logging.module';
 import { RolesGuard } from './common/auth/roles.guard';
+import { SecurityModule } from './common/security/security.module';
 import { AuthGuard } from './common/session/auth.guard';
 import { SessionModule } from './common/session/session.module';
 import { HealthModule } from './modules/health/health.module';
 
 /** 应用根模块：后续业务模块按任务号逐个注册进来。 */
 @Module({
-  imports: [ConfigModule, LoggingModule, DatabaseModule, SessionModule, HealthModule],
+  imports: [
+    ConfigModule,
+    LoggingModule,
+    DatabaseModule,
+    SessionModule,
+    SecurityModule,
+    HealthModule,
+  ],
   providers: [
     { provide: APP_FILTER, useClass: GlobalExceptionFilter },
     // 顺序固定：先认证再判角色，AuthGuard 必须早于 RolesGuard

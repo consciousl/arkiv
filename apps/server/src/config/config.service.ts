@@ -60,4 +60,8 @@ export class AppConfigService {
   get logging(): Readonly<AppConfig['logging']> {
     return this.state.logging;
   }
+
+  get security(): Readonly<AppConfig['security']> {
+    return this.state.security;
+  }
 }

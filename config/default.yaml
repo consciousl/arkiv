@@ -92,3 +92,14 @@ logging:
   # 留空只写 stdout；填写路径（相对仓库根或绝对路径）时同时落盘到应用日志文件，与 audit_logs 物理分离
   file: ''
   slowRequestMs: 1000
+
+security:
+  # 同源检查 + 双重提交 CSRF token（T-2.6 / §6.2）
+  csrfEnabled: true
+  csrfCookieName: arkiv_csrf
+  csrfHeaderName: X-CSRF-Token
+  # 额外允许的 Origin；本版本地开发为空（按请求 Host 判定同源）
+  allowedOrigins: []
+  # JSON / urlencoded 请求体上限（字节）；multipart 直传与分片均走流式解析，不受此限
+  jsonBodyLimitBytes: 1048576
+  formBodyLimitBytes: 65536

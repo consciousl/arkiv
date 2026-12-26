@@ -55,6 +55,7 @@ export function loadAppConfig(): AppConfig {
   const rate = file.rateLimit ?? {};
   const admin = file.admin ?? {};
   const logging = file.logging ?? {};
+  const security = file.security ?? {};
 
   const raw: RawConfig = {
     server: {
@@ -120,6 +121,14 @@ export function loadAppConfig(): AppConfig {
         ? resolvePath(root, envOr('LOG_FILE', logging.file))
         : '',
       slowRequestMs: envOr('LOG_SLOW_REQUEST_MS', logging.slowRequestMs),
+    },
+    security: {
+      csrfEnabled: envOr('CSRF_ENABLED', security.csrfEnabled),
+      csrfCookieName: envOr('CSRF_COOKIE_NAME', security.csrfCookieName),
+      csrfHeaderName: envOr('CSRF_HEADER_NAME', security.csrfHeaderName),
+      allowedOrigins: envOr('CSRF_ALLOWED_ORIGINS', security.allowedOrigins ?? []),
+      jsonBodyLimitBytes: envOr('JSON_BODY_LIMIT_BYTES', security.jsonBodyLimitBytes),
+      formBodyLimitBytes: envOr('FORM_BODY_LIMIT_BYTES', security.formBodyLimitBytes),
     },
   };
   if (!raw.database.url) raw.database.url = buildDatabaseUrl(raw.database);

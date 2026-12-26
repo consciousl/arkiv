@@ -19,8 +19,11 @@ export class SessionAuthService {
   ) {}
 
   isPublicApiPath(method: string, path: string): boolean {
+    const upper = method.toUpperCase();
+    const prefix = `/${this.config.server.apiPrefix}`;
     return (
-      method.toUpperCase() === 'POST' && path === `/${this.config.server.apiPrefix}/auth/login`
+      (upper === 'POST' && path === `${prefix}/auth/login`) ||
+      (upper === 'GET' && path === `${prefix}/auth/csrf`)
     );
   }
 

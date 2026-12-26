@@ -184,9 +184,10 @@
   - 📌 实现（2026-12-26）：`common/auth/` 增补 `@Roles` / `@SuperAdminOnly` + `RolesGuard`（`APP_GUARD`，顺序在 `AuthGuard` 之后）、`@CurrentSession()` 与归属校验纯函数（`assertSuperAdmin`、`assertResourceDeleteAccess`、`assertUploadTaskOwner`、`assertSelfAccess`）；角色来自会话校验时的实时查库结果。
   - ✅ 完成标准：子管理员直接调删除他人资源、他人上传任务的接口均返回越权错误（已验：真实超管 + 两名子管理员账号经完整认证链路端到端探针，未登录 401、子管理员 `@SuperAdminOnly` 403、删除他人资源 403、超管删他人资源 200、他人上传任务含超管均 403、本人操作 200、`@CurrentSession` 注入正确；`npm run verify` 全绿）。
 
-- [ ] **T-2.6 CSRF / XSS 防护与请求体大小限制** · 映射 `§6.2` · 依赖 `T-2.4, T-1.3` · 规模 M
+- [x] **T-2.6 CSRF / XSS 防护与请求体大小限制** · 映射 `§6.2` · 依赖 `T-2.4, T-1.3` · 规模 M
   - 同源 + SameSite + CSRF token/双重校验；输出转义与 md 渲染消毒；全局请求体大小与频率限制（阈值配置化），但**分片上传必须走流式解析，不受整包读入内存的中间件影响**。
-  - ✅ 完成标准：跨域伪造请求被拒；超大直传请求被拒且给出明确提示；分片仍能正常接收。
+  - 📌 实现（2026-12-26）：`common/security/` 落地同源（Origin/Referer）+ 双重提交 CSRF（`GET /api/auth/csrf` 下发 cookie+token，`X-CSRF-Token` 恒定时间比对）、安全响应头、Content-Length 预检与 JSON/urlencoded 限额解析；限流留待 T-2.7。前端 `client.ts` 自动获取/附带/刷新 CSRF token，`utils/sanitize.ts` 提供 `escapeHtml`、`sanitizeHtml`、`renderMarkdownSafe`（DOMPurify + marked，供 T-10 复用）。配置项均进 `security` 配置组与 `.env.example`。
+  - ✅ 完成标准：跨域伪造请求被拒；超大直传请求被拒且给出明确提示；分片仍能正常接收（已验：跨 Origin/Referer 与缺失/篡改 token 403、合法 CSRF 通过安全层、超 JSON 与超 Content-Length 413、非法 JSON 400、octet-stream 分片与 multipart 直传绕过整包解析仍抵达认证层；前端消毒与 CSRF 403 自动刷新探针通过；`npm run verify` 全绿）。
 
 - [ ] **T-2.7 限流（登录 / 上传 / 分片）** · 映射 `§6.2 / §5.4 / FR-70` · 依赖 `T-1.3` · 规模 M
   - 按用户/IP 维度限流，阈值配置化；分片接口纳入同一套限流，避免并发 4 片被误限；超限返回明确错误码。
@@ -885,3 +886,4 @@
 | T-2.3 | 2026-12-26 | 新增 `sessions` 表与迁移；`SessionService` 落 MySQL、只存令牌哈希、滑动续期、重启有效与过期清理全通过 |
 | T-2.4 | 2026-12-26 | `SESSION_SECRET` 必填校验 + HMAC 签名 cookie + Express 应用级认证中间件 + 全局 `AuthGuard`；未登录/篡改/撤销全链路 401 实测通过 |
 | T-2.5 | 2026-12-26 | `RolesGuard` + `@Roles`/`@SuperAdminOnly` + `@CurrentSession` + 归属校验工具落地；P04/P05 与上传任务发起人严格校验端到端通过 |
+| T-2.6 | 2026-12-26 | 同源 + 双重提交 CSRF、安全响应头、JSON/表单限额与流式上传豁免；前端 DOMPurify 消毒与自动 CSRF 刷新探针通过 |

@@ -4,6 +4,7 @@ import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { AppLoggerService } from './common/logging/app-logger.service';
 import { registerAuthMiddleware } from './common/session/register-auth-middleware';
+import { registerSecurityMiddleware } from './common/security/register-security.middleware';
 import { RequestLogInterceptor } from './common/interceptors/request-log.interceptor';
 import { AppValidationPipe } from './common/pipes/app-validation.pipe';
 import { loadAppConfig } from './config/config-loader';
@@ -24,6 +25,8 @@ async function bootstrap(): Promise<void> {
     exclude: [{ path: 'health', method: RequestMethod.GET }],
   });
   // 全局异常过滤器/守卫由 APP_FILTER、APP_GUARD 注入（见 AppModule）
+  // 顺序：安全头/CSRF/请求体限额 → 认证中间件 → 全局管道/拦截器
+  registerSecurityMiddleware(app);
   registerAuthMiddleware(app);
   app.useGlobalPipes(new AppValidationPipe());
   app.useGlobalInterceptors(new RequestLogInterceptor(app.get(AppLoggerService)));

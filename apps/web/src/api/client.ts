@@ -38,15 +38,56 @@ function redirectToLogin(): void {
   location.assign(target);
 }
 
-async function fetchWithAuth(path: string, init: RequestInit): Promise<Response> {
-  const headers = new Headers(init.headers);
-  if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+let csrfTokenPromise: Promise<string> | undefined;
 
-  let response: Response;
+/** 获取并缓存 CSRF token（T-2.6 / §6.2）；失败时返回空串，由服务端给出明确 403 */
+export function getCsrfToken(forceRefresh = false): Promise<string> {
+  if (!forceRefresh && csrfTokenPromise) return csrfTokenPromise;
+  csrfTokenPromise = (async () => {
+    try {
+      const response = await fetch('/api/auth/csrf', { credentials: 'include' });
+      if (!response.ok) return '';
+      const payload = (await response.json()) as ApiResponse<{ csrfToken: string }>;
+      return payload.data?.csrfToken ?? '';
+    } catch {
+      return '';
+    }
+  })();
+  return csrfTokenPromise;
+}
+
+function isMutation(method: string): boolean {
+  return !['GET', 'HEAD', 'OPTIONS'].includes(method.toUpperCase());
+}
+
+async function doFetch(path: string, init: RequestInit, headers: Headers): Promise<Response> {
   try {
-    response = await fetch(path, { ...init, headers, credentials: 'include' });
+    return await fetch(path, { ...init, headers, credentials: 'include' });
   } catch {
     throw new ApiError(ErrorCode.NETWORK_ERROR, ERROR_MESSAGES[ErrorCode.NETWORK_ERROR], 0);
+  }
+}
+
+async function fetchWithAuth(path: string, init: RequestInit): Promise<Response> {
+  const method = init.method ?? 'GET';
+  const mutation = isMutation(method);
+  const headers = new Headers(init.headers);
+  if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+  const token = mutation ? await getCsrfToken() : '';
+  if (mutation && token) headers.set('X-CSRF-Token', token);
+
+  let response = await doFetch(path, init, headers);
+  if (response.status === 403 && mutation) {
+    const payload = (await response
+      .clone()
+      .json()
+      .catch(() => null)) as { message?: string } | null;
+    if (payload?.message?.includes('CSRF')) {
+      await getCsrfToken(true);
+      const refreshed = await getCsrfToken();
+      if (refreshed) headers.set('X-CSRF-Token', refreshed);
+      response = await doFetch(path, init, headers);
+    }
   }
 
   if (response.status === ErrorCode.UNAUTHORIZED) {
