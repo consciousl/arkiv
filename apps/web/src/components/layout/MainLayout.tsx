@@ -1,5 +1,6 @@
 import { Button, Layout, Menu, Space, Typography } from 'antd';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import HealthStatusBadge from '../HealthStatusBadge';
 
 const menuItems = [
   { key: '/resources', label: '资源列表' },
@@ -28,6 +29,7 @@ export default function MainLayout() {
           Arkiv 资源管理系统
         </Typography.Title>
         <Space>
+          <HealthStatusBadge />
           <Typography.Text type="secondary">当前用户：待接入（T-3.4）</Typography.Text>
           <Button type="text" disabled>
             登出

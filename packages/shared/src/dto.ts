@@ -1,0 +1,75 @@
+/**
+ * 前后端共享 DTO（附录 D 接口清单 / §5.5 相关接口边界）。
+ *
+ * 仅定义需求已明确的通用形状；各业务模块的具体请求/响应字段在对应任务
+ * （T-3.x / T-5.x / T-8.x）中补充，并保持与本文同步。
+ */
+
+export type DbState = 'up' | 'down';
+
+/** GET /health（无统一响应包装，供运维直接探测） */
+export interface HealthStatus {
+  app: 'ok';
+  db: DbState;
+}
+
+export function isHealthStatus(value: unknown): value is HealthStatus {
+  if (typeof value !== 'object' || value === null) return false;
+  const candidate = value as Partial<HealthStatus>;
+  return candidate.app === 'ok' && (candidate.db === 'up' || candidate.db === 'down');
+}
+
+export interface PageQuery {
+  page: number;
+  pageSize: number;
+}
+
+export interface PageResult<T> {
+  items: T[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+/** 分片初始化请求（FR-80 / §5.5） */
+export interface UploadInitRequest {
+  fileKey: string;
+  name: string;
+  size: number;
+  mime: string;
+  chunkSize: number;
+  totalChunks: number;
+  chunkHashes: string[];
+}
+
+/** 分片初始化 / 续传查询响应（FR-80 / FR-82 / §5.5） */
+export interface UploadInitResult {
+  uploadId: string;
+  uploadedChunkIndexes: number[];
+  canInstantUpload: boolean;
+  expiresAt: string;
+}
+
+export interface UploadProgressResult {
+  uploadId: string;
+  status: 'pending' | 'uploading' | 'merging' | 'done' | 'cancelled' | 'expired';
+  uploadedChunkIndexes: number[];
+  expiresAt: string;
+}
+
+export interface UploadChunkResult {
+  uploadId: string;
+  index: number;
+  accepted: boolean;
+}
+
+export interface UploadMergeRequest {
+  uploadId: string;
+  fileHash: string;
+  remark?: string;
+}
+
+export interface UploadCancelResult {
+  uploadId: string;
+  cancelled: boolean;
+}

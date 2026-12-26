@@ -90,9 +90,10 @@
   - ⚠️ **依赖偏差（已记录）**：本任务标注依赖 T-0.4，而 T-0.4 因缺 MySQL 管理员凭据挂起。为不阻塞阶段 0，先行实现骨架，`/health` 设计为 `{ app:'ok', db:'up'|'down' }`：连不上数据库时应用仍启动、如实返回 `db: down`，不做 SQLite 兜底、不假装成功；凭据到位后需复验 `db: up` 并在 `records/T-0.6.md` 补记。
   - ✅ 完成标准：`/health` 返回应用与数据库状态；进程可优雅退出不遗留句柄（已验：`/health` 200 返回 `{"app":"ok","db":"down"}`、统一异常过滤器、构建、`app.close()` 生命周期、停止后端口释放）。
 
-- [ ] **T-0.7 前后端联调通道与共享类型** · 映射 `§7` · 依赖 `T-0.5, T-0.6` · 规模 S
+- [x] **T-0.7 前后端联调通道与共享类型** · 映射 `§7` · 依赖 `T-0.5, T-0.6` · 规模 S
   - Vite dev proxy 指向后端；`packages/shared` 放接口 DTO、错误码、格式白名单常量、文件类型枚举，前后端共用。
-  - ✅ 完成标准：前端能请求 `/health` 并渲染结果；类型改动两端同步编译通过。
+  - 📌 实现（2026-12-26）：`packages/shared/src/` 新增 `constants.ts`（默认阈值）、`file-types.ts`（FR-10 白名单 / FileCategory / accept 生成）、`errors.ts`（ErrorCode / ERROR_MESSAGES / ApiResponse）、`dto.ts`（HealthStatus / isHealthStatus / 分页 / 5 个分片接口 DTO），由 `index.ts` 统一导出；共享包产出 `dist/` 声明+CJS 供后端运行时引用（server 的 `predev/prebuild/prestart/pretypecheck` 与根 `verify` 先构建共享包），web 用 TS paths + Vite alias 直接消费共享 TS 源码；`vite.config.ts` 配 `/api`、`/health` proxy（`SERVER_PORT` 配置化）；`client.ts` 接入共享错误码并新增 `getHealth()`；`HealthStatusBadge` 在 Layout 渲染 `/health` 结果。
+  - ✅ 完成标准：前端能请求 `/health` 并渲染结果；类型改动两端同步编译通过（已验：`npm run build` 与 `npm run verify` 全绿；`curl 5173/health` 经代理返回 `{"app":"ok","db":"down"}`；`getHealth()` 模拟浏览器相对路径通过代理拿到状态；`HealthStatusBadge` 渲染与 `ErrorCode` 导出探针通过）。
 
 - [ ] **T-0.8 忽略规则与敏感信息规范** · 映射 `§6.2 / FR-41` · 依赖 `T-0.1` · 规模 S
   - `.gitignore` 排除 `.env`、`storage/`、`temp/`、上传产物、日志；写 `.env.example` 说明；确认存储目录**不被静态资源中间件托管**。
@@ -852,3 +853,4 @@
 | T-0.4（部分） | 2026-12-26 | 本机 MySQL 8.0.45 服务确认；`.env.example`、`scripts/check-db.mjs`、`check:db`、README 建库步骤落地，脚本三条失败路径实测通过，`npm run verify` 全绿。**未勾选**：缺管理员凭据，建库与「连接成功」实测待用户补凭据后完成 |
 | T-0.5 | 2026-12-26 | 前端骨架落地（Vite/React/AntD/路由/Layout/中文 locale/统一请求封装），dev 服务与构建实测通过，401 跳转四条路径通过。遗留：Layout 用户名/登出与前路由守卫待 T-3.4；dev proxy 待 T-0.7；Vite 构建提示单 chunk >500kB（骨架期可接受） |
 | T-0.6 | 2026-12-26 | NestJS 骨架 + 全局挂载点 + 优雅关闭 + `/health` 落地，`npm run dev` 实测一键起前后端。**依赖偏差**：T-0.4 凭据挂起期间先行实现，`/health` 现返回 `db: down`，凭据到位后需复验 `db: up` |
+| T-0.7 | 2026-12-26 | `@arkiv/shared` 共享阈值/白名单/错误码/DTO + 双端构建解析 + Vite `/api`、`/health` proxy + Layout 健康状态展示；构建、校验、代理与渲染探针全通过 |

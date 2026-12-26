@@ -1,6 +1,5 @@
+import type { DbState } from '@arkiv/shared';
 import mysql from 'mysql2/promise';
-
-export type DbState = 'up' | 'down';
 
 /**
  * 数据访问层：探测本机 MySQL 连通性（T-0.6 的 /health 用）。

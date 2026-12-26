@@ -1,10 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { DbState, probeDatabase } from '../../database/database-probe';
-
-export interface HealthStatus {
-  app: 'ok';
-  db: DbState;
-}
+import type { HealthStatus } from '@arkiv/shared';
+import { probeDatabase } from '../../database/database-probe';
 
 @Injectable()
 export class HealthService {

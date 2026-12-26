@@ -5,9 +5,13 @@
   "description": "NestJS 后端",
   "main": "dist/main.js",
   "scripts": {
+    "predev": "tsc -p ../../packages/shared/tsconfig.build.json",
     "dev": "nest start --watch",
+    "prebuild": "tsc -p ../../packages/shared/tsconfig.build.json",
     "build": "nest build",
+    "prestart": "tsc -p ../../packages/shared/tsconfig.build.json",
     "start": "node dist/main.js",
+    "pretypecheck": "tsc -p ../../packages/shared/tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json",
     "lint": "eslint src test",
     "test": "echo \"[T-14.1 TODO] @arkiv/server test\"",
