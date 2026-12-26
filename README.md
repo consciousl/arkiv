@@ -73,7 +73,7 @@ config/                                                 配置文件
 
 ## 快速开始
 
-**现阶段（阶段 0 实现中）**：已有 npm workspaces、TS strict / ESLint / Prettier 基线、`.env.example` 与 MySQL 连通检查脚本，以及 **Vite + React + AntD 中文前端骨架**（路由 / Layout / 统一请求封装 / 401 跳登录）。`npm install` 后可用 `npm run dev`（并行拉起前后端）、`npm run verify`（分层检查 + typecheck + eslint + prettier + test）、`npm run build -w @arkiv/web`。typecheck / lint / 格式检查与前端构建均为真实校验；test 与后端启动脚本仍是标注任务号的占位，NestJS 服务在 T-0.6 落地；`prisma/schema.prisma` 尚未建立。
+**现阶段（阶段 0 实现中）**：已有 npm workspaces、TS strict / ESLint / Prettier 基线、`.env.example` 与 MySQL 连通检查脚本、**Vite + React + AntD 中文前端骨架**（路由 / Layout / 统一请求封装 / 401 跳登录）与 **NestJS 后端骨架**（统一 `api` 前缀、全局 pipes/filters/interceptors 挂载点、优雅关闭、`/health`）。`npm install` 后可用 `npm run dev`（一条命令并行拉起前后端：后端 3000、前端 5173）、`npm run verify`、`npm run build`。typecheck / lint / 格式检查、前后端构建与 `/health` 均为真实校验；test 与 migrate/seed 脚本仍是标注任务号的占位；`prisma/schema.prisma` 尚未建立。
 
 **后续实现阶段**（从 TODO 阶段 0 起逐步具备，命令以届时仓库为准）：
 
@@ -88,10 +88,10 @@ config/                                                 配置文件
    ```
 
 3. 复制 `.env.example` 为 `.env`，填写 `DB_PASSWORD` 与 `DATABASE_URL` 中的密码（`.env` 不入库）；连接信息、端口与账号全部在这里配置化。
-4. `npm install` → `npm run check:db`（打印 MySQL 版本、库、字符集与引擎，即连通成功）→ `npm run migrate` → `npm run seed` → `npm run dev`（当前 migrate/seed/dev 为占位，逐步随任务号替换）。
+4. `npm install` → `npm run check:db`（打印 MySQL 版本、库、字符集与引擎，即连通成功）→ `npm run migrate` → `npm run seed` → `npm run dev`（当前 migrate/seed 为占位，逐步随任务号替换）。
 5. 按 `TODO_实施拆解_v0.3.md` 的任务号推进，逐个勾选并完成文末进度记录表；跨会话续做先读 `docs/handoff/HANDOFF.md`。
 
-> 提示：在 T-0.6 完成前，`npm run dev` 中的后端仍是占位脚本，会立即退出并收拢前端进程（`scripts/dev.mjs` 的设计）；此时单独用 `npm run dev:web` 即可预览前端骨架。
+> `npm run dev` 会同时启动后端（默认 `SERVER_PORT=3000`，`/health` 无前缀）与前端（默认 `WEB_PORT=5173`）；端口均由环境变量配置化。`curl http://127.0.0.1:3000/health` 返回 `{"app":"ok","db":"up|down"}`。
 
 验收口径见需求文档 §8 的 15 条，其中大文件专项为 §5.6 / §8.6～8.8。
 

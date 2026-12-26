@@ -84,9 +84,11 @@
   - 📌 实现（2026-12-26）：Vite 8 + React 19 + AntD 6 + react-router-dom 7；`index.html`（zh-CN）、`vite.config.ts`（端口由 `WEB_PORT` 配置化）、`src/main.tsx`（ConfigProvider zhCN）、`src/router/index.tsx`（登录 / 资源列表 / 预览 / 账号管理 / 操作日志 / 404 骨架）、`src/components/layout/MainLayout.tsx`、`src/components/PagePlaceholder.tsx`、5 个中文空壳页、`src/api/client.ts`（cookie + 统一响应/中文错误 + 401 跳登录并带 redirect）。各页面明确标注由哪个后续任务号实现，不提前写业务。
   - ✅ 完成标准：能显示中文空壳布局，401 时自动跳登录页（已验：dev 服务 `/`、`/resources` 返回中文标题；`request()` 401/成功/业务错误/网络失败四条路径通过；`vite build` 与 `npm run verify` 全绿）。
 
-- [ ] **T-0.6 后端骨架（NestJS）** · 映射 `§7` · 依赖 `T-0.1, T-0.4` · 规模 M
+- [x] **T-0.6 后端骨架（NestJS）** · 映射 `§7` · 依赖 `T-0.1, T-0.4` · 规模 M
   - 统一 API 前缀、全局 pipes/filters/interceptors 挂载点、模块注册、优雅关闭（SIGTERM 关闭连接池/释放句柄）、`/health` 健康检查。
-  - ✅ 完成标准：`/health` 返回应用与数据库状态；进程可优雅退出不遗留句柄。
+  - 📌 实现（2026-12-26）：NestJS 12 + `nest-cli.json` / `tsconfig.build.json`；`main.ts` 统一 `api` 前缀（`/health` 排除以对齐附录 D）、全局 pipes/filters/interceptors 挂载点、优雅关闭；`app.module.ts` 注册 `HealthModule`；`src/database/database-probe.ts` 走数据访问层探测 MySQL，`src/modules/health/` 只调用该层（分层检查通过）；`SERVER_PORT` / `API_PREFIX` 配置化；`dev`/`build`/`start` 占位替换为 `nest start --watch` / `nest build` / `node dist/main.js`，删除 server 占位 `.ts`。
+  - ⚠️ **依赖偏差（已记录）**：本任务标注依赖 T-0.4，而 T-0.4 因缺 MySQL 管理员凭据挂起。为不阻塞阶段 0，先行实现骨架，`/health` 设计为 `{ app:'ok', db:'up'|'down' }`：连不上数据库时应用仍启动、如实返回 `db: down`，不做 SQLite 兜底、不假装成功；凭据到位后需复验 `db: up` 并在 `records/T-0.6.md` 补记。
+  - ✅ 完成标准：`/health` 返回应用与数据库状态；进程可优雅退出不遗留句柄（已验：`/health` 200 返回 `{"app":"ok","db":"down"}`、统一异常过滤器、构建、`app.close()` 生命周期、停止后端口释放）。
 
 - [ ] **T-0.7 前后端联调通道与共享类型** · 映射 `§7` · 依赖 `T-0.5, T-0.6` · 规模 S
   - Vite dev proxy 指向后端；`packages/shared` 放接口 DTO、错误码、格式白名单常量、文件类型枚举，前后端共用。
@@ -849,3 +851,4 @@
 | T-0.3 | 2026-12-26 | TS strict + 路径别名 + ESLint 9 flat + Prettier 落地，`npm run verify` 全绿并做反向探针；子包 typecheck/lint 与 shared build 已由占位换成真实命令。遗留：应用源码仍是三处占位 `.ts` |
 | T-0.4（部分） | 2026-12-26 | 本机 MySQL 8.0.45 服务确认；`.env.example`、`scripts/check-db.mjs`、`check:db`、README 建库步骤落地，脚本三条失败路径实测通过，`npm run verify` 全绿。**未勾选**：缺管理员凭据，建库与「连接成功」实测待用户补凭据后完成 |
 | T-0.5 | 2026-12-26 | 前端骨架落地（Vite/React/AntD/路由/Layout/中文 locale/统一请求封装），dev 服务与构建实测通过，401 跳转四条路径通过。遗留：Layout 用户名/登出与前路由守卫待 T-3.4；dev proxy 待 T-0.7；Vite 构建提示单 chunk >500kB（骨架期可接受） |
+| T-0.6 | 2026-12-26 | NestJS 骨架 + 全局挂载点 + 优雅关闭 + `/health` 落地，`npm run dev` 实测一键起前后端。**依赖偏差**：T-0.4 凭据挂起期间先行实现，`/health` 现返回 `db: down`，凭据到位后需复验 `db: up` |
