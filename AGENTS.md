@@ -11,7 +11,8 @@
 - 已初始化 Git：分支 `main`，远端 `git@github.com:consciousl/arkiv.git`（SSH），首个提交 `22108c5 docs: 添加需求文档 v0.3`。
 - T-0.2 已落地：根 `package.json`（npm workspaces：`@arkiv/shared`、`@arkiv/server`、`@arkiv/web`）、`package-lock.json`、`.npmrc`（`engine-strict=true`、固定版本）、`scripts/dev.mjs`（零依赖并行启动前后端）、根脚本 `dev/build/start/typecheck/lint/test/migrate/seed/check:layers/verify`。子包脚本目前是**标注后续任务号的 ASCII 占位**，随 T-0.3/T-0.5/T-0.6/T-1.6/T-1.7/T-14.1 逐一替换。
 - T-0.3 已落地：`tsconfig.base.json`（strict + `@arkiv/shared` 路径别名）、三包 `tsconfig.json`、ESLint 9 flat config、Prettier、`typecheck`/`lint`/`format`/`format:check` 脚本；`npm run verify` 为提交前统一校验。三个包各有一个**占位 `.ts` 文件**（仅 `export {}`），T-0.5 / T-0.6 / T-0.7 会替换。
-- 仍**不要假设存在** `.env.example`、`prisma/schema.prisma` 或真实应用源码；按 `TODO_实施拆解_v0.3.md` 阶段 0 继续推进。
+- T-0.4 已部分落地：`.env.example`（MySQL 连接模板）、`scripts/check-db.mjs` + 根脚本 `check:db`、README 本机建库步骤、`mysql2` / `dotenv` 依赖。**实际建库与连通成功尚未验证**（缺本机 MySQL 管理员凭据），详见 `docs/handoff/HANDOFF.md` §6；本地 `.env` 已由模板复制、密码仍是占位值 `CHANGE_ME`，不入库。仓库无容器相关文件、无 SQLite 兜底。
+- 仍**不要假设存在** `prisma/schema.prisma` 或真实应用源码；按 `TODO_实施拆解_v0.3.md` 阶段 0 继续推进。
 - `.workbuddy/` 是 WorkBuddy 的项目内部记忆目录，已被 `.gitignore` 忽略，**不属于仓库内容、不要读取其中内容作为需求依据、也不要提交**。
 
 ### 1.1 目录骨架（阶段 0 已落地的部分）

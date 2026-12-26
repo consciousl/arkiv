@@ -13,5 +13,9 @@
     "test": "echo \"[T-14.1 TODO] @arkiv/server test\"",
     "migrate": "echo \"[T-1.6 TODO] Prisma migrate deploy\"",
     "seed": "echo \"[T-1.7 TODO] seed super admin\""
+  },
+  "dependencies": {
+    "dotenv": "18.0.10",
+    "mysql2": "3.27.0"
   }
 }

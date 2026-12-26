@@ -26,6 +26,7 @@
     "migrate": "npm run migrate -w @arkiv/server",
     "seed": "npm run seed -w @arkiv/server",
     "check:layers": "node scripts/check-layering.mjs",
+    "check:db": "node scripts/check-db.mjs",
     "verify": "npm run check:layers && npm run typecheck && npm run lint && npm run test"
   },
   "devDependencies": {

@@ -76,6 +76,7 @@
   - **直接在本机安装 MySQL 8.x 并作为本地服务运行**（Windows 用安装包/服务，非 Docker、非容器、非镜像）；应用通过 `127.0.0.1:3306` 连接，端口与账号在 `.env` 配置化。
   - 用本机客户端建库与账号，字符集 `utf8mb4`、引擎 InnoDB；`.env.example` 给全连接信息模板；写一个连通性检查脚本。
   - 仓库内**不提供** Dockerfile、compose 文件或容器启动脚本；启动说明只写本机 MySQL 的安装确认与建库步骤。
+  - 📌 进展（2026-12-26，**部分完成、暂不勾选**）：本机 MySQL 8.0.45 服务 `MySQL80` 已运行、3306 通；已落地 `.env.example`（连接模板）、`scripts/check-db.mjs` + `npm run check:db`、README 本机建库 SQL 步骤、`mysql2`/`dotenv` 依赖；实测仓库无容器相关文件、无 SQLite 兜底；检查脚本的缺配置/非法端口/认证失败三条路径均给出明确中文提示且不回显密码。**阻塞**：未取得本机 MySQL 管理员凭据（空密码 1045），无法建库/建账号，也无法完成「连接成功」实测，故本任务保持 `- [ ]`。凭据到位后执行 README 步骤 2～4，实测通过再勾选。
   - ✅ 完成标准：应用启动时能连上本机 MySQL 并打印连接成功；**不做 SQLite 兜底**，避免与生产库行为不一致；仓库无容器相关文件。
 
 - [ ] **T-0.5 前端骨架（Vite + React + AntD）** · 映射 `§7 / §6.6 中文界面` · 依赖 `T-0.1` · 规模 M
@@ -845,3 +846,4 @@
 | T-0.1 | 2026-12-26 | 新增 `scripts/check-layering.mjs` 分层静态检查并正反例验证通过；建立 `docs/handoff/` 按功能点交接体系；同步 AGENTS/README/TODO。遗留：阶段 0 配置依赖落地后复跑分层检查（T-0.3） |
 | T-0.2 | 2026-12-26 | Node 22 + npm workspaces + 锁文件 + 根脚本 + 零依赖 dev.mjs；`npm install`/`npm run dev`/`npm run verify` 实测通过。子包占位脚本按任务号逐步替换 |
 | T-0.3 | 2026-12-26 | TS strict + 路径别名 + ESLint 9 flat + Prettier 落地，`npm run verify` 全绿并做反向探针；子包 typecheck/lint 与 shared build 已由占位换成真实命令。遗留：应用源码仍是三处占位 `.ts` |
+| T-0.4（部分） | 2026-12-26 | 本机 MySQL 8.0.45 服务确认；`.env.example`、`scripts/check-db.mjs`、`check:db`、README 建库步骤落地，脚本三条失败路径实测通过，`npm run verify` 全绿。**未勾选**：缺管理员凭据，建库与「连接成功」实测待用户补凭据后完成 |
