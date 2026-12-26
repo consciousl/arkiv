@@ -135,9 +135,10 @@
   - 📌 实现（2026-12-26）：用 `prisma migrate diff --from-empty --to-schema-datamodel` 生成初始 DDL 并应用到本机 `arkiv` 库；新增 `scripts/check-indexes.mjs` + 根脚本 `check:indexes`，按 §6.1 清单逐条核对 `SHOW INDEX`（唯一性、复合列顺序、前缀长度 64）与 InnoDB/utf8mb4，并用隔离探针数据做并发重复分片与并发重复上传任务插入验证、finally 清理。
   - ✅ 完成标准：`SHOW INDEX` 与需求逐条一致；并发插入重复分片会命中唯一约束而非产生两条记录（已验：10 个索引逐条 OK；并发重复分片 1 成功 / 1 `ER_DUP_ENTRY` 且表中仅 1 条；并发重复任务 1 成功 / 1 `ER_DUP_ENTRY`；探针数据清理干净）。
 
-- [ ] **T-1.6 迁移脚本（可重复执行、可回滚）** · 映射 `§6.1 迁移` · 依赖 `T-1.5` · 规模 M
+- [x] **T-1.6 迁移脚本（可重复执行、可回滚）** · 映射 `§6.1 迁移` · 依赖 `T-1.5` · 规模 M
   - 迁移文件入库，`migrate deploy / migrate rollback` 脚本化；记录迁移版本；提供本地重建库的一键流程。
-  - ✅ 完成标准：空库执行两次迁移结果一致；回滚后重建成功，不丢既有表结构定义。
+  - 📌 实现（2026-12-26）：`prisma/migrations/20261226000000_init/{migration.sql,rollback.sql}` 与 `migration_lock.toml` 入库；`scripts/run-prisma.mjs` 统一加载 `.env` 并组装 `DATABASE_URL`；根脚本 `migrate` / `migrate:status` / `migrate:rollback`（默认 dry-run，`--confirm` 执行，`--all` 全回滚）/ `migrate:reset`（回滚全部 + 兜底清理 + `migrate deploy` + `check:indexes`）；迁移版本由 Prisma `_prisma_migrations` 表记录。
+  - ✅ 完成标准：空库执行两次迁移结果一致；回滚后重建成功，不丢既有表结构定义（已验：`migrate:reset -- --confirm` 重建并 `check:indexes` 全通过；二次 `npm run migrate` 输出 `No pending migrations to apply`；`migrate:rollback -- --confirm` 后仅剩 `_prisma_migrations`，再 `npm run migrate` 重建成功且索引校验全通过）。
 
 - [ ] **T-1.7 初始化脚本：首个超管** · 映射 `§3 超管产生方式 / FR-04` · 依赖 `T-1.6, T-3.1` · 规模 M
   - 读取配置中的初始超管账号，密码哈希后入库；打上「初始密码、首次登录需改密」标记；脚本幂等（已有超管不重复创建）。
@@ -868,3 +869,4 @@
 | T-1.4 | 2026-12-26 | `prisma/schema.prisma` 5 表 + 4 枚举落地，`prisma validate` / `prisma generate` 与 `verify` 全绿。**依赖偏差**：当时 T-0.4 凭据未到位，实库迁移与 `SHOW INDEX` 待补 |
 | T-0.4（收尾） | 2026-12-26 | 凭据到位后建 `arkiv` 库与账号，`npm run check:db` 实测连接成功，`/health` 返回 `db: up`；解除 T-0.4 挂起与 T-0.6 依赖偏差 |
 | T-1.5 | 2026-12-26 | 初始 DDL 应用到本机库，`npm run check:indexes` 逐条核对 10 个索引与并发唯一约束探针全通过；迁移文件与回滚留给 T-1.6 |
+| T-1.6 | 2026-12-26 | 迁移入库 + deploy/status/rollback/reset 脚本化；重复迁移幂等、回滚后重建与索引校验全通过 |

@@ -15,7 +15,8 @@
     "typecheck": "tsc -p tsconfig.json",
     "lint": "eslint src test",
     "test": "echo \"[T-14.1 TODO] @arkiv/server test\"",
-    "migrate": "echo \"[T-1.6 TODO] Prisma migrate deploy\"",
+    "migrate": "node ../../scripts/run-prisma.mjs migrate deploy",
+    "migrate:status": "node ../../scripts/run-prisma.mjs migrate status",
     "seed": "echo \"[T-1.7 TODO] seed super admin\""
   },
   "dependencies": {
