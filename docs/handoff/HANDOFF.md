@@ -39,12 +39,12 @@
 | 项 | 值 |
 | --- | --- |
 | 当前阶段 | 阶段 2 · 横切基础设施 |
-| 最近完成 | T-2.7 限流（登录 / 上传 / 分片） |
-| 下一个任务 | **T-2.8 存储适配层（本地磁盘实现）**（`writeStream/readStream/stat/delete/exists/ensureDir/freeSpace`，只接相对路径防穿越） |
+| 最近完成 | T-2.8 存储适配层（本地磁盘实现） |
+| 下一个任务 | **T-2.9 文件安全校验工具**（扩展名白名单 + MIME + 文件头 magic number 三重校验、服务端生成唯一存储名） |
 | 挂起任务 | 无 |
-| 已完成功能点 | 23 / 128 |
+| 已完成功能点 | 24 / 128 |
 | 最近提交 | 见下方提交索引 |
-| 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.7.md` |
+| 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.8.md` |
 
 ### 提交索引（每个功能点一条）
 
@@ -74,6 +74,7 @@
 | T-2.5 | `feat(T-2.5): 落地角色守卫与归属校验工具` | `records/T-2.5.md` |
 | T-2.6 | `feat(T-2.6): 落地 CSRF/XSS 防护与请求体限额` | `records/T-2.6.md` |
 | T-2.7 | `feat(T-2.7): 落地登录/上传/分片三维限流` | `records/T-2.7.md` |
+| T-2.8 | `feat(T-2.8): 落地本地磁盘存储适配层` | `records/T-2.8.md` |
 
 ## 4. 新会话恢复流程（照做即可，不要凭记忆推测）
 

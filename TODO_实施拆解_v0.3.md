@@ -194,9 +194,10 @@
   - 📌 实现（2026-12-26）：`common/rate-limit/` 落地 `RateLimitService`（进程内固定窗口 + 定期清理过期桶，单机不引 Redis）与 `registerRateLimitMiddleware`（`main.ts` 中在认证中间件之后注册），按 `login`（IP）/ `upload`（用户，回落 IP）/ `chunk`（`/api/uploads/:upload_id/chunks` 独立桶）三维隔离；超限 429 + `ErrorCode.RATE_LIMITED` + `Retry-After`。
   - ✅ 完成标准：压满阈值时返回 429 且不影响其他用户；调大配置后阈值生效（已验：2/2/3 与 4/4/6 两组配置端到端探针全通过，登录桶、用户维度隔离、分片独立桶与并发放行、公共路径不限流、Retry-After 均通过；`npm run verify` 全绿）。
 
-- [ ] **T-2.8 存储适配层（本地磁盘实现）** · 映射 `§6.5 存储可替换 / §6.4 代码分层` · 依赖 `T-1.3` · 规模 L
+- [x] **T-2.8 存储适配层（本地磁盘实现）** · 映射 `§6.5 存储可替换 / §6.4 代码分层` · 依赖 `T-1.3` · 规模 L
   - 接口：`writeStream / readStream / stat / delete / exists / ensureDir / freeSpace`；本版实现「本地磁盘」，存储根目录与分片临时目录分离；只接受**相对路径**，拼接时防穿越；将来换对象存储只替换该层。
-  - ✅ 完成标准：业务模块不出现 `fs` 直接调用；传入 `../` 类路径被拒。
+  - 📌 实现（2026-12-26）：`apps/server/src/storage/` 落地 `StorageAdapter` 接口、`LocalStorageAdapter`、`resolveSafePath` 与全局 `StorageModule`（`STORAGE_ADAPTER` 绑 `storage.root`、`TEMP_STORAGE_ADAPTER` 绑 `storage.tempDir`）；默认 `wx` 不覆盖、Range 读流、幂等删除、`statfs` 可用空间。
+  - ✅ 完成标准：业务模块不出现 `fs` 直接调用；传入 `../` 类路径被拒（已验：8 类穿越/绝对路径/空字节全部拒绝、读写流与 Range 字节一致、两目录物理隔离、分层脚本正向通过且 `modules/` 引入 `node:fs` 反向探针命中 3 处违规；`npm run verify` 全绿）。
 
 - [ ] **T-2.9 文件安全校验工具** · 映射 `FR-14 / §6.2` · 依赖 `T-1.3, T-2.8` · 规模 M
   - 扩展名白名单 + MIME + **文件头（magic number）** 三重校验；内部存储名由服务端生成唯一名（如随机 ID + 安全扩展名），原始名仅存元数据；上传目录禁脚本执行。
@@ -889,3 +890,4 @@
 | T-2.5 | 2026-12-26 | `RolesGuard` + `@Roles`/`@SuperAdminOnly` + `@CurrentSession` + 归属校验工具落地；P04/P05 与上传任务发起人严格校验端到端通过 |
 | T-2.6 | 2026-12-26 | 同源 + 双重提交 CSRF、安全响应头、JSON/表单限额与流式上传豁免；前端 DOMPurify 消毒与自动 CSRF 刷新探针通过 |
 | T-2.7 | 2026-12-26 | 登录/上传/分片三维限流与 `Retry-After`，用户/IP 隔离与两组阈值配置生效探针通过 |
+| T-2.8 | 2026-12-26 | `StorageAdapter` + `LocalStorageAdapter` + 防穿越路径解析 + 双目录 DI；读写流/Range/8 类非法路径/分层正反例全通过 |
