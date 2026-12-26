@@ -118,9 +118,10 @@
   - 📌 实现（2026-12-26）：新增 `apps/server/src/config/config.schema.ts`（zod 4，类型/范围/枚举 + `superRefine` 交叉约束：分片 1～20MB、阈值 ≥ 分片大小、上限 > 阈值、请求体限制 ≥ 上限、并发/重试 ≥1、存储与临时目录绝对路径且相互分离不嵌套）；`config-loader.ts` 合并原始值后交由 `parseAppConfig()` 一次性校验，空字符串环境变量不再回退默认值；`main.ts` 捕获 `ConfigValidationError` 打印具体字段与原因并 `process.exit(1)`；安装 `zod` 依赖。
   - ✅ 完成标准：缺失/非法配置时启动失败并打印具体字段与原因，不在运行期才崩（已验：14 组正反例全部通过，`SERVER_PORT=0` 启动报 `server.port: Too small: expected number to be >=1` 并退出 1，合法配置启动正常，`npm run verify` 全绿）。
 
-- [ ] **T-1.3 类型化配置服务** · 映射 `FR-70 / §6.5 配置外置` · 依赖 `T-1.2` · 规模 S
+- [x] **T-1.3 类型化配置服务** · 映射 `FR-70 / §6.5 配置外置` · 依赖 `T-1.2` · 规模 S
   - 提供只读、类型安全的配置访问入口；小规格演示机只改配置即可调低连接池/并发/限流。
-  - ✅ 完成标准：改端口、存储路径、分片大小后重启即生效（对应 §8.14）。
+  - 📌 实现（2026-12-26）：新增 `apps/server/src/config/config.service.ts`（`AppConfigService` 注入即用、深度冻结的只读 `AppConfig` 与 8 个分组 getter）与 `config.module.ts`（`@Global()`）；`app.module.ts` 注册 `ConfigModule`；`database/database-probe.ts` 改为 `@Injectable() DatabaseProbe` 注入 `AppConfigService`，经 `DatabaseModule` 提供给 `HealthModule`/`HealthService`；`main.ts` 保留 `loadAppConfig()` 作为 Nest 启动前的端口/前缀入口。
+  - ✅ 完成标准：改端口、存储路径、分片大小后重启即生效（已验：覆盖 `SERVER_PORT`/`STORAGE_ROOT`/`UPLOAD_CHUNK_SIZE_BYTES`/`UPLOAD_CHUNK_CONCURRENCY`/`DB_POOL_SIZE` 后 `AppConfigService` 注入值正确且深度冻结，严格模式写入抛 TypeError；覆盖端口 3108 启动 `/health` 200；`npm run verify` 全绿）。
 
 - [ ] **T-1.4 Prisma schema：5 张表** · 映射 `§0.3 数据模型 / §6.1` · 依赖 `T-0.4` · 规模 L
   - `users`、`resources`、`audit_logs`、`upload_tasks`、`upload_chunks`，字段草案见附录 C；`resources` 预留 `group_id`（Q2 模型预留，本版不启用）；数据库只存**相对路径**。
@@ -860,3 +861,4 @@
 | T-0.8 | 2026-12-26 | 忽略规则与敏感信息规范落地：`check:sensitive` 纳入 `verify`，`.env`/存储/日志/残片不入库，静态 URL 猜测实测 404，阶段 0 全部可验任务完成 |
 | T-1.1 | 2026-12-26 | `config/default.yaml` + 类型化 `config-loader` + `.env.example` 全量覆盖（30 键），主程序/探测/检查脚本统一读配置；默认与覆盖探针通过。范围校验待 T-1.2，只读服务待 T-1.3 |
 | T-1.2 | 2026-12-26 | zod 4 配置 schema + 启动阶段一次性校验（含 6 类交叉约束），14 组正反例与非法启动探针通过；`CHANGE_ME` 占位密码暂为告警不阻断本地启动 |
+| T-1.3 | 2026-12-26 | 全局 `ConfigModule` + 深度冻结只读 `AppConfigService`，`DatabaseProbe` 改为注入配置服务；覆盖重启与只读探针通过 |
