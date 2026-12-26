@@ -130,9 +130,10 @@
   - ⚠️ **依赖偏差（已记录）**：T-1.4 标注依赖 T-0.4；缺 MySQL 凭据不影响 schema 定义与校验，本任务先落地并验证 `prisma validate` / `prisma generate`，实际迁移与 `SHOW INDEX` 核对留待凭据到位后（T-1.5/T-1.6）。
   - ✅ 完成标准：`prisma validate` 通过，字段能支撑 §5.5 五个接口与 §5.3 全部异常场景（已验：附录 C 全字段与索引约束核对通过、`prisma validate` 与 `prisma generate` 成功、生成客户端含 5 个模型、`npm run verify` 全绿）。
 
-- [ ] **T-1.5 索引与唯一约束** · 映射 `§6.1 索引` · 依赖 `T-1.4` · 规模 M
+- [x] **T-1.5 索引与唯一约束** · 映射 `§6.1 索引` · 依赖 `T-1.4` · 规模 M
   - `resources`: uploader_id、created_at、`original_name`(前缀)、`file_key`(唯一，秒传用)；`audit_logs`: created_at、user_id、action；`upload_tasks`: `uploader_id + file_key`(唯一)、expires_at；`upload_chunks`: `upload_id + chunk_index`(唯一)。
-  - ✅ 完成标准：`SHOW INDEX` 与需求逐条一致；并发插入重复分片会命中唯一约束而非产生两条记录。
+  - 📌 实现（2026-12-26）：用 `prisma migrate diff --from-empty --to-schema-datamodel` 生成初始 DDL 并应用到本机 `arkiv` 库；新增 `scripts/check-indexes.mjs` + 根脚本 `check:indexes`，按 §6.1 清单逐条核对 `SHOW INDEX`（唯一性、复合列顺序、前缀长度 64）与 InnoDB/utf8mb4，并用隔离探针数据做并发重复分片与并发重复上传任务插入验证、finally 清理。
+  - ✅ 完成标准：`SHOW INDEX` 与需求逐条一致；并发插入重复分片会命中唯一约束而非产生两条记录（已验：10 个索引逐条 OK；并发重复分片 1 成功 / 1 `ER_DUP_ENTRY` 且表中仅 1 条；并发重复任务 1 成功 / 1 `ER_DUP_ENTRY`；探针数据清理干净）。
 
 - [ ] **T-1.6 迁移脚本（可重复执行、可回滚）** · 映射 `§6.1 迁移` · 依赖 `T-1.5` · 规模 M
   - 迁移文件入库，`migrate deploy / migrate rollback` 脚本化；记录迁移版本；提供本地重建库的一键流程。
@@ -866,3 +867,4 @@
 | T-1.3 | 2026-12-26 | 全局 `ConfigModule` + 深度冻结只读 `AppConfigService`，`DatabaseProbe` 改为注入配置服务；覆盖重启与只读探针通过 |
 | T-1.4 | 2026-12-26 | `prisma/schema.prisma` 5 表 + 4 枚举落地，`prisma validate` / `prisma generate` 与 `verify` 全绿。**依赖偏差**：当时 T-0.4 凭据未到位，实库迁移与 `SHOW INDEX` 待补 |
 | T-0.4（收尾） | 2026-12-26 | 凭据到位后建 `arkiv` 库与账号，`npm run check:db` 实测连接成功，`/health` 返回 `db: up`；解除 T-0.4 挂起与 T-0.6 依赖偏差 |
+| T-1.5 | 2026-12-26 | 初始 DDL 应用到本机库，`npm run check:indexes` 逐条核对 10 个索引与并发唯一约束探针全通过；迁移文件与回滚留给 T-1.6 |
