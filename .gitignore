@@ -12,6 +12,11 @@ build/
 !.env.example
 *.log
 
+# 运行时产物：存储根目录与分片临时目录（路径由配置决定，不入库）
+# 仅匹配仓库根目录，避免误伤 apps/server/src/storage 源码目录
+/storage/
+/temp/
+
 # 编辑器与系统
 .DS_Store
 .idea/
