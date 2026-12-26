@@ -1,0 +1,76 @@
+# Arkiv · 功能点交接总览（HANDOFF）
+
+> **给下一个会话 / 下一个 Agent 的第一份必读文件**。本目录用于「按小功能点交接」，避免长时间跨会话执行产生上下文幻觉。
+> 权威顺序不变：`需求文档_v0.3_技术基线版.md` > `TODO_实施拆解_v0.3.md` > `AGENTS.md` > `README.md`。
+> 本文只记录**事实与状态**，不定义需求；与代码不一致时以代码 + 权威文档为准并立即修正本文。
+
+---
+
+## 1. 目标与工作方式（用户 2026-12-26 指令）
+
+- 按 `TODO_实施拆解_v0.3.md` 的任务号 **一个一个推进**（T-0.1 → T-0.2 → …），先完成阶段 0，再阶段 1，依此类推，最终目标是**本地可完整运行的项目**（§8 15 条验收）。
+- 每个功能点：**实现 → 自行测试 → 无问题后 `git commit` 并 `git push origin main` → 写/更新交接文档**。
+- 发现验证有问题时，**及时更新对应文档**，永远保持文档与代码一致。
+- `docs/handoff/records/T-x.x.md` 是**每个功能点一张交接卡**；本文是总索引与当前状态。
+- 电脑不息屏已设置（见 §5），直到全部任务完成由用户验收。
+
+## 2. 环境事实（已实测，勿凭猜测）
+
+| 项 | 实测值 |
+| --- | --- |
+| OS / Shell | Windows (win32) / Git Bash；另有 PowerShell 工具 |
+| Node | v22.23.4（LTS 22）；`C:\Users\admin\.workbuddy\binaries\node\versions\22.23.4-6\node.exe` |
+| npm | 10.9.9；registry `https://registry.npmjs.org/`，`npm view` 实测可用 |
+| pnpm | 未安装 → **包管理选 npm workspaces** |
+| MySQL | 本机服务 `MySQL80` Running，`mysql.exe` Ver 8.0.45 for Win64；`127.0.0.1:3306` 通；配置在 `C:\ProgramData\MySQL\MySQL Server 8.0\my.ini` |
+| MySQL root | **需要密码**（空密码 1045），尚未取得，见 §6 已知问题；T-0.4 前需解决 |
+| Git | 2.55.0.windows.3；分支 `main`，远端 `git@github.com:consciousl/arkiv.git`（SSH），`git ls-remote` 实测可用 |
+| 本地身份 | rtz / 2998184676@qq.com |
+
+**红线**（`AGENTS.md` §3）：本机 MySQL 直接安装运行；**不用 Docker/容器/镜像、不引 SQLite 兜底**；不做附录 F 的明确不做清单；配置化、流式 IO、服务端鉴权与归属校验、结构化日志不可绕过。
+
+## 3. 当前状态（每次提交后更新）
+
+| 项 | 值 |
+| --- | --- |
+| 当前阶段 | 阶段 0 · 工程骨架与开发环境 |
+| 最近完成 | T-0.1 仓库结构与模块划分 |
+| 下一个任务 | **T-0.2 运行时、包管理与根脚本** |
+| 已完成功能点 | 1 / 128 |
+| 最近提交 | 见下方提交索引 |
+| 交接卡 | `records/T-0.1.md` |
+
+### 提交索引（每个功能点一条）
+
+| 任务 | 提交信息 | 交接卡 |
+| --- | --- | --- |
+| T-0.1 | `feat(T-0.1): 固化分层约束检查与交接体系` | `records/T-0.1.md` |
+
+## 4. 新会话恢复流程（照做即可，不要凭记忆推测）
+
+1. `cd E:/workspace/code/arkiv`，`git status --short`、`git log --oneline -5`，确认工作区干净、远端同步。
+2. 读本文 §3 找到「下一个任务」，读对应 `records/*.md`（最近一张）+ `TODO_实施拆解_v0.3.md` 中该任务的「映射 / 依赖 / 做法 / 完成标准」，再读需求文档对应章节。
+3. 只实现**这一个**任务点，不提前做后续阶段功能。
+4. 自行测试（命令与结果写进交接卡），通过后：
+   - 勾选 TODO 里的 `- [ ]` → `- [x]`，在文末「进度记录」追加一行；
+   - 更新本文 §3 状态、提交索引、交接卡索引，并同步 `README.md` / `AGENTS.md` 中已过期的描述；
+   - `git add` 相关文件 → `git commit -m "feat(T-x.x): ..."` → `git push origin main`；
+   - 新建 `docs/handoff/records/T-x.x.md`；提交索引与交接卡以**提交信息**为键（hash 用 `git log --oneline` 查，不写进文档以免过期）。
+5. 若验证失败或有偏差：先修代码或先更新需求/TODO（需偏离时先说明），再提交；在交接卡「遗留问题」如实记录。
+
+## 5. 电源与长时运行
+
+已通过 `powercfg /change` 将 AC/DC 的 `monitor-timeout`、`standby-timeout`、`hibernate-timeout` 全部设为 `0`（不熄屏、不休眠）。原始值：AC 已是 0，DC 息屏/待机为 180 秒（0xb4）。**全部任务完成、用户验收后**如需恢复：`powercfg /change monitor-timeout-dc 3`、`powercfg /change standby-timeout-dc 3`。
+
+## 6. 已知问题 / 待解决
+
+- **MySQL root 密码未知**：空密码被拒（1045）。需要用户提供，或用本机 MySQL 安装时设置的账号；T-0.4（建库、连通验证）依赖此，但 T-0.1～T-0.3 不依赖。届时可先用 `config` 中的连接信息模板占位，不硬编码密码。
+- 其余无。发现新问题请在完成对应功能点时追加到本节，并在交接卡中标注。
+
+## 7. 目录说明
+
+```
+docs/handoff/
+  HANDOFF.md          本文件：总索引、环境事实、当前状态、恢复流程
+  records/T-x.x.md    每个功能点一张交接卡（改动、验证、提交、遗留、下一点提示）
+```

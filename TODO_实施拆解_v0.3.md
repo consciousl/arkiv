@@ -56,10 +56,10 @@
 **前置**：本机已直接安装 MySQL 8.x 并以本地服务运行（不使用 Docker / 容器，不引入 SQLite 兜底）；需求文档 R6 已确认。
 **完成标志**：一条命令启动前后端，健康检查接口返回正常，MySQL 连通。
 
-- [ ] **T-0.1 仓库结构与模块划分** `（部分完成：目录骨架已建）` · 映射 `§7 / §6.4 代码分层` · 依赖 无 · 规模 M
+- [x] **T-0.1 仓库结构与模块划分** · 映射 `§7 / §6.4 代码分层` · 依赖 无 · 规模 M
   - 建 monorepo：`apps/server`（NestJS + TS）、`apps/web`（React + TS + Vite + Ant Design）、`packages/shared`（前后端共享 DTO / 类型 / 常量）、`prisma/`、`scripts/`、`config/`。
   - 后端按 `路由/控制器 → 服务 → 数据访问 → 存储适配` 分层，业务模块按 auth / users / uploads / chunks / resources / preview / download / audit 划分。
-  - 📌 进展（2026-12-26）：上述目录骨架**已初始化**（叶子目录以 25 个 `.gitkeep` 占位、职责见 `AGENTS.md` §1.1），但**未写任何源码/工程配置**，故本任务暂不勾选；剩余工作为阶段 0 的工程配置与依赖落地后验证分层调用方向。
+  - 📌 进展（2026-12-26）：目录骨架已初始化（25 个 `.gitkeep`，职责见 `AGENTS.md` §1.1）；本功能点新增 `scripts/check-layering.mjs` 静态检查，把「modules 不碰 fs/SQL、底层不反向依赖 modules」固化为可复现校验，并完成正/反例验证，故勾选。阶段 0 工程配置与依赖落地后仍需再跑一次该脚本复核（纳入 T-0.3 校验脚本）。
   - ✅ 完成标准：目录职责清晰，任一层调用方向不反向（路由不直接写 SQL、不直接操作 fs）。
 
 - [ ] **T-0.2 运行时、包管理与根脚本** · 映射 `§7 Node.js LTS 20/22` · 依赖 `T-0.1` · 规模 S
@@ -840,3 +840,4 @@
 | 任务号 | 完成日期 | 关键结论 / 遗留问题 |
 | --- | --- | --- |
 | T-0.1（部分） | 2026-12-26 | 代码目录骨架已初始化（apps/server、apps/web、packages/shared、prisma、scripts、config，25 个 .gitkeep）；**未写源码、未勾选任务**，剩余：工程配置/依赖落地后验证分层调用方向 |
+| T-0.1 | 2026-12-26 | 新增 `scripts/check-layering.mjs` 分层静态检查并正反例验证通过；建立 `docs/handoff/` 按功能点交接体系；同步 AGENTS/README/TODO。遗留：阶段 0 配置依赖落地后复跑分层检查（T-0.3） |

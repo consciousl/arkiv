@@ -7,7 +7,7 @@
 
 ## 1. 仓库现状（务必先确认）
 
-- **当前处于「文档 + 目录骨架」阶段：代码目录已建好，但仓库里没有任何应用源码、配置文件或可运行服务**。已有：需求文档、实施 TODO、本文件、README、`.gitignore`、`AGENTS.md` 中列出的目录骨架。
+- **当前处于「文档 + 目录骨架 → 阶段 0 实现中」阶段**：代码目录已建好，暂无可运行服务；已有需求文档、实施 TODO、本文件、README、`.gitignore`、目录骨架，以及 `scripts/check-layering.mjs`（分层检查）、`docs/handoff/`（功能点交接文档）。功能点进度以 `TODO_实施拆解_v0.3.md` 勾选与 `docs/handoff/HANDOFF.md` §3 为准。
 - 已初始化 Git：分支 `main`，远端 `git@github.com:consciousl/arkiv.git`（SSH），首个提交 `22108c5 docs: 添加需求文档 v0.3`。
 - 因此：**不要假设存在 `package.json`、`tsconfig.json`、`.env.example`、`prisma/schema.prisma` 或任何 `*.ts` 源码**；需要实现时按 `TODO_实施拆解_v0.3.md` 的阶段 0 继续（T-0.1 的目录部分已完成，工程配置与依赖仍未做）。
 - `.workbuddy/` 是 WorkBuddy 的项目内部记忆目录，已被 `.gitignore` 忽略，**不属于仓库内容、不要读取其中内容作为需求依据、也不要提交**。
@@ -40,7 +40,8 @@ config/                          配置文件
 ```
 
 - 骨架内**只有 `.gitkeep` 空占位文件**（共 25 个，仅叶子目录），用于让 Git 跟踪空目录；目录职责以上表与 `TODO_实施拆解_v0.3.md` 的 T-0.1 为准。有真实文件后可删除对应 `.gitkeep`。
-- 目录设计遵循 §6.4 分层（路由/控制器 → 服务 → 数据访问 → 存储适配）：`modules/` 内业务模块不得直接写 SQL 或直接操作 `fs`，统一走 `database/` 与 `storage/`。
+- 目录设计遵循 §6.4 分层（路由/控制器 → 服务 → 数据访问 → 存储适配）：`modules/` 内业务模块不得直接写 SQL 或直接操作 `fs`，统一走 `database/` 与 `storage/`；`database/`、`storage/`、`common/`、`config/` 不得反向依赖 `modules/`。该约束由 `scripts/check-layering.mjs` 静态检查固化，运行 `node scripts/check-layering.mjs`（违规退出码 1），每个功能点提交前建议跑一次。
+- `docs/handoff/` 是按功能点交接的文档目录：`HANDOFF.md` 为总索引与当前状态，`records/T-x.x.md` 为单任务交接卡。新会话续做时先读 `HANDOFF.md`。
 - 运行时的存储根目录与分片临时目录（`storage/`、`temp/`）**不建在仓库内**，路径由配置决定并已在 `.gitignore` 忽略；不要提交任何上传产物与临时分片。
 
 ## 2. 权威文档与优先级
