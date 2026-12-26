@@ -73,7 +73,7 @@ config/                                                 配置文件
 
 ## 快速开始
 
-**现阶段（阶段 0 完成）**：已有 npm workspaces、TS strict / ESLint / Prettier 基线、`.env.example` 与 MySQL 连通检查脚本、忽略规则与敏感信息检查、**Vite + React + AntD 中文前端骨架**（路由 / Layout / 统一请求封装 / 401 跳登录）、**NestJS 后端骨架**（统一 `api` 前缀、全局 pipes/filters/interceptors 挂载点、优雅关闭、`/health`）以及 **`@arkiv/shared` 共享类型与常量**（默认阈值、格式白名单、错误码、通用 DTO）。`npm install` 后可用 `npm run dev`（一条命令并行拉起前后端：后端 3000、前端 5173；Vite proxy 转发 `/api` 与 `/health`）、`npm run verify`、`npm run build`。typecheck / lint / 格式检查、分层与敏感信息检查、三包构建与 `/health` 均为真实校验；test 与 migrate/seed 脚本仍是标注任务号的占位；`prisma/schema.prisma` 尚未建立。
+**现阶段（阶段 0 完成，阶段 1 进行中）**：已有 npm workspaces、TS strict / ESLint / Prettier 基线、`config/default.yaml` + `.env.example` 全量配置清单与 MySQL 连通检查脚本、忽略规则与敏感信息检查、**Vite + React + AntD 中文前端骨架**（路由 / Layout / 统一请求封装 / 401 跳登录）、**NestJS 后端骨架**（统一 `api` 前缀、全局 pipes/filters/interceptors 挂载点、优雅关闭、`/health`）以及 **`@arkiv/shared` 共享类型与常量**（默认阈值、格式白名单、错误码、通用 DTO）。`npm install` 后可用 `npm run dev`（一条命令并行拉起前后端：后端 3000、前端 5173；Vite proxy 转发 `/api` 与 `/health`）、`npm run verify`、`npm run build`。typecheck / lint / 格式检查、分层与敏感信息检查、三包构建与 `/health` 均为真实校验；test 与 migrate/seed 脚本仍是标注任务号的占位；`prisma/schema.prisma` 尚未建立。
 
 **后续实现阶段**（从 TODO 阶段 0 起逐步具备，命令以届时仓库为准）：
 
@@ -87,7 +87,7 @@ config/                                                 配置文件
    FLUSH PRIVILEGES;
    ```
 
-3. 复制 `.env.example` 为 `.env`，填写 `DB_PASSWORD` 与 `DATABASE_URL` 中的密码（`.env` 不入库）；连接信息、端口与账号全部在这里配置化。
+3. 复制 `.env.example` 为 `.env`，填写 `DB_PASSWORD`（`DATABASE_URL` 留空时自动由连接字段组装）；其余可覆盖项见 `.env.example`，默认值在 `config/default.yaml`（`.env` 不入库）。
 4. `npm install` → `npm run check:db`（打印 MySQL 版本、库、字符集与引擎，即连通成功）→ `npm run migrate` → `npm run seed` → `npm run dev`（当前 migrate/seed 为占位，逐步随任务号替换）。
 5. 按 `TODO_实施拆解_v0.3.md` 的任务号推进，逐个勾选并完成文末进度记录表；跨会话续做先读 `docs/handoff/HANDOFF.md`。
 

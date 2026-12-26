@@ -25,7 +25,8 @@
     "dotenv": "18.0.10",
     "mysql2": "3.27.0",
     "reflect-metadata": "0.2.2",
-    "rxjs": "7.8.2"
+    "rxjs": "7.8.2",
+    "yaml": "2.9.1"
   },
   "devDependencies": {
     "@nestjs/cli": "12.1.0"

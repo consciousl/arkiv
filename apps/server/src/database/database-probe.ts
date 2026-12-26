@@ -1,5 +1,6 @@
 import type { DbState } from '@arkiv/shared';
 import mysql from 'mysql2/promise';
+import { getAppConfig } from '../config/config-loader';
 
 /**
  * 数据访问层：探测本机 MySQL 连通性（T-0.6 的 /health 用）。
@@ -7,18 +8,15 @@ import mysql from 'mysql2/promise';
  * T-1.8 会用统一连接池/事务工具替换本文件的直连方式。
  */
 export async function probeDatabase(): Promise<DbState> {
-  const { DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD } = process.env;
-  const port = Number(DB_PORT);
-  if (!DB_HOST || !DB_NAME || !DB_USER || !DB_PASSWORD || !Number.isInteger(port)) return 'down';
-
+  const { host, port, name, user, password } = getAppConfig().database;
   let connection;
   try {
     connection = await mysql.createConnection({
-      host: DB_HOST,
+      host,
       port,
-      user: DB_USER,
-      password: DB_PASSWORD,
-      database: DB_NAME,
+      user,
+      password,
+      database: name,
       connectTimeout: 2000,
       allowPublicKeyRetrieval: true,
     });

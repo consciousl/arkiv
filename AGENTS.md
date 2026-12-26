@@ -16,6 +16,7 @@
 - T-0.6 已落地：`apps/server`（NestJS 12）`main.ts` / `app.module.ts`、统一 `api` 前缀（`/health` 排除）、全局 filter/interceptor/pipe 挂载点、`enableShutdownHooks` + `onApplicationShutdown`、`src/database/database-probe.ts` 数据库探测、`src/modules/health/` 健康检查。`SERVER_PORT`（默认 3000）与 `API_PREFIX` 环境变量配置化；`npm run dev` 实测可一条命令起前后端。**依赖偏差**：T-0.6 标注依赖 T-0.4，因 MySQL 凭据挂起先行实现，`/health` 目前返回 `db: down`；凭据到位后需复验 `db: up`（见 `HANDOFF.md` §6）。
 - T-0.4 已部分落地：`.env.example`（MySQL 连接模板）、`scripts/check-db.mjs` + 根脚本 `check:db`、README 本机建库步骤、`mysql2` / `dotenv` 依赖。**实际建库与连通成功尚未验证**（缺本机 MySQL 管理员凭据），详见 `docs/handoff/HANDOFF.md` §6；本地 `.env` 已由模板复制、密码仍是占位值 `CHANGE_ME`，不入库。仓库无容器相关文件、无 SQLite 兜底。
 - T-0.8 已落地：`.gitignore`（`.env` / `/logs/` / `/storage/` / `/temp/` / 上传残片，存储与临时目录仅锚定根目录以免误伤 `apps/server/src/storage/`）、`.env.example` 敏感信息说明、`scripts/check-sensitive.mjs` + `check:sensitive`（纳入 `verify`），禁止静态资源中间件托管存储目录（FR-41）。
+- T-1.1 已落地：`config/default.yaml`（附录 E 全量默认值）+ `apps/server/src/config/{config.types,config-loader}.ts`（`.env`/进程环境变量覆盖、存储路径绝对化、数据库连接串组装）+ `.env.example` 全量 30 键覆盖；`main.ts`、`database-probe.ts`、`check-db.mjs` 统一读配置，不再硬编码端口/前缀/连接信息。`config/` 为最底层，不得反向依赖 `database/`、`storage/`、`modules/`；范围与交叉约束校验由 T-1.2 负责，只读配置服务由 T-1.3 负责。
 - 仍**不要假设存在** `prisma/schema.prisma` 或真实应用源码；按 `TODO_实施拆解_v0.3.md` 阶段 0 继续推进。
 - `.workbuddy/` 是 WorkBuddy 的项目内部记忆目录，已被 `.gitignore` 忽略，**不属于仓库内容、不要读取其中内容作为需求依据、也不要提交**。
 

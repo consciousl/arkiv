@@ -1,0 +1,86 @@
+# Arkiv 默认配置（T-1.1 / FR-70 / 附录 E）
+#
+# 本文件只放非敏感默认值；.env 中的环境变量会逐项覆盖本文件（映射见 .env.example）。
+# 密码类敏感值只写入被 .gitignore 忽略的 .env，绝不入库。
+# 本版只使用本机直接安装的 MySQL 8.x；不使用 Docker / 容器，不引入 SQLite 兜底。
+
+server:
+  host: 127.0.0.1
+  port: 3000
+  apiPrefix: api
+
+storage:
+  # 存储根目录与分片临时目录分离；相对路径按仓库根目录解析，也可配置绝对路径
+  root: ./storage
+  tempDir: ./temp
+
+database:
+  host: 127.0.0.1
+  port: 3306
+  name: arkiv
+  user: arkiv
+  password: CHANGE_ME
+  poolSize: 10
+  # 可选 ORM 连接串覆盖；为空时由 host/port/name/user/password 组装
+  url: ''
+
+upload:
+  # 单文件上限 2GB；超过 chunkThresholdBytes 走分片（FR-12 / §5.1）
+  maxFileSizeBytes: 2147483648
+  chunkThresholdBytes: 20971520
+  # 分片大小 5MB，允许范围 1～20MB（§5.1）
+  chunkSizeBytes: 5242880
+  minChunkSizeBytes: 1048576
+  maxChunkSizeBytes: 20971520
+  chunkConcurrency: 4
+  chunkRetryTimes: 3
+  taskTtlHours: 24
+  # 秒传 / 去重（FR-18，可配置关闭）
+  instantUploadEnabled: true
+  # 请求体大小限制（直传整包上限 + 安全余量；分片接口走流式解析不受此限）
+  requestBodyLimitBytes: 2148532224
+  # FR-10 格式白名单（扩展名小写，含点号）
+  allowedExtensions:
+    - .pdf
+    - .doc
+    - .docx
+    - .xls
+    - .xlsx
+    - .csv
+    - .ppt
+    - .pptx
+    - .jpg
+    - .jpeg
+    - .png
+    - .gif
+    - .webp
+    - .bmp
+    - .mp4
+    - .webm
+    - .zip
+    - .rar
+    - .7z
+    - .txt
+    - .md
+
+session:
+  idleHours: 8
+  cookieName: arkiv_session
+  sameSite: lax
+  secure: false
+
+rateLimit:
+  loginMax: 10
+  loginWindowSeconds: 60
+  uploadMax: 30
+  uploadWindowSeconds: 60
+  chunkMax: 120
+  chunkWindowSeconds: 60
+
+admin:
+  initialUsername: admin
+  initialPassword: CHANGE_ME
+  passwordHashRounds: 12
+
+logging:
+  level: info

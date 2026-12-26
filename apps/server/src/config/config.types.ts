@@ -1,0 +1,76 @@
+/** 应用配置类型（T-1.1 / FR-70 / 附录 E）。所有字段均为只读视图。 */
+
+export interface ServerConfig {
+  host: string;
+  port: number;
+  apiPrefix: string;
+}
+
+export interface StorageConfig {
+  /** 存储根目录（绝对路径，相对配置按仓库根解析） */
+  root: string;
+  /** 分片临时目录（绝对路径，与 root 分离） */
+  tempDir: string;
+}
+
+export interface DatabaseConfig {
+  host: string;
+  port: number;
+  name: string;
+  user: string;
+  password: string;
+  poolSize: number;
+  /** Prisma 等 ORM 连接串；为空时由连接字段组装 */
+  url: string;
+}
+
+export interface UploadConfig {
+  maxFileSizeBytes: number;
+  chunkThresholdBytes: number;
+  chunkSizeBytes: number;
+  minChunkSizeBytes: number;
+  maxChunkSizeBytes: number;
+  chunkConcurrency: number;
+  chunkRetryTimes: number;
+  taskTtlHours: number;
+  instantUploadEnabled: boolean;
+  requestBodyLimitBytes: number;
+  allowedExtensions: string[];
+}
+
+export interface SessionConfig {
+  idleHours: number;
+  cookieName: string;
+  sameSite: 'lax' | 'strict' | 'none';
+  secure: boolean;
+}
+
+export interface RateLimitConfig {
+  loginMax: number;
+  loginWindowSeconds: number;
+  uploadMax: number;
+  uploadWindowSeconds: number;
+  chunkMax: number;
+  chunkWindowSeconds: number;
+}
+
+export interface AdminConfig {
+  initialUsername: string;
+  initialPassword: string;
+  passwordHashRounds: number;
+}
+
+export interface LoggingConfig {
+  level: 'fatal' | 'error' | 'warn' | 'info' | 'debug' | 'trace' | 'silent';
+}
+
+export interface AppConfig {
+  server: ServerConfig;
+  storage: StorageConfig;
+  database: DatabaseConfig;
+  upload: UploadConfig;
+  session: SessionConfig;
+  rateLimit: RateLimitConfig;
+  admin: AdminConfig;
+  logging: LoggingConfig;
+}
