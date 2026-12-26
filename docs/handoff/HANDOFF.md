@@ -24,7 +24,7 @@
 | pnpm | 未安装 → **包管理已定 npm workspaces**（`packages/shared`、`apps/server`、`apps/web`；`.npmrc` 开 `engine-strict`、`save-exact`；`package-lock.json` 入库） |
 | 根脚本 | `dev / build / start / typecheck / lint / format / format:check / test / migrate / seed / check:layers / verify`；`scripts/dev.mjs` 零依赖并行启动 |
 | 代码基线 | TS 5.9.3 strict；ESLint 9.39.5 flat config；Prettier 3.10.3；根依赖固定在 `devDependencies`（`.npmrc save-exact`）。`@arkiv/shared` 产出 `dist/` 声明+CJS 供后端引用，web 用 `apps/web/tsconfig.json` paths + Vite alias 直接消费共享 TS 源码 |
-| 提交前校验 | `npm run verify` = 分层检查 + 三包 typecheck + `eslint .` + `prettier --check` + 三包 test |
+| 提交前校验 | `npm run verify` = 构建共享包 + 分层检查 + 敏感信息检查 + 三包 typecheck + `eslint .` + `prettier --check` + 三包 test |
 | DB 相关 | `mysql2` / `dotenv` 装在 `@arkiv/server`（workspace 提升至根 node_modules）；`.env.example` 为连接模板；本机 `.env` 已复制模板、密码占位 `CHANGE_ME`（被 gitignore）；`npm run check:db` 为连通检查 |
 | 前端 | Vite 8.4.6 / React 19.3.1 / AntD 6.7.5 / react-router-dom 7.18.8（`@arkiv/web`，`type: module`）；dev 端口 `WEB_PORT`（默认 5173），`npm run build -w @arkiv/web` 可产出静态包 |
 | MySQL | 本机服务 `MySQL80` Running，`mysql.exe` Ver 8.0.45 for Win64；`127.0.0.1:3306` 通；配置在 `C:\ProgramData\MySQL\MySQL Server 8.0\my.ini` |
@@ -39,12 +39,12 @@
 | 项 | 值 |
 | --- | --- |
 | 当前阶段 | 阶段 0 · 工程骨架与开发环境 |
-| 最近完成 | T-0.7 前后端联调通道与共享类型（**阶段 0 完成**） |
-| 下一个任务 | **T-0.8 忽略规则与敏感信息规范**（`.gitignore` / `.env.example` / 存储目录不被静态托管）；随后 **T-1.1 配置项全量清单落地** |
+| 最近完成 | T-0.8 忽略规则与敏感信息规范（**阶段 0 全部可验任务完成**） |
+| 下一个任务 | **T-1.1 配置项全量清单落地**（配置中心与 `.env.example` 全量项，依赖 T-0.6；随后 T-1.2 配置 schema 校验、T-1.3 类型化配置服务） |
 | 挂起任务 | **T-0.4**（待管理员凭据完成建库与连通实测；T-0.6 已先行实现，`/health` 现返回 `db: down`，凭据到位后需复验 `db: up`） |
-| 已完成功能点 | 6 / 128（T-0.4 未勾选，见 §6） |
+| 已完成功能点 | 7 / 128（T-0.4 未勾选，见 §6） |
 | 最近提交 | 见下方提交索引 |
-| 交接卡 | `records/T-0.1.md` ～ `records/T-0.7.md` |
+| 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md` |
 
 ### 提交索引（每个功能点一条）
 
@@ -57,6 +57,7 @@
 | T-0.5 | `feat(T-0.5): 落地前端骨架与统一请求封装` | `records/T-0.5.md` |
 | T-0.6 | `feat(T-0.6): 落地 NestJS 后端骨架与健康检查` | `records/T-0.6.md` |
 | T-0.7 | `feat(T-0.7): 打通前后端联调通道与共享类型` | `records/T-0.7.md` |
+| T-0.8 | `feat(T-0.8): 固化忽略规则与敏感信息规范` | `records/T-0.8.md` |
 
 ## 4. 新会话恢复流程（照做即可，不要凭记忆推测）
 

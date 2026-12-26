@@ -15,6 +15,7 @@
 - T-0.7 已落地：`packages/shared` 共享默认阈值、FR-10 格式白名单/文件类型枚举、基础错误码、`ApiResponse` 与通用 DTO，并产出 `dist/` 声明与 CJS 供后端运行时引用；web 用 TS 路径别名 + Vite alias 直接消费共享 TS 源码，dev proxy 将 `/api` 与 `/health` 转发至 `127.0.0.1:${SERVER_PORT ?? 3000}`，Layout 展示 `/health` 状态。注意：`tsconfig.base.json` 不再设全局 `paths`（避免后端 `rootDir` 报错），`@arkiv/shared` 的 TS 路径别名只配在 `apps/web/tsconfig.json`；后端依赖 `@arkiv/shared` 包声明，故 `verify` 与 `predev/prebuild/prestart/pretypecheck` 会先构建共享包。
 - T-0.6 已落地：`apps/server`（NestJS 12）`main.ts` / `app.module.ts`、统一 `api` 前缀（`/health` 排除）、全局 filter/interceptor/pipe 挂载点、`enableShutdownHooks` + `onApplicationShutdown`、`src/database/database-probe.ts` 数据库探测、`src/modules/health/` 健康检查。`SERVER_PORT`（默认 3000）与 `API_PREFIX` 环境变量配置化；`npm run dev` 实测可一条命令起前后端。**依赖偏差**：T-0.6 标注依赖 T-0.4，因 MySQL 凭据挂起先行实现，`/health` 目前返回 `db: down`；凭据到位后需复验 `db: up`（见 `HANDOFF.md` §6）。
 - T-0.4 已部分落地：`.env.example`（MySQL 连接模板）、`scripts/check-db.mjs` + 根脚本 `check:db`、README 本机建库步骤、`mysql2` / `dotenv` 依赖。**实际建库与连通成功尚未验证**（缺本机 MySQL 管理员凭据），详见 `docs/handoff/HANDOFF.md` §6；本地 `.env` 已由模板复制、密码仍是占位值 `CHANGE_ME`，不入库。仓库无容器相关文件、无 SQLite 兜底。
+- T-0.8 已落地：`.gitignore`（`.env` / `/logs/` / `/storage/` / `/temp/` / 上传残片，存储与临时目录仅锚定根目录以免误伤 `apps/server/src/storage/`）、`.env.example` 敏感信息说明、`scripts/check-sensitive.mjs` + `check:sensitive`（纳入 `verify`），禁止静态资源中间件托管存储目录（FR-41）。
 - 仍**不要假设存在** `prisma/schema.prisma` 或真实应用源码；按 `TODO_实施拆解_v0.3.md` 阶段 0 继续推进。
 - `.workbuddy/` 是 WorkBuddy 的项目内部记忆目录，已被 `.gitignore` 忽略，**不属于仓库内容、不要读取其中内容作为需求依据、也不要提交**。
 

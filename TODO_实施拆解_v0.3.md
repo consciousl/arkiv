@@ -95,9 +95,10 @@
   - 📌 实现（2026-12-26）：`packages/shared/src/` 新增 `constants.ts`（默认阈值）、`file-types.ts`（FR-10 白名单 / FileCategory / accept 生成）、`errors.ts`（ErrorCode / ERROR_MESSAGES / ApiResponse）、`dto.ts`（HealthStatus / isHealthStatus / 分页 / 5 个分片接口 DTO），由 `index.ts` 统一导出；共享包产出 `dist/` 声明+CJS 供后端运行时引用（server 的 `predev/prebuild/prestart/pretypecheck` 与根 `verify` 先构建共享包），web 用 TS paths + Vite alias 直接消费共享 TS 源码；`vite.config.ts` 配 `/api`、`/health` proxy（`SERVER_PORT` 配置化）；`client.ts` 接入共享错误码并新增 `getHealth()`；`HealthStatusBadge` 在 Layout 渲染 `/health` 结果。
   - ✅ 完成标准：前端能请求 `/health` 并渲染结果；类型改动两端同步编译通过（已验：`npm run build` 与 `npm run verify` 全绿；`curl 5173/health` 经代理返回 `{"app":"ok","db":"down"}`；`getHealth()` 模拟浏览器相对路径通过代理拿到状态；`HealthStatusBadge` 渲染与 `ErrorCode` 导出探针通过）。
 
-- [ ] **T-0.8 忽略规则与敏感信息规范** · 映射 `§6.2 / FR-41` · 依赖 `T-0.1` · 规模 S
+- [x] **T-0.8 忽略规则与敏感信息规范** · 映射 `§6.2 / FR-41` · 依赖 `T-0.1` · 规模 S
   - `.gitignore` 排除 `.env`、`storage/`、`temp/`、上传产物、日志；写 `.env.example` 说明；确认存储目录**不被静态资源中间件托管**。
-  - ✅ 完成标准：猜测静态 URL 访问存储目录返回 404，`.env` 不入库。
+  - 📌 实现（2026-12-26）：`.gitignore` 补充 `/logs/`、`*.part` / `*.chunk` / `*.tmp` 与敏感信息注释（`/storage/`、`/temp/` 仍仅锚定根目录以保护 `apps/server/src/storage/`）；`.env.example` 补全敏感信息规范与配置说明；新增 `scripts/check-sensitive.mjs` + `check:sensitive` 并纳入 `verify`，用 `git check-ignore`、索引扫描、占位值检查与静态托管中间件扫描做自动校验。
+  - ✅ 完成标准：猜测静态 URL 访问存储目录返回 404，`.env` 不入库（已验：创建被忽略的 `storage/probe-secret.txt`、`temp/0.part` 后请求 `/storage/probe-secret.txt`、`/temp/0.part`、`/.env`、`/.env.example`、`/uploads/...` 全 404，`/health` 200；`check:sensitive` 正反例通过）。
 
 ---
 
@@ -854,3 +855,4 @@
 | T-0.5 | 2026-12-26 | 前端骨架落地（Vite/React/AntD/路由/Layout/中文 locale/统一请求封装），dev 服务与构建实测通过，401 跳转四条路径通过。遗留：Layout 用户名/登出与前路由守卫待 T-3.4；dev proxy 待 T-0.7；Vite 构建提示单 chunk >500kB（骨架期可接受） |
 | T-0.6 | 2026-12-26 | NestJS 骨架 + 全局挂载点 + 优雅关闭 + `/health` 落地，`npm run dev` 实测一键起前后端。**依赖偏差**：T-0.4 凭据挂起期间先行实现，`/health` 现返回 `db: down`，凭据到位后需复验 `db: up` |
 | T-0.7 | 2026-12-26 | `@arkiv/shared` 共享阈值/白名单/错误码/DTO + 双端构建解析 + Vite `/api`、`/health` proxy + Layout 健康状态展示；构建、校验、代理与渲染探针全通过 |
+| T-0.8 | 2026-12-26 | 忽略规则与敏感信息规范落地：`check:sensitive` 纳入 `verify`，`.env`/存储/日志/残片不入库，静态 URL 猜测实测 404，阶段 0 全部可验任务完成 |

@@ -6,16 +6,23 @@ node_modules/
 dist/
 build/
 
-# 本地环境与日志
+# 本地环境与敏感信息
+# 真实密码、会话密钥只写入本地忽略文件 .env；仓库仅保留 .env.example 模板
 .env
 .env.*
 !.env.example
-*.log
 
-# 运行时产物：存储根目录与分片临时目录（路径由配置决定，不入库）
-# 仅匹配仓库根目录，避免误伤 apps/server/src/storage 源码目录
+# 日志与运行时转储
+*.log
+/logs/
+
+# 运行时产物：存储根目录、分片临时目录与上传残片（路径由配置决定，不入库）
+# 仅匹配仓库根目录，避免误伤 apps/server/src/storage 源码目录（FR-41）
 /storage/
 /temp/
+*.part
+*.chunk
+*.tmp
 
 # 编辑器与系统
 .DS_Store
