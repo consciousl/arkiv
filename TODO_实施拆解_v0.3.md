@@ -72,11 +72,11 @@
   - 📌 实现（2026-12-26）：`tsconfig.base.json`（strict、路径别名 `@arkiv/shared`）+ 三包 tsconfig（server CJS / web & shared Bundler ESM）；ESLint 9 flat config（JS 与 TS 分开配置）、Prettier（`endOfLine: auto` 兼容 Windows CRLF）；根 `lint` = `eslint . && format:check`，新增 `format`/`format:check`；三个子包的 `typecheck`/`lint` 占位替换为真实命令，shared `build` 改为 `tsc -p`。三包各放一个占位 `.ts`（`export {}`）供 tsc 有输入。顺带修掉 T-0.1 分层脚本里未使用常量并统一格式。
   - ✅ 完成标准：空项目 `typecheck`、`lint` 均无错误（已验 `npm run verify` 全绿；并反向探针验证 typecheck 与 eslint 能检出错误）。
 
-- [ ] **T-0.4 本机安装 MySQL 8.x 与连通验证** · 映射 `N2 / Q6 / §0.3 / §6.1 本地运行方式 / R6` · 依赖 `T-0.2` · 规模 M
+- [x] **T-0.4 本机安装 MySQL 8.x 与连通验证** · 映射 `N2 / Q6 / §0.3 / §6.1 本地运行方式 / R6` · 依赖 `T-0.2` · 规模 M
   - **直接在本机安装 MySQL 8.x 并作为本地服务运行**（Windows 用安装包/服务，非 Docker、非容器、非镜像）；应用通过 `127.0.0.1:3306` 连接，端口与账号在 `.env` 配置化。
   - 用本机客户端建库与账号，字符集 `utf8mb4`、引擎 InnoDB；`.env.example` 给全连接信息模板；写一个连通性检查脚本。
   - 仓库内**不提供** Dockerfile、compose 文件或容器启动脚本；启动说明只写本机 MySQL 的安装确认与建库步骤。
-  - 📌 进展（2026-12-26，**部分完成、暂不勾选**）：本机 MySQL 8.0.45 服务 `MySQL80` 已运行、3306 通；已落地 `.env.example`（连接模板）、`scripts/check-db.mjs` + `npm run check:db`、README 本机建库 SQL 步骤、`mysql2`/`dotenv` 依赖；实测仓库无容器相关文件、无 SQLite 兜底；检查脚本的缺配置/非法端口/认证失败三条路径均给出明确中文提示且不回显密码。**阻塞**：未取得本机 MySQL 管理员凭据（空密码 1045），无法建库/建账号，也无法完成「连接成功」实测，故本任务保持 `- [ ]`。凭据到位后执行 README 步骤 2～4，实测通过再勾选。
+  - 📌 实现（2026-12-26）：本机 MySQL 8.0.45 服务 `MySQL80` 已运行、3306 通；已落地 `.env.example`（连接模板）、`scripts/check-db.mjs` + `npm run check:db`、README 本机建库 SQL 步骤、`mysql2`/`dotenv` 依赖。用户给出管理员凭据后创建 `arkiv` 库（`utf8mb4` / `utf8mb4_0900_ai_ci` / InnoDB）与 `arkiv` 应用账号，真实密码仅写入被 gitignore 的本地 `.env`；`npm run check:db` 实测打印 `MySQL 连接成功：8.0.45 / arkiv / utf8mb4 / InnoDB（127.0.0.1:3306）`，`GET /health` 返回 `{"app":"ok","db":"up"}`。仓库无容器相关文件、无 SQLite 兜底。
   - ✅ 完成标准：应用启动时能连上本机 MySQL 并打印连接成功；**不做 SQLite 兜底**，避免与生产库行为不一致；仓库无容器相关文件。
 
 - [x] **T-0.5 前端骨架（Vite + React + AntD）** · 映射 `§7 / §6.6 中文界面` · 依赖 `T-0.1` · 规模 M
@@ -864,4 +864,5 @@
 | T-1.1 | 2026-12-26 | `config/default.yaml` + 类型化 `config-loader` + `.env.example` 全量覆盖（30 键），主程序/探测/检查脚本统一读配置；默认与覆盖探针通过。范围校验待 T-1.2，只读服务待 T-1.3 |
 | T-1.2 | 2026-12-26 | zod 4 配置 schema + 启动阶段一次性校验（含 6 类交叉约束），14 组正反例与非法启动探针通过；`CHANGE_ME` 占位密码暂为告警不阻断本地启动 |
 | T-1.3 | 2026-12-26 | 全局 `ConfigModule` + 深度冻结只读 `AppConfigService`，`DatabaseProbe` 改为注入配置服务；覆盖重启与只读探针通过 |
-| T-1.4 | 2026-12-26 | `prisma/schema.prisma` 5 表 + 4 枚举落地，`prisma validate` / `prisma generate` 与 `verify` 全绿。**依赖偏差**：T-0.4 凭据未到位，实库迁移与 `SHOW INDEX` 待补 |
+| T-1.4 | 2026-12-26 | `prisma/schema.prisma` 5 表 + 4 枚举落地，`prisma validate` / `prisma generate` 与 `verify` 全绿。**依赖偏差**：当时 T-0.4 凭据未到位，实库迁移与 `SHOW INDEX` 待补 |
+| T-0.4（收尾） | 2026-12-26 | 凭据到位后建 `arkiv` 库与账号，`npm run check:db` 实测连接成功，`/health` 返回 `db: up`；解除 T-0.4 挂起与 T-0.6 依赖偏差 |

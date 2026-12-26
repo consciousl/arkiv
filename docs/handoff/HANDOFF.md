@@ -28,7 +28,7 @@
 | DB 相关 | `mysql2` / `dotenv` / `yaml` 装在 `@arkiv/server`（workspace 提升至根 node_modules）；`config/default.yaml` 是全量默认配置、`.env.example` 为 30 键覆盖模板；本机 `.env` 已复制模板、密码占位 `CHANGE_ME`（被 gitignore）；`npm run check:db` 为连通检查 |
 | 前端 | Vite 8.4.6 / React 19.3.1 / AntD 6.7.5 / react-router-dom 7.18.8（`@arkiv/web`，`type: module`）；dev 端口 `WEB_PORT`（默认 5173），`npm run build -w @arkiv/web` 可产出静态包 |
 | MySQL | 本机服务 `MySQL80` Running，`mysql.exe` Ver 8.0.45 for Win64；`127.0.0.1:3306` 通；配置在 `C:\ProgramData\MySQL\MySQL Server 8.0\my.ini` |
-| MySQL root | **需要密码**（空密码 1045），尚未取得，见 §6 已知问题；T-0.4 前需解决 |
+| MySQL root | 已由用户提供管理员凭据并完成建库/建账号；真实密码仅写入被 gitignore 的本地 `.env`，不入库 |
 | Git | 2.55.0.windows.3；分支 `main`，远端 `git@github.com:consciousl/arkiv.git`（SSH），`git ls-remote` 实测可用 |
 | 本地身份 | rtz / 2998184676@qq.com |
 
@@ -38,11 +38,11 @@
 
 | 项 | 值 |
 | --- | --- |
-| 当前阶段 | 阶段 0 · 工程骨架与开发环境 |
-| 最近完成 | T-1.4 Prisma schema：5 张表 |
-| 下一个任务 | **T-1.5 索引与唯一约束**（依赖 T-1.4；无凭据时先静态核对与 SQL 草案，`SHOW INDEX` 实测待 T-0.4） |
-| 挂起任务 | **T-0.4**（待管理员凭据完成建库与连通实测；T-0.6 已先行实现，`/health` 现返回 `db: down`，凭据到位后需复验 `db: up`） |
-| 已完成功能点 | 11 / 128（T-0.4 未勾选，见 §6） |
+| 当前阶段 | 阶段 1 · 配置中心与数据模型 |
+| 最近完成 | T-0.4 收尾（MySQL 建库与连通实测通过） |
+| 下一个任务 | **T-1.5 索引与唯一约束**（`SHOW INDEX` 与唯一约束并发验证，现可实连） |
+| 挂起任务 | 无 |
+| 已完成功能点 | 12 / 128 |
 | 最近提交 | 见下方提交索引 |
 | 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.4.md` |
 
@@ -81,7 +81,7 @@
 
 ## 6. 已知问题 / 待解决
 
-- **MySQL root 密码未知（当前唯一硬阻塞）**：空密码被拒（1045），`my.ini` / `installer_config.xml` / 常见 `.my.cnf` 均无凭据线索。**需要用户给出本机 MySQL 的管理员账号与密码**（或用户自行按 README 快速开始步骤 2 建好库与 `arkiv` 账号并把密码填进 `.env`）。T-0.4 的不依赖凭据部分已完成并提交，但「建库成功 / 连接成功」未实测，故 TODO 中 T-0.4 保持未勾选。凭据到位后：执行 README 步骤 2～4 → `npm run check:db` 打印「MySQL 连接成功」→ 更新 `records/T-0.4.md`、勾选 T-0.4、补进度记录与本文 §3；同时复验 `GET /health` 变为 `{"app":"ok","db":"up"}`，并在 `records/T-0.6.md` 补记（T-0.6 已先行实现，未阻塞阶段 0）。
+- **MySQL 凭据阻塞已解除**：用户已提供管理员凭据，2026-12-26 建 `arkiv` 库（`utf8mb4` / InnoDB）与 `arkiv` 应用账号，`npm run check:db` 打印「MySQL 连接成功：8.0.45 / arkiv / utf8mb4 / InnoDB（127.0.0.1:3306）」，`GET /health` 返回 `{"app":"ok","db":"up"}`。T-0.4 已勾选，T-0.6 依赖偏差解除。
 - 凭据属于敏感信息：只写入被 `.gitignore` 忽略的 `.env`，不写入任何入库文档；`scripts/check-db.mjs` 的错误输出不回显密码或连接串。
 - 其余无。发现新问题请在完成对应功能点时追加到本节，并在交接卡中标注。
 
