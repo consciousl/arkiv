@@ -2,7 +2,7 @@
 
 多管理员登录的 Web 资源管理系统，把各类文档与媒体文件集中上传、在线预览、下载、删除。本仓库由 AI 辅助维护，需求与实施计划以文档形式先行沉淀。
 
-> **当前状态：阶段 0～6 已完成（64 / 128），阶段 7 进行中。** 需求范围已收敛到 v0.3 技术基线版，实施计划拆解为 128 个可逐点完成的任务；登录与账号管理、小文件直传、大文件分片上传后端 5 个接口及前端分片识别、逐片摘要、初始化续传、并发池、单片自动重试、实时进度/速度/剩余时间、暂停继续与取消、自动合并与缺失分片自动补传、未完成任务续传提示与放弃取消均已落地并本地实测。功能点交接文档见 `docs/handoff/HANDOFF.md`（新会话续做先读它），进度以 `TODO_实施拆解_v0.3.md` 的勾选为准。
+> **当前状态：阶段 0～7 已完成（72 / 128），下一阶段为阶段 8 资源列表与检索。** 需求范围已收敛到 v0.3 技术基线版，实施计划拆解为 128 个可逐点完成的任务；登录与账号管理、小文件直传、大文件分片上传后端 5 个接口及前端分片识别、逐片摘要、初始化续传、并发池、单片自动重试、实时进度/速度/剩余时间、暂停继续与取消、自动合并与缺失分片自动补传、未完成任务续传提示与放弃取消、异常场景（畸形分片、合并中断恢复幂等、取消清理、过期回收、越权、磁盘满、秒传判定与引用计数、上传中断一致性巡检）均已落地并本地实测。功能点交接文档见 `docs/handoff/HANDOFF.md`（新会话续做先读它），进度以 `TODO_实施拆解_v0.3.md` 的勾选为准。
 
 ---
 
@@ -73,7 +73,7 @@ config/                                                 配置文件
 
 ## 快速开始
 
-**现阶段（阶段 0～5 完成）**：已有 npm workspaces、TS strict / ESLint / Prettier 基线、`config/default.yaml` + `.env.example` 全量配置清单、MySQL 连通与索引校验脚本、忽略规则与敏感信息检查、**Vite + React + AntD 中文前端**（登录 / 改密 / 账号管理 / 上传面板与直传 / 上传配置）、**NestJS 后端**（会话鉴权与 CSRF、三维限流、pino 结构化日志、子管理员管理、小文件流式直传、大文件分片上传 5 个接口与 2GB 流式合并）、**`@arkiv/shared` 共享类型与常量**，以及 **Prisma 5 表数据模型与可重复执行/可回滚的迁移脚本**。`npm install` 后可用 `npm run dev`（一条命令并行拉起前后端：后端 3000、前端 5173；Vite proxy 转发 `/api` 与 `/health`）、`npm run verify`、`npm run build`、`npm run migrate`、`npm run check:db`、`npm run check:indexes`、`npm run seed`。typecheck / lint / 格式检查、分层与敏感信息检查、三包构建、`/health`、`check:db`、`check:indexes`、迁移与首个超管 seed 及各功能点探针均为真实校验；仅三包 `test` 仍是标注 T-14.1 的占位，资源列表/预览/下载/删除与分片前端将在后续阶段实现。
+**现阶段（阶段 0～7 完成）**：已有 npm workspaces、TS strict / ESLint / Prettier 基线、`config/default.yaml` + `.env.example` 全量配置清单、MySQL 连通与索引校验脚本、存储一致性巡检脚本、忽略规则与敏感信息检查、**Vite + React + AntD 中文前端**（登录 / 改密 / 账号管理 / 上传面板与直传 / 上传配置）、**NestJS 后端**（会话鉴权与 CSRF、三维限流、pino 结构化日志、子管理员管理、小文件流式直传、大文件分片上传 5 个接口与 2GB 流式合并、异常场景与幂等/清理/秒传）、**`@arkiv/shared` 共享类型与常量**，以及 **Prisma 数据模型与可重复执行/可回滚的迁移脚本**。`npm install` 后可用 `npm run dev`（一条命令并行拉起前后端：后端 3000、前端 5173；Vite proxy 转发 `/api` 与 `/health`）、`npm run verify`、`npm run build`、`npm run migrate`、`npm run check:db`、`npm run check:indexes`、`npm run check:consistency`（只读巡检资源记录 / 最终文件 / 临时分片一致性，异常退出码 1）、`npm run seed`。typecheck / lint / 格式检查、分层与敏感信息检查、三包构建、`/health`、`check:db`、`check:indexes`、迁移与首个超管 seed 及各功能点探针均为真实校验；仅三包 `test` 仍是标注 T-14.1 的占位，资源列表/预览/下载/删除与列表页 UI 将在后续阶段实现。
 
 **本地 MySQL 与初始化步骤**：
 

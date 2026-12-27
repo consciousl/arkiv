@@ -39,13 +39,13 @@
 
 | 项 | 值 |
 | --- | --- |
-| 当前阶段 | 阶段 7 · 异常场景、幂等、清理与秒传（阶段 0～6 完成，阶段 7 进行中） |
-| 最近完成 | T-7.10 秒传判定（FR-85 / FR-18） |
-| 下一个任务 | **T-7.11 上传中断不产生脏数据**（未合并完成前不写 `resources`、列表不可见；临时分片可追踪可清理；「记录数 / 最终文件数 / 临时分片数」一致性巡检脚本） |
+| 当前阶段 | 阶段 8 · 资源列表与检索（阶段 0～7 完成，阶段 8 待开始） |
+| 最近完成 | T-7.11 上传中断不产生脏数据（存储一致性巡检 + 中断探针） |
+| 下一个任务 | **T-8.1 列表查询接口**（FR-20；受认证保护的资源列表查询，为分页/筛选/搜索/排序预留参数并对齐 §6.1 索引；不泄露存储相对路径） |
 | 挂起任务 | 无 |
-| 已完成功能点 | 71 / 128 |
+| 已完成功能点 | 72 / 128 |
 | 最近提交 | 见下方提交索引 |
-| 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.9.md`、`records/T-3.1.md` ～ `records/T-3.8.md`、`records/T-4.1.md` ～ `records/T-4.9.md`、`records/T-5.1.md` ～ `records/T-5.10.md`、`records/T-6.1.md` ～ `records/T-6.9.md`、`records/T-7.1.md` ～ `records/T-7.10.md` |
+| 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.9.md`、`records/T-3.1.md` ～ `records/T-3.8.md`、`records/T-4.1.md` ～ `records/T-4.9.md`、`records/T-5.1.md` ～ `records/T-5.10.md`、`records/T-6.1.md` ～ `records/T-6.9.md`、`records/T-7.1.md` ～ `records/T-7.11.md` |
 
 ### 提交索引（每个功能点一条）
 
@@ -123,6 +123,7 @@
 | T-7.8 | `test(T-7.8): 上传任务越权访问与存在性不泄露验收探针` | `records/T-7.8.md` |
 | T-7.9 | `fix(T-7.9): 写入阶段磁盘满统一映射 1007 并清理半截分片` | `records/T-7.9.md` |
 | T-7.10 | `feat(T-7.10): 秒传判定引用计数与可配置关闭` | `records/T-7.10.md` |
+| T-7.11 | `test(T-7.11): 存储一致性巡检脚本与上传中断无脏数据探针` | `records/T-7.11.md` |
 
 ## 4. 新会话恢复流程（照做即可，不要凭记忆推测）
 
@@ -147,6 +148,7 @@
 - **全量探针回归运行方式**：`probe-login.mjs` 断言默认登录限流 429，须在默认配置（3000 端口）下单独运行；其余 27 个探针在 `RATE_LIMIT_LOGIN_MAX=200` 的后端下运行。删除文件数 >50 的探针（`probe-upload-chunk-concurrency.mjs`、`probe-upload-merge.mjs`、`probe-upload-progress.mjs`、`probe-upload-temp-paths.mjs`）须逐个单独执行，避开沙箱单次调用的批量删除阈值；探针残留临时目录可在项目 `temp/` 下清理。
 - **迁移回滚定向选项**：`npm run migrate:rollback -- --confirm --to <迁移名>` 回滚至指定迁移（含）；T-5.1 状态机探针以 `--to 20261227000000_upload_task_status_enum` 验证枚举回滚，不受后续新迁移影响。
 - 其余无。发现新问题请在完成对应功能点时追加到本节，并在交接卡中标注。
+- **存储一致性巡检（T-7.11）**：`npm run check:consistency` 只读核对 `resources / upload_tasks / upload_chunks` 与 `storage/ / temp/`（支持 `--json`，异常退出码 1，不纳入 `verify`）。`direct/*.part` 与分片 `*.part-*` 作为「在途临时文件」单独计数不按异常处理；缺失/孤儿最终文件、缺失/未登记分片、孤儿临时目录、终态残留按异常处理。2026-12-27 已清理本项目默认 `storage/` 中 1 条早期探针遗留的悬空资源行与 24 个孤儿最终文件（均为 `__probe_speed_*` 早期探针产物），清理后默认目录巡检异常数 0。建议后续探针一律使用独立 `STORAGE_ROOT` / `STORAGE_TEMP_DIR` 并在 `finally` 清理。
 
 ## 7. 目录说明
 

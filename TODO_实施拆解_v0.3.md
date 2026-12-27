@@ -455,7 +455,7 @@
   - 命中已有**正常**资源（file_key 唯一索引）时直接返回「已存在」并生成资源记录引用（可复用同一物理文件、独立元数据行），跳过全部传输；**可配置关闭**；引用计数/删除策略要明确（避免删一个资源导致另一个下载失败）。
   - ✅ 完成标准：秒传零分片传输、列表立刻可见、下载字节一致；关闭开关后走正常分片流程。
 
-- [ ] **T-7.11 上传中断不产生脏数据** · 映射 `§5.3 第 11 行 / §6.4` · 依赖 `T-5.8` · 规模 M
+- [x] **T-7.11 上传中断不产生脏数据** · 映射 `§5.3 第 11 行 / §6.4` · 依赖 `T-5.8` · 规模 M
   - 未合并完成前**不写 `resources`**、列表不可见；临时分片可追踪、可清理；做一次「记录数 / 最终文件数 / 临时分片数」一致性巡检脚本。
   - ✅ 完成标准：中断任意阶段后巡检脚本无孤儿、无幽灵记录。
 
@@ -964,3 +964,4 @@
 | T-7.8 | 2026-12-27 | 新增 `probe-task-ownership.mjs`：B（子管理员）与 C（超管）对 A 的 `upload_id` 调进度/分片/合并/取消均 403，且与不存在任务响应体一致不泄露存在性；B 同 fileKey 初始化只得独立新任务；越权无任何 DB/磁盘副作用；A 正常补传合并成功；24 项探针连续两次全绿与相关回归全绿 |
 | T-7.9 | 2026-12-27 | 新增 `disk-error.ts` 将 ENOSPC/EDQUOT 统一映射 1007/507 中文提示；初始化建目录/建任务与分片写入阶段磁盘满均清理临时目录、`.part`、已提交分片并回滚登记，记 `upload.disk_full`；新增 `probe-disk-space.mjs` 以存储适配器故障注入模拟限额目录，18 项探针连续两次全绿与相关回归全绿 |
 | T-7.10 | 2026-12-27 | `file_key` 唯一约束改为 `(uploader_id, file_key)` 唯一 + 普通索引（可回滚迁移 + `check:indexes`）；`ResourcesService.resolveInstantUpload` 判定物理文件存在的正常资源：本人复用、他人新建独立元数据行共享同一物理文件；秒传命中清理本次落盘文件；新增 `removeResourceById` 引用计数删除（无引用才删物理文件）；`INSTANT_UPLOAD_ENABLED` 可关闭；新增 `probe-instant-upload.mjs` 29 项全绿与 `probe-upload-init`/`probe-file-identity`/`probe-resources-meta`/`probe-upload-merge`/`probe-disk-space` 等回归全绿；列表/下载 HTTP 验收留待 T-8.1/T-10.1 |
+| T-7.11 | 2026-12-27 | 新增只读巡检 `scripts/check-consistency.mjs`（`npm run check:consistency`，核对资源记录/最终文件/临时分片/在途 .part，异常退出码 1，实测检出并清理 25 项历史探针遗留后默认目录为 0 异常）；新增 `probe-no-dirty-data.mjs` 24 项全绿（直传中断、分片中断、合并崩溃恢复、取消清理各阶段巡检干净，未合并前不写 `resources`）；AGENTS/README 同步阶段 7 完成；**阶段 7 完成（72 / 128）** |
