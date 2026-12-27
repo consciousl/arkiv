@@ -1,5 +1,5 @@
 import { createReadStream, createWriteStream } from 'node:fs';
-import { mkdir, rename, rm, stat, statfs, unlink } from 'node:fs/promises';
+import { mkdir, readdir, rename, rm, stat, statfs, unlink } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import type { Readable, Writable } from 'node:stream';
 import { AppError } from '../common/errors/app-error';
@@ -84,6 +84,21 @@ export class LocalStorageAdapter implements StorageAdapter {
   async removeDir(relativeDir: string): Promise<void> {
     const target = resolveSafePath(this.root, relativeDir);
     await rm(target, { recursive: true, force: true });
+  }
+
+  async listDirectories(relativeDir: string): Promise<string[]> {
+    const target =
+      relativeDir === '' ? resolve(this.root) : resolveSafePath(this.root, relativeDir);
+    try {
+      const entries = await readdir(target, { withFileTypes: true });
+      return entries
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => entry.name)
+        .sort();
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === 'ENOENT') return [];
+      throw err;
+    }
   }
 
   async rename(relativeFrom: string, relativeTo: string): Promise<void> {

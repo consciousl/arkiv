@@ -170,9 +170,14 @@ export function assertCancelAllowed(
   }
 }
 
+/** 判断是否服务端生成的合法 upload_id（不含路径分隔符或路径穿越片段） */
+export function isValidUploadId(value: unknown): value is string {
+  return typeof value === 'string' && UPLOAD_ID_PATTERN.test(value);
+}
+
 /** 校验服务端生成的 upload_id；含路径穿越字符、分隔符或长度异常一律拒绝 */
 export function assertValidUploadId(uploadId: unknown): string {
-  if (typeof uploadId !== 'string' || !UPLOAD_ID_PATTERN.test(uploadId)) {
+  if (!isValidUploadId(uploadId)) {
     throw AppError.invalidChunk('上传任务标识不合法');
   }
   return uploadId;

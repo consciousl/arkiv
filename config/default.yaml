@@ -37,6 +37,8 @@ upload:
   chunkConcurrency: 4
   chunkRetryTimes: 3
   taskTtlHours: 24
+  # 过期任务定时回收间隔（分钟）；启动时也会先清理一次（T-7.7 / FR-70）
+  expireSweepIntervalMinutes: 10
   # 秒传 / 去重（FR-18，可配置关闭）
   instantUploadEnabled: true
   # 请求体大小限制（直传整包上限 + 安全余量；分片接口走流式解析不受此限）

@@ -110,6 +110,11 @@ export class UploadTempPaths {
     await this.tempStorage.removeDir(this.taskDir(uploadId));
   }
 
+  /** 临时根目录下的全部任务目录名（仅目录，不含文件；T-7.7 孤儿巡检用） */
+  async listTaskDirs(): Promise<string[]> {
+    return this.tempStorage.listDirectories('');
+  }
+
   /** 打开分片写入流（wx 不覆盖已有分片，保证幂等与并发安全） */
   async openChunkForWrite(
     uploadId: string,

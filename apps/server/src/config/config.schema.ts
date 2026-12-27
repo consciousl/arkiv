@@ -84,7 +84,8 @@ const schema = z
       maxChunkSizeBytes: intFromEnv('分片大小上限必须大于 0'),
       chunkConcurrency: intFromEnv('分片并发数必须 ≥ 1'),
       chunkRetryTimes: intFromEnv('单片重试次数必须 ≥ 1'),
-      taskTtlHours: numFromEnv('任务过期时间必须 ≥ 1 小时'),
+      taskTtlHours: numFromEnv('任务过期时间必须 ≥ 0.001 小时（约 3.6 秒）', 0.001),
+      expireSweepIntervalMinutes: numFromEnv('过期任务回收间隔必须 ≥ 0.01 分钟', 0.01),
       instantUploadEnabled: bool,
       requestBodyLimitBytes: intFromEnv('请求体大小限制必须大于 0'),
       allowedExtensions: z.preprocess(

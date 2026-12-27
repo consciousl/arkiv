@@ -87,6 +87,10 @@ export function loadAppConfig(): AppConfig {
       chunkConcurrency: envOr('UPLOAD_CHUNK_CONCURRENCY', upload.chunkConcurrency),
       chunkRetryTimes: envOr('UPLOAD_CHUNK_RETRY_TIMES', upload.chunkRetryTimes),
       taskTtlHours: envOr('UPLOAD_TASK_TTL_HOURS', upload.taskTtlHours),
+      expireSweepIntervalMinutes: envOr(
+        'UPLOAD_EXPIRE_SWEEP_INTERVAL_MINUTES',
+        upload.expireSweepIntervalMinutes,
+      ),
       instantUploadEnabled: envOr('INSTANT_UPLOAD_ENABLED', upload.instantUploadEnabled),
       requestBodyLimitBytes: envOr('REQUEST_BODY_LIMIT_BYTES', upload.requestBodyLimitBytes),
       allowedExtensions: envOr('UPLOAD_ALLOWED_EXTENSIONS', upload.allowedExtensions),

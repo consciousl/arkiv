@@ -40,12 +40,12 @@
 | 项 | 值 |
 | --- | --- |
 | 当前阶段 | 阶段 7 · 异常场景、幂等、清理与秒传（阶段 0～6 完成，阶段 7 进行中） |
-| 最近完成 | T-7.6 用户主动取消清理 |
-| 下一个任务 | **T-7.7 任务长期未完成：过期清理**（§5.3 第 8 行 / FR-70：启动清理 + 定时回收过期任务与临时分片，写应用日志，未过期不受影响） |
+| 最近完成 | T-7.7 任务长期未完成：过期清理 |
+| 下一个任务 | **T-7.8 越权操作他人上传任务**（§3 / §5.3 第 9 行：子管理员 B 对 A 的 upload_id 调进度/分片/合并/取消/初始化 5 接口全部被拒且不泄露存在性） |
 | 挂起任务 | 无 |
-| 已完成功能点 | 67 / 128 |
+| 已完成功能点 | 68 / 128 |
 | 最近提交 | 见下方提交索引 |
-| 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.9.md`、`records/T-3.1.md` ～ `records/T-3.8.md`、`records/T-4.1.md` ～ `records/T-4.9.md`、`records/T-5.1.md` ～ `records/T-5.10.md`、`records/T-6.1.md` ～ `records/T-6.9.md`、`records/T-7.1.md` ～ `records/T-7.6.md` |
+| 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.9.md`、`records/T-3.1.md` ～ `records/T-3.8.md`、`records/T-4.1.md` ～ `records/T-4.9.md`、`records/T-5.1.md` ～ `records/T-5.10.md`、`records/T-6.1.md` ～ `records/T-6.9.md`、`records/T-7.1.md` ～ `records/T-7.7.md` |
 
 ### 提交索引（每个功能点一条）
 
@@ -119,6 +119,7 @@
 | T-7.4 | `test(T-7.4): 畸形分片拒绝、不污染已收数据与连接复用修复` | `records/T-7.4.md` |
 | T-7.5 | `feat(T-7.5): 合并中断启动恢复与重复合并幂等返回同一资源` | `records/T-7.5.md` |
 | T-7.6 | `test(T-7.6): 取消后进度/合并/分片接口拒绝与临时目录清理验收补强` | `records/T-7.6.md` |
+| T-7.7 | `feat(T-7.7): 过期任务启动清理与定时巡检回收` | `records/T-7.7.md` |
 
 ## 4. 新会话恢复流程（照做即可，不要凭记忆推测）
 

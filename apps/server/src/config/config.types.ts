@@ -37,6 +37,8 @@ export interface UploadConfig {
   chunkConcurrency: number;
   chunkRetryTimes: number;
   taskTtlHours: number;
+  /** 过期任务定时回收间隔（分钟）；启动时同样会清理（T-7.7） */
+  expireSweepIntervalMinutes: number;
   instantUploadEnabled: boolean;
   requestBodyLimitBytes: number;
   allowedExtensions: string[];

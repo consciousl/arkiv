@@ -13,6 +13,7 @@ import { UploadConfigService } from './upload-config.service';
 import { UploadInitController } from './upload-init.controller';
 import { UploadInitService } from './upload-init.service';
 import { UploadMergeController } from './upload-merge.controller';
+import { UploadExpireSweepService } from './upload-expire-sweep.service';
 import { UploadMergeRecoveryService } from './upload-merge-recovery.service';
 import { UploadMergeService } from './upload-merge.service';
 import { UploadProgressController } from './upload-progress.controller';
@@ -44,6 +45,7 @@ import { UploadTempPaths } from './upload-temp-paths';
     UploadChunkService,
     UploadMergeService,
     UploadMergeRecoveryService,
+    UploadExpireSweepService,
     UploadCancelService,
   ],
   exports: [
