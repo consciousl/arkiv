@@ -336,9 +336,10 @@
   - 📌 实现（2026-12-27）：新增 `POST /api/uploads/:upload_id/chunks?index=&hash=`（`UploadChunkController` + `UploadChunkService`），请求体为 `application/octet-stream` 原始二进制流，`pipeline(request, Transform, writable)` 边收边算 SHA-256 边写 `<upload_id>/<index>`（wx 不覆盖）；校验归属、状态（INIT/UPLOADING 且未过期）、索引范围、单片预期大小（末片允许更小）、实际摘要与声明 hash；重复上传且磁盘/登记完好时幂等成功；任一失败清理残留分片；首次写片条件更新 `INIT → UPLOADING` 并用 `upsert` 登记 `upload_chunks`。
   - ✅ 完成标准：单片 5MB 上传时内存平稳；重复上传同一索引幂等成功；他人任务、越界索引、错误摘要被拒。（已验：`scripts/probe-upload-chunk.mjs` 28 项全绿——5MB 分片 RSS 峰值增长 6.4 MB、字节一致、幂等不覆盖 mtime、末片 1MB 合法、7 类非法分片拒绝无残留、他人 403、MERGING 1010、过期 410、进度 `[0,4]`；`npm run verify` 与 T-5.1/5.2/5.3/5.4 回归探针全绿）
 
-- [ ] **T-5.6 分片登记与并发一致性** · 映射 `§5.4 事务与唯一约束` · 依赖 `T-5.5, T-1.5` · 规模 M
+- [x] **T-5.6 分片登记与并发一致性** · 映射 `§5.4 事务与唯一约束` · 依赖 `T-5.5, T-1.5` · 规模 M
   - 用 MySQL 事务 + `upload_id + chunk_index` 唯一约束登记 `upload_chunks`；并发 4 片同时到达时状态一致，无重复/漏登记；写盘失败时登记回滚并删分片文件。
-  - ✅ 完成标准：并发压测 100 片后，DB 记录数、索引集合、磁盘文件三者完全一致。
+  - 📌 实现（2026-12-27）：`UploadTempPaths` 增加 `<index>.part-<uuid>` 写入与原子提交（目标已存在则删自身 part 幂等返回，不覆盖已提交分片）；`UploadChunkService` 用 `TransactionRunner.run` 在同一事务内推进 `INIT → UPLOADING` 与 `upsert` 登记 `upload_chunks`（依赖 `(upload_id, chunk_index)` 唯一约束，并发 P2002 且 hash 相同视为幂等）；写盘/事务失败仅清理本次 part 或已提交分片，不影响他人分片。
+  - ✅ 完成标准：并发压测 100 片后，DB 记录数、索引集合、磁盘文件三者完全一致。（已验：`scripts/probe-upload-chunk-concurrency.mjs` 18 项全绿——1MB 分片并发 4 提交 100 片全部成功、DB/磁盘三者一致且 100 片字节逐一校验、并发同索引 4 次幂等、写盘中断无残留、登记事务失败回滚删已提交分片且恢复后可补传；`npm run check:indexes` 与 `npm run verify` 全绿）
 
 - [ ] **T-5.7 FR-83 合并接口（状态锁 + 流式拼接）** · 映射 `FR-83 / §5.4 合并约束` · 依赖 `T-5.6` · 规模 L
   - 合并前检查全部分片到齐，缺失则**拒绝并返回缺失索引**；对任务加状态锁（`UPLOADING → MERGING`）防并发重复合并；`stream.pipeline` **按索引顺序**流式拼接到最终路径，控制并发与背压。
@@ -933,3 +934,4 @@
 | T-5.3 | 2026-12-27 | `GET /api/uploads/:upload_id/progress` 落地 FR-82 进度查询；抽出 `UploadTaskChunkSync` 统一磁盘核对，越权/不存在统一 403 不泄露存在性；11 项端到端探针全绿 |
 | T-5.4 | 2026-12-27 | `UploadTempPaths` 统一临时/最终路径与 IO 入口，拒绝 13 类客户端路径字段与篡改登记路径；45 项路径与端到端探针全绿 |
 | T-5.5 | 2026-12-27 | `POST /api/uploads/:upload_id/chunks` 流式接收分片并边收边算摘要；幂等、越界/摘要/大小/归属/状态校验与失败清理全通过；28 项探针全绿，5MB 分片 RSS 增长 6.4 MB |
+| T-5.6 | 2026-12-27 | `.part-<uuid>` 原子提交 + `TransactionRunner` 事务化状态推进与分片登记；并发 4 片压测 100 片 DB/磁盘三者一致，写盘中断与登记事务失败均回滚清理；18 项探针全绿 |

@@ -96,6 +96,63 @@ export class UploadTempPaths {
     });
   }
 
+  /** 分片写入中的临时 .part 名（仅限服务端 UUID token，提交后原子重命名为 <index>） */
+  chunkPartPath(uploadId: string, chunkIndex: number, token: string, totalChunks?: number): string {
+    if (!/^[0-9a-f-]{36}$/i.test(token)) {
+      throw AppError.badRequest('分片临时标识不合法');
+    }
+    return `${this.chunkPath(uploadId, chunkIndex, totalChunks)}.part-${token}`;
+  }
+
+  async openChunkPartForWrite(
+    uploadId: string,
+    chunkIndex: number,
+    token: string,
+    totalChunks?: number,
+  ): Promise<Writable> {
+    return this.tempStorage.writeStream(
+      this.chunkPartPath(uploadId, chunkIndex, token, totalChunks),
+      { flags: 'wx' },
+    );
+  }
+
+  /**
+   * 原子提交分片 .part -> <upload_id>/<index>。
+   * 若目标已存在（并发同索引胜出），删除自身 .part 并返回 false，由调用方幂等返回。
+   */
+  async commitChunkPart(
+    uploadId: string,
+    chunkIndex: number,
+    token: string,
+    totalChunks?: number,
+  ): Promise<boolean> {
+    const finalPath = this.chunkPath(uploadId, chunkIndex, totalChunks);
+    const partPath = this.chunkPartPath(uploadId, chunkIndex, token, totalChunks);
+    if (await this.tempStorage.exists(finalPath)) {
+      await this.deleteChunkPart(uploadId, chunkIndex, token, totalChunks);
+      return false;
+    }
+    try {
+      await this.tempStorage.rename(partPath, finalPath);
+      return true;
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException)?.code === 'EEXIST') {
+        await this.deleteChunkPart(uploadId, chunkIndex, token, totalChunks);
+        return false;
+      }
+      throw err;
+    }
+  }
+
+  async deleteChunkPart(
+    uploadId: string,
+    chunkIndex: number,
+    token: string,
+    totalChunks?: number,
+  ): Promise<void> {
+    await this.tempStorage.delete(this.chunkPartPath(uploadId, chunkIndex, token, totalChunks));
+  }
+
   /** 打开分片只读流（合并按序拼接时按需读取） */
   async openChunkForRead(
     uploadId: string,

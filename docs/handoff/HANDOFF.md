@@ -39,12 +39,12 @@
 | 项 | 值 |
 | --- | --- |
 | 当前阶段 | 阶段 5 · 大文件分片上传后端（阶段 0/1/2/3/4 完成，阶段 5 进行中） |
-| 最近完成 | T-5.5 FR-81 分片上传接口 |
-| 下一个任务 | **T-5.6 分片登记与并发一致性**（事务化 `upload_chunks` 登记 + 唯一约束，并发 4 片压测 100 片后 DB/磁盘一致，写盘失败回滚并删分片） |
+| 最近完成 | T-5.6 分片登记与并发一致性 |
+| 下一个任务 | **T-5.7 FR-83 合并接口（状态锁 + 流式拼接）**（缺失索引拒绝、UPLOADING→MERGING 锁、stream.pipeline 按序拼接、2GB 合并内存 <100MB） |
 | 挂起任务 | 无 |
-| 已完成功能点 | 47 / 128 |
+| 已完成功能点 | 48 / 128 |
 | 最近提交 | 见下方提交索引 |
-| 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.9.md`、`records/T-3.1.md` ～ `records/T-3.8.md`、`records/T-4.1.md` ～ `records/T-4.9.md`、`records/T-5.1.md` ～ `records/T-5.5.md` |
+| 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.9.md`、`records/T-3.1.md` ～ `records/T-3.8.md`、`records/T-4.1.md` ～ `records/T-4.9.md`、`records/T-5.1.md` ～ `records/T-5.6.md` |
 
 ### 提交索引（每个功能点一条）
 
@@ -98,6 +98,7 @@
 | T-5.3 | `feat(T-5.3): 落地分片上传进度查询接口` | `records/T-5.3.md` |
 | T-5.4 | `feat(T-5.4): 固化临时目录与分片命名规则` | `records/T-5.4.md` |
 | T-5.5 | `feat(T-5.5): 落地 FR-81 流式分片上传接口` | `records/T-5.5.md` |
+| T-5.6 | `feat(T-5.6): 事务化分片登记与并发一致性加固` | `records/T-5.6.md` |
 
 ## 4. 新会话恢复流程（照做即可，不要凭记忆推测）
 
