@@ -1,7 +1,7 @@
 # AGENTS.md · 本仓库的 AI Agent 入口说明
 
 > 本文件供**所有后续读取本仓库的 AI Agent / 编码助手**使用。进入仓库先读本文，再读权威文档，不要凭常识推测项目现状或实现。
-> 最近更新：2026-12-27（已实现至 T-4.2 上传路径判定，阶段 4 进行中；文档与代码同步）。
+> 最近更新：2026-12-27（已实现至 T-4.3 流式 multipart 直传接口，阶段 4 进行中；文档与代码同步）。
 
 ---
 
@@ -43,7 +43,8 @@
 - T-3.8 已落地：`LoginPage`（账号密码表单 + 按 redirect/改密标记跳转）、`AdminUsersPage`（分页/筛选/空状态、创建、停用启用、重置密码与受控 Modal 二次确认、初始密码仅显示一次）、`api/admin-users.ts`，`MainLayout` 按角色显示菜单并新增「修改密码」入口。**前端约定**：`client.ts` 401 保留服务端消息、仅非登录接口触发会话失效跳转；登录页已登录跳转用 `redirectedRef` 避免与提交目标跳转竞态。**阶段 3 完成**（T-3.1～T-3.8）。
 - T-4.1 已落地：`GET /api/uploads/config`（受认证保护）由 `modules/uploads/upload-config.*` 下发配置中心的扩展名白名单与上传阈值；`FileSafetyService` 提供 `allowedExtensions()` / `acceptAttribute()` / `allowedExtensionsHint()` / `unsupportedFormatError()`，非法格式提示携带当前允许扩展名，与 `@arkiv/shared` 的生成函数同源；`config.schema.ts` 启动交叉校验白名单扩展名须有 MIME/分类映射；前端 `api/upload-config.ts`、`context/UploadConfigContext.tsx`（登录后拉取、登出清空）、`components/upload/UploadFormatHint.tsx` 复用同一份响应。**上传白名单约定**：`config/default.yaml` / `UPLOAD_ALLOWED_EXTENSIONS` 是扩展名白名单唯一来源，前端 `accept` 与限制说明不得硬编码，一律从 `/api/uploads/config` 获取；新增扩展名须同时在 `@arkiv/shared` 的 `EXTENSION_MIME_MAP` 与分类映射中登记。
 - T-4.2 已落地：`@arkiv/shared/src/upload-policy.ts` 的 `resolveUploadStrategy(size, policy)` 与 `formatBytes` 是前后端唯一判定入口；服务端 `UploadConfigService.resolveStrategy` 读配置中心阈值，前端 `useUploadConfig().decide` 读 `/api/uploads/config` 下发阈值，`UploadStrategyHint` 展示当前规则。**上传路径约定**：后续 T-4.3 直传接口、T-4.6 上传组件、T-5.2 分片初始化一律调用 `resolveUploadStrategy` 或 `UploadConfigService.resolveStrategy`，不得各自另写阈值判断；超限拒绝提示必须包含具体上限（可读值 + 精确字节数）。
-- 当前已落地阶段 0/1/2/3 与阶段 4 的 T-4.1～T-4.2；剩余任务按 `TODO_实施拆解_v0.3.md` 顺序继续推进（下一任务：T-4.3 直传接口）。
+- T-4.3 已落地：`POST /api/uploads/direct` 使用 `busboy@1.6.0`（显式声明在 `@arkiv/server` 依赖）+ `stream.pipeline` 流式处理；`StorageAdapter` 新增同根 `rename`；直传先写 `direct/<uuid>.part`，边收边算 SHA-256，等 busboy 全部字段与写管线结束后再做三重校验，通过后原子 rename 为 `<uuid>.<ext>`，失败/中断清理 `.part`。**流式上传约定**：`Busboy` 必须带 `defParamCharset: 'utf8'`（中文文件名），必须等 `finish` 与 `pipeline` 双完成（remark 字段可能在 file 之后）；直传接口仅接受 `resolveStrategy` 判为 `direct` 的文件，超限/超阈值提示走分片；本任务尚未写 `resources`，由 T-4.4 补齐。
+- 当前已落地阶段 0/1/2/3 与阶段 4 的 T-4.1～T-4.3；剩余任务按 `TODO_实施拆解_v0.3.md` 顺序继续推进（下一任务：T-4.4 元信息落库与唯一存储名）。
 - `.workbuddy/` 是 WorkBuddy 的项目内部记忆目录，已被 `.gitignore` 忽略，**不属于仓库内容、不要读取其中内容作为需求依据、也不要提交**。
 
 ### 1.1 目录骨架（阶段 0 已落地的部分）

@@ -270,9 +270,10 @@
   - 📌 实现（2026-12-27）：`@arkiv/shared/src/upload-policy.ts` 落地前后端共用纯函数 `resolveUploadStrategy(size, policy)` 与 `formatBytes`；服务端 `UploadConfigService.resolveStrategy` 使用配置中心阈值，前端 `UploadConfigContext.decide` 使用 `/api/uploads/config` 下发阈值；新增 `UploadStrategyHint` 在资源页展示当前直传/分片规则与单文件上限；超限提示包含可读上限与精确字节数。
   - ✅ 完成标准：19MB 走直传、21MB 走分片、2GB+1 被拒且提示具体上限。（已验：`scripts/probe-upload-strategy.mjs` 15 项前后端同源探针全绿，含 20MB 边界、2GB 分片 410 片、覆盖阈值 50MB/10MB/2MB 前后端逐项一致。）
 
-- [ ] **T-4.3 直传接口（流式 multipart）** · 映射 `FR-14 / §5.4 流式解析约束` · 依赖 `T-2.8, T-2.9, T-2.6` · 规模 L
+- [x] **T-4.3 直传接口（流式 multipart）** · 映射 `FR-14 / §5.4 流式解析约束` · 依赖 `T-2.8, T-2.9, T-2.6` · 规模 L
   - busboy / 原始 stream 解析，**不把整个请求体读入内存**；边收边算摘要、边写存储；接收完成再三重校验、重命名落盘。
-  - ✅ 完成标准：上传 20MB 文件时服务常驻内存无明显增长；中断请求不产生半截最终文件。
+  - 📌 实现（2026-12-27）：`POST /api/uploads/direct` 由 `modules/uploads/direct-upload.*` 实现；`StorageAdapter` 新增同根 `rename`，直传先写 `direct/<uuid>.part` 并边收边算 SHA-256，等 busboy 全部字段与写管线结束后再做扩展名/MIME/magic number 三重校验，通过后原子 rename 为 `<uuid>.<ext>`，失败/中断删除 `.part`；`defParamCharset: 'utf8'` 保证中文原始文件名不乱码；直传接口按 `UploadConfigService.resolveStrategy` 只接受 `direct` 范围，> 阈值提示走分片。本任务不写 `resources`（T-4.4 负责）。
+  - ✅ 完成标准：上传 20MB 文件时服务常驻内存无明显增长；中断请求不产生半截最终文件。（已验：`scripts/probe-direct-upload.mjs` 11 项全绿，含 20MB 流式 RSS 峰值增长 < 60MB、中文文件名、三重校验拒绝无残留、中断无半截文件。）
 
 - [ ] **T-4.4 元信息落库与唯一存储名** · 映射 `FR-15 / FR-16 / Q2` · 依赖 `T-1.4, T-4.3` · 规模 M
   - 记录原始文件名、大小、类型、上传者、上传时间、备注/描述、相对存储路径、整体摘要、file_key；允许同名共存、内部名唯一不覆盖；`group_id` 字段预留不启用。
@@ -913,3 +914,4 @@
 | T-3.8 | 2026-12-27 | 登录页与子管理员管理页全流程界面；修复 401 错误提示覆盖与登录跳转竞态；前端 9 项交互探针全绿，阶段 3 完成 |
 | T-4.1 | 2026-12-27 | `GET /api/uploads/config` 下发配置白名单与共享生成的 accept/提示；配置 schema 交叉校验映射完整性；前后端同源与配置增减双探针全绿，阶段 4 开始 |
 | T-4.2 | 2026-12-27 | 共享 `resolveUploadStrategy` + 服务端 `UploadConfigService.resolveStrategy` + 前端 `useUploadConfig().decide` 统一判定；19MB/20MB 直传、21MB/2GB 分片、2GB+1 拒收并提示上限；覆盖配置前后端逐项一致 |
+| T-4.3 | 2026-12-27 | `POST /api/uploads/direct` busboy 流式解析 + 边收边算 SHA-256 + `.part` 临时文件 + 三重校验后 `StorageAdapter.rename` 原子落盘；修复中文文件名乱码与 remark 竞态；20MB 内存与中断清理探针全绿 |

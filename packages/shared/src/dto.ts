@@ -104,6 +104,17 @@ export interface ResetPasswordResult {
   initialPassword: string;
 }
 
+/** POST /api/uploads/direct 响应（T-4.3 / FR-14/15/16）：不暴露磁盘相对路径 */
+export interface DirectUploadResult {
+  originalName: string;
+  extension: string;
+  mime: string;
+  size: number;
+  sha256: string;
+  storedName: string;
+  remark: string;
+}
+
 /** GET /api/uploads/config 响应（T-4.1 / FR-10 / FR-70）：前后端上传限制同源 */
 export interface UploadConfigResult {
   /** 配置化扩展名白名单（小写，含点号） */

@@ -39,12 +39,12 @@
 | 项 | 值 |
 | --- | --- |
 | 当前阶段 | 阶段 4 · 小文件直传（阶段 0/1/2/3 完成） |
-| 最近完成 | T-4.2 上传路径判定（直传 / 分片） |
-| 下一个任务 | **T-4.3 直传接口（流式 multipart）**（busboy 流式解析、边收边算摘要、20MB 上传常驻内存无明显增长、中断不留半截最终文件） |
+| 最近完成 | T-4.3 直传接口（流式 multipart） |
+| 下一个任务 | **T-4.4 元信息落库与唯一存储名**（在直传成功后事务写 `resources`、记录原始名/大小/类型/上传者/备注/相对路径/摘要/file_key、同名共存） |
 | 挂起任务 | 无 |
-| 已完成功能点 | 35 / 128 |
+| 已完成功能点 | 36 / 128 |
 | 最近提交 | 见下方提交索引 |
-| 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.9.md`、`records/T-3.1.md` ～ `records/T-3.8.md`、`records/T-4.1.md` ～ `records/T-4.2.md` |
+| 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.9.md`、`records/T-3.1.md` ～ `records/T-3.8.md`、`records/T-4.1.md` ～ `records/T-4.3.md` |
 
 ### 提交索引（每个功能点一条）
 
@@ -86,6 +86,7 @@
 | T-3.8 | `feat(T-3.8): 落地登录页与账号管理页` | `records/T-3.8.md` |
 | T-4.1 | `feat(T-4.1): 落地格式白名单配置与前后端同源提示` | `records/T-4.1.md` |
 | T-4.2 | `feat(T-4.2): 落地上传路径统一直传/分片判定` | `records/T-4.2.md` |
+| T-4.3 | `feat(T-4.3): 落地流式 multipart 直传接口` | `records/T-4.3.md` |
 
 ## 4. 新会话恢复流程（照做即可，不要凭记忆推测）
 
