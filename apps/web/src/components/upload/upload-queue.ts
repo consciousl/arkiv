@@ -41,6 +41,9 @@ export interface UploadQueueItem {
   pendingChunkIndexes?: number[];
   /** 已成功分片字节数（T-6.4 / T-6.6 进度按字节计算） */
   uploadedBytes?: number;
+  /** 实时上传速度（字节/秒）与剩余秒数（T-6.6 / FR-86） */
+  speedBytesPerSec?: number;
+  remainingSeconds?: number | null;
   expiresAt?: string;
   result?: DirectUploadResult;
 }

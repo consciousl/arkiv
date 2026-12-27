@@ -5,8 +5,9 @@
  * - 队列管理（状态、进度槽位、移除、清空已完成）
  * - 按 T-4.2 同源判定分流直传/分片；分片文件在 Web Worker 分块识别 file_key（T-6.1）、
  *   计算每片摘要（T-6.2）、初始化/续传判定（T-6.3）、按配置并发上传分片（T-6.4）
- *   并按 chunkRetryTimes 指数退避自动重试单片，断网暂停、恢复后继续（T-6.5）
- * 详细进度、精细化提示与合并触发由 T-4.7 / T-6.6 / T-6.8 补齐。
+ *   并按 chunkRetryTimes 指数退避自动重试单片，断网暂停、恢复后继续（T-6.5），
+ *   按已成功分片字节显示进度、速度与剩余时间（T-6.6）
+ * 精细化提示与合并触发由 T-4.7 / T-6.8 补齐。
  */
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import { Alert, Button, Card, Input, Progress, Skeleton, Space, Tag, Typography } from 'antd';
@@ -15,6 +16,13 @@ import { uploadDirectFile } from '../../api/direct-upload';
 import { initChunkUpload, pendingChunkIndexes, uploadChunk } from '../../api/chunk-upload';
 import { defaultRetryDelayMs, runChunkPool } from '../../utils/chunk-pool';
 import { buildChunkPlan, chunkRangeOf } from '../../utils/chunk-plan';
+import {
+  appendProgressSample,
+  estimateRemainingSeconds,
+  formatRemainingTime,
+  speedFromSamples,
+  type UploadProgressSample,
+} from '../../utils/upload-progress';
 import { useUploadConfig } from '../../context/UploadConfigContext';
 import UploadFormatHint from './UploadFormatHint';
 import UploadStrategyHint from './UploadStrategyHint';
@@ -98,8 +106,12 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
   const poolRunsRef = useRef(new Map<string, PoolRunState>());
   /** 断网暂停锁：避免 abort 清理与 React 状态刷新竞态导致旧 ready 快照重启分片池 */
   const pausedIdsRef = useRef(new Set<string>());
+  /** 每个上传任务独立的速度采样窗口（T-6.6） */
+  const progressSamplesRef = useRef(new Map<string, UploadProgressSample[]>());
   const remarkRef = useRef(remark);
+  const itemsRef = useRef(items);
   remarkRef.current = remark;
+  itemsRef.current = items;
 
   const enqueue = useCallback(
     (files: File[]) => {
@@ -261,17 +273,20 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
           }
           const pending = pendingChunkIndexes(item.totalChunks ?? 0, result.uploadedChunkIndexes);
           const uploaded = result.uploadedChunkIndexes.length;
+          const resumedBytes = bytesOfUploadedChunks(
+            item.size,
+            item.chunkSize ?? 0,
+            result.uploadedChunkIndexes,
+          );
           patchItem(item.id, {
             status: 'ready',
-            percent: 100,
+            percent: Math.min(99, Math.round((resumedBytes / Math.max(1, item.size)) * 100)),
             uploadId: result.uploadId,
             uploadedChunkIndexes: result.uploadedChunkIndexes,
             pendingChunkIndexes: pending,
-            uploadedBytes: bytesOfUploadedChunks(
-              item.size,
-              item.chunkSize ?? 0,
-              result.uploadedChunkIndexes,
-            ),
+            uploadedBytes: resumedBytes,
+            speedBytesPerSec: 0,
+            remainingSeconds: null,
             expiresAt: result.expiresAt,
             message:
               uploaded > 0
@@ -310,9 +325,12 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
       const plan = buildChunkPlan(item.size, item.chunkSize ?? 0);
       let uploadedBytes = item.uploadedBytes ?? 0;
       if (pending.length === 0) {
+        progressSamplesRef.current.delete(item.id);
         patchItem(item.id, {
           status: 'uploading',
           percent: 100,
+          speedBytesPerSec: 0,
+          remainingSeconds: null,
           message: '全部分片已上传，等待合并',
         });
         continue;
@@ -328,9 +346,12 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
       };
       poolRunsRef.current.set(item.id, runState);
       const retryLimit = config.chunkRetryTimes;
+      progressSamplesRef.current.set(item.id, appendProgressSample([], uploadedBytes, Date.now()));
       patchItem(item.id, {
         status: 'uploading',
         percent: Math.round((uploadedBytes / item.size) * 100),
+        speedBytesPerSec: 0,
+        remainingSeconds: null,
         message: `正在上传分片（0/${pending.length}）`,
       });
       let completed = 0;
@@ -350,6 +371,14 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
           runState.uploadedBytes = uploadedBytes;
           runState.succeeded.add(index);
           completed += 1;
+          progressSamplesRef.current.set(
+            item.id,
+            appendProgressSample(
+              progressSamplesRef.current.get(item.id) ?? [],
+              uploadedBytes,
+              Date.now(),
+            ),
+          );
           patchItem(item.id, {
             percent: Math.min(99, Math.round((uploadedBytes / item.size) * 100)),
             uploadedBytes,
@@ -381,6 +410,8 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
               pendingChunkIndexes: remaining,
               uploadedBytes,
               percent: Math.min(99, Math.round((uploadedBytes / item.size) * 100)),
+              speedBytesPerSec: 0,
+              remainingSeconds: null,
               message: `分片上传失败（已重试 ${retryLimit} 次）：${describeUploadError(
                 result.failed[0].error,
                 config,
@@ -394,6 +425,8 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
             status: 'uploading',
             percent: 100,
             uploadedBytes,
+            speedBytesPerSec: 0,
+            remainingSeconds: null,
             pendingChunkIndexes: [],
             uploadedChunkIndexes: [...(item.uploadedChunkIndexes ?? []), ...result.succeeded].sort(
               (a, b) => a - b,
@@ -410,8 +443,11 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
           });
         })
         .finally(() => {
+          // 仅清理本次运行的上下文，避免旧池收尾覆盖恢复后的新池
+          if (poolControllersRef.current.get(item.id) !== controller) return;
           poolControllersRef.current.delete(item.id);
           poolRunsRef.current.delete(item.id);
+          progressSamplesRef.current.delete(item.id);
         });
     }
   }, [items, config, patchItem]);
@@ -421,6 +457,7 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
     const handleOffline = () => {
       for (const [id, run] of poolRunsRef.current) {
         pausedIdsRef.current.add(id);
+        progressSamplesRef.current.delete(id);
         const remaining = run.pending.filter((index) => !run.succeeded.has(index));
         patchItem(id, {
           status: 'paused',
@@ -430,6 +467,8 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
             99,
             Math.round((run.uploadedBytes / Math.max(1, run.totalBytes)) * 100),
           ),
+          speedBytesPerSec: 0,
+          remainingSeconds: null,
           message: `网络已断开，已暂停上传（剩余 ${remaining.length} 片）；恢复网络后自动继续`,
         });
         run.controller.abort();
@@ -437,12 +476,15 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
     };
     const handleOnline = () => {
       pausedIdsRef.current.clear();
+      progressSamplesRef.current.clear();
       setItems((prev) =>
         prev.map((item) =>
           item.status === 'paused'
             ? {
                 ...item,
                 status: 'ready',
+                speedBytesPerSec: 0,
+                remainingSeconds: null,
                 message: `网络已恢复，继续上传剩余 ${item.pendingChunkIndexes?.length ?? 0} 片`,
               }
             : item,
@@ -456,6 +498,41 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
       window.removeEventListener('online', handleOnline);
     };
   }, [patchItem]);
+
+  // 每个分片任务独立采样已成功字节数并更新速度与剩余时间（T-6.6 / FR-86）
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      const now = Date.now();
+      const updates = new Map<string, { speed: number; remaining: number | null }>();
+      for (const item of itemsRef.current) {
+        if (item.status !== 'uploading' || item.decision?.strategy !== 'chunked') continue;
+        const samples = appendProgressSample(
+          progressSamplesRef.current.get(item.id) ?? [],
+          item.uploadedBytes ?? 0,
+          now,
+        );
+        progressSamplesRef.current.set(item.id, samples);
+        const speed = speedFromSamples(samples);
+        updates.set(item.id, {
+          speed,
+          remaining: estimateRemainingSeconds(item.size, item.uploadedBytes ?? 0, speed),
+        });
+      }
+      for (const id of progressSamplesRef.current.keys()) {
+        if (!updates.has(id)) progressSamplesRef.current.delete(id);
+      }
+      if (updates.size === 0) return;
+      setItems((prev) =>
+        prev.map((item) => {
+          const update = updates.get(item.id);
+          return update
+            ? { ...item, speedBytesPerSec: update.speed, remainingSeconds: update.remaining }
+            : item;
+        }),
+      );
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     const slots = UPLOAD_FILE_CONCURRENCY - runningRef.current.size;
@@ -502,11 +579,14 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
     hashControllersRef.current.get(id)?.abort();
     initControllersRef.current.get(id)?.abort();
     poolControllersRef.current.get(id)?.abort();
+    pausedIdsRef.current.delete(id);
+    progressSamplesRef.current.delete(id);
     setItems((prev) => prev.filter((item) => item.id !== id));
   }
 
   function retryItem(id: string): void {
     if (runningRef.current.has(id)) return;
+    progressSamplesRef.current.delete(id);
     setItems((prev) =>
       prev.map((item) => {
         if (item.id !== id || item.status !== 'failed' || !item.retryable) return item;
@@ -516,6 +596,8 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
               ...item,
               status: 'ready',
               percent: Math.round(((item.uploadedBytes ?? 0) / item.size) * 100),
+              speedBytesPerSec: 0,
+              remainingSeconds: null,
               message: '',
             };
           }
@@ -695,6 +777,24 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
                           <Typography.Text type="secondary">{item.percent}%</Typography.Text>
                         </Space>
                       )}
+                      {item.decision?.strategy === 'chunked' &&
+                        (item.status === 'uploading' ||
+                          item.status === 'paused' ||
+                          item.status === 'failed') && (
+                          <Typography.Text
+                            type="secondary"
+                            style={{ display: 'block', marginTop: 2 }}
+                          >
+                            {`已传 ${formatBytes(item.uploadedBytes ?? 0)} / ${formatBytes(item.size)}`}
+                            {item.status === 'uploading' &&
+                              (item.speedBytesPerSec ?? 0) > 0 &&
+                              ` · ${formatBytes(item.speedBytesPerSec ?? 0)}/s`}
+                            {item.status === 'uploading' &&
+                              item.remainingSeconds !== null &&
+                              item.remainingSeconds !== undefined &&
+                              ` · ${formatRemainingTime(item.remainingSeconds)}`}
+                          </Typography.Text>
+                        )}
                       {item.message && (
                         <Typography.Text
                           type={
