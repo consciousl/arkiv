@@ -86,6 +86,7 @@ admin:
   initialUsername: admin
   initialPassword: CHANGE_ME
   passwordHashRounds: 12
+  passwordMinLength: 8
 
 logging:
   level: info

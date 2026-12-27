@@ -110,6 +110,7 @@ const schema = z
       initialUsername: z.string().min(1, '初始超管账号不能为空'),
       initialPassword: z.string().min(1, '初始超管密码不能为空'),
       passwordHashRounds: z.preprocess(numeric, z.number().int().min(4).max(20)),
+      passwordMinLength: intFromEnv('密码最小长度必须 ≥ 8', 8),
     }),
     logging: z.object({
       level: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']),

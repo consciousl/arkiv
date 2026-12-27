@@ -114,6 +114,7 @@ export function loadAppConfig(): AppConfig {
       initialUsername: envOr('ADMIN_INITIAL_USERNAME', admin.initialUsername),
       initialPassword: envOr('ADMIN_INITIAL_PASSWORD', admin.initialPassword),
       passwordHashRounds: envOr('PASSWORD_HASH_ROUNDS', admin.passwordHashRounds),
+      passwordMinLength: envOr('PASSWORD_MIN_LENGTH', admin.passwordMinLength),
     },
     logging: {
       level: envOr('LOG_LEVEL', logging.level),

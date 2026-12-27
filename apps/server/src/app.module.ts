@@ -4,6 +4,7 @@ import { ConfigModule } from './config/config.module';
 import { DatabaseModule } from './database/database.module';
 import { GlobalExceptionFilter } from './common/filters/global-exception.filter';
 import { LoggingModule } from './common/logging/logging.module';
+import { PasswordModule } from './common/auth/password.module';
 import { RolesGuard } from './common/auth/roles.guard';
 import { SecurityModule } from './common/security/security.module';
 import { RateLimitModule } from './common/rate-limit/rate-limit.module';
@@ -19,6 +20,7 @@ import { HealthModule } from './modules/health/health.module';
     LoggingModule,
     DatabaseModule,
     StorageModule,
+    PasswordModule,
     SessionModule,
     SecurityModule,
     RateLimitModule,

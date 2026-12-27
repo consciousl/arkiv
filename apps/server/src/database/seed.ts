@@ -8,20 +8,21 @@
  *
  * 用法：npm run seed（失败退出码 1）
  */
-import bcrypt from 'bcryptjs';
 import { PrismaClient, UserRole, UserStatus } from '@prisma/client';
+import { AppConfigService } from '../config/config.service';
 import { loadAppConfig } from '../config/config-loader';
+import { PasswordService } from '../common/auth/password.service';
 import { withConnectionLimit } from './database.service';
 
 async function main(): Promise<void> {
   const config = loadAppConfig();
   const { initialUsername, initialPassword, passwordHashRounds } = config.admin;
 
-  if (initialPassword === 'CHANGE_ME' || initialPassword.length < 8) {
-    throw new Error(
-      '初始超管密码未配置或过短：请在本地 .env 中设置 ADMIN_INITIAL_PASSWORD（至少 8 位，不入库）',
-    );
+  const passwords = new PasswordService(AppConfigService.fromConfig(config));
+  if (initialPassword === 'CHANGE_ME') {
+    throw new Error('初始超管密码未配置：请在本地 .env 中设置 ADMIN_INITIAL_PASSWORD（不入库）');
   }
+  passwords.assertStrength(initialPassword, initialUsername);
 
   const prisma = new PrismaClient({
     datasources: {
@@ -50,7 +51,7 @@ async function main(): Promise<void> {
       );
     }
 
-    const passwordHash = await bcrypt.hash(initialPassword, passwordHashRounds);
+    const passwordHash = await passwords.hash(initialPassword);
     const created = await prisma.user.create({
       data: {
         username: initialUsername,

@@ -65,6 +65,8 @@ export interface AdminConfig {
   initialUsername: string;
   initialPassword: string;
   passwordHashRounds: number;
+  /** 密码最小长度（策略下限 8） */
+  passwordMinLength: number;
 }
 
 export interface LoggingConfig {

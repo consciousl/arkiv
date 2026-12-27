@@ -25,6 +25,13 @@ export class AppConfigService {
     this.state = deepFreeze(loadAppConfig());
   }
 
+  /** 供独立脚本（如 seed）复用已加载配置，不走 Nest DI */
+  static fromConfig(config: AppConfig): AppConfigService {
+    const service = Object.create(AppConfigService.prototype) as AppConfigService;
+    Object.defineProperty(service, 'state', { value: deepFreeze(config), writable: false });
+    return service;
+  }
+
   get config(): Readonly<AppConfig> {
     return this.state;
   }
