@@ -275,9 +275,10 @@
   - 📌 实现（2026-12-27）：`POST /api/uploads/direct` 由 `modules/uploads/direct-upload.*` 实现；`StorageAdapter` 新增同根 `rename`，直传先写 `direct/<uuid>.part` 并边收边算 SHA-256，等 busboy 全部字段与写管线结束后再做扩展名/MIME/magic number 三重校验，通过后原子 rename 为 `<uuid>.<ext>`，失败/中断删除 `.part`；`defParamCharset: 'utf8'` 保证中文原始文件名不乱码；直传接口按 `UploadConfigService.resolveStrategy` 只接受 `direct` 范围，> 阈值提示走分片。本任务不写 `resources`（T-4.4 负责）。
   - ✅ 完成标准：上传 20MB 文件时服务常驻内存无明显增长；中断请求不产生半截最终文件。（已验：`scripts/probe-direct-upload.mjs` 11 项全绿，含 20MB 流式 RSS 峰值增长 < 60MB、中文文件名、三重校验拒绝无残留、中断无半截文件。）
 
-- [ ] **T-4.4 元信息落库与唯一存储名** · 映射 `FR-15 / FR-16 / Q2` · 依赖 `T-1.4, T-4.3` · 规模 M
+- [x] **T-4.4 元信息落库与唯一存储名** · 映射 `FR-15 / FR-16 / Q2` · 依赖 `T-1.4, T-4.3` · 规模 M
   - 记录原始文件名、大小、类型、上传者、上传时间、备注/描述、相对存储路径、整体摘要、file_key；允许同名共存、内部名唯一不覆盖；`group_id` 字段预留不启用。
-  - ✅ 完成标准：连续上传两个同名文件产生两条记录、两个不同存储文件，下载各自内容正确。
+  - 📌 实现（2026-12-27）：`@arkiv/shared/src/file-identity.ts` 固化 `file_key` 输入串（规范化文件名 + 大小 + lastModified + SHA-256 内容摘要）；服务端 `FileIdentityService` 生成 `contentHash` 与 `fileKey`；`ResourcesService.createFromDirectUpload` 在直传成功后写 `resources`（只存相对路径、`group_id` 不启用），落库失败或 `file_key` 唯一冲突时删除已落盘文件，冲突返回 409（秒传开关留待 T-4.5）；直传表单新增 `lastModified` 字段，`DirectUploadResult` 返回 `id/fileKey/createdAt/uploaderId` 等。
+  - ✅ 完成标准：连续上传两个同名文件产生两条记录、两个不同存储文件，下载各自内容正确。（已验：`scripts/probe-resources-meta.mjs` 8 项全绿，含同名不同内容两条记录与两个文件内容校验、元信息完整、lastModified 参与、冲突清理；T-4.3 探针回归通过。）
 
 - [ ] **T-4.5 整体摘要与 file_key 生成（服务端）** · 映射 `§2 文件标识 / FR-18 / §5.2` · 依赖 `T-4.3` · 规模 M
   - 定义并固化 `file_key` 算法（文件名 + 大小 + lastModified + 内容摘要）与整体摘要算法，前后端一致；写入 `resources.file_key`（唯一索引，秒传用）。
@@ -915,3 +916,4 @@
 | T-4.1 | 2026-12-27 | `GET /api/uploads/config` 下发配置白名单与共享生成的 accept/提示；配置 schema 交叉校验映射完整性；前后端同源与配置增减双探针全绿，阶段 4 开始 |
 | T-4.2 | 2026-12-27 | 共享 `resolveUploadStrategy` + 服务端 `UploadConfigService.resolveStrategy` + 前端 `useUploadConfig().decide` 统一判定；19MB/20MB 直传、21MB/2GB 分片、2GB+1 拒收并提示上限；覆盖配置前后端逐项一致 |
 | T-4.3 | 2026-12-27 | `POST /api/uploads/direct` busboy 流式解析 + 边收边算 SHA-256 + `.part` 临时文件 + 三重校验后 `StorageAdapter.rename` 原子落盘；修复中文文件名乱码与 remark 竞态；20MB 内存与中断清理探针全绿 |
+| T-4.4 | 2026-12-27 | `FileIdentityService` + `ResourcesService` 落库 `resources` 完整元信息；`file_key` 共享算法固化；同名共存、唯一存储名、冲突清理全绿；统一探针外键清理顺序并清理历史 __probe_ 遗留 |

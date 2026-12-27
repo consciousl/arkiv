@@ -70,6 +70,7 @@ async function call(path, { method = 'GET', body, csrfToken, cookies = [] } = {}
 }
 
 async function cleanup(conn, users) {
+  await conn.execute('DELETE FROM resources WHERE uploader_id IN (?, ?, ?)', users);
   await conn.execute(
     'DELETE FROM audit_logs WHERE user_id IN (?, ?, ?) OR actor LIKE ? OR actor LIKE ?',
     [...users, '__probe_admin_users_%', '__probe_sub_%'],

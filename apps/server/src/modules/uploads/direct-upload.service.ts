@@ -22,6 +22,7 @@ export interface DirectUploadPayload {
   /** 仅数据库与服务端内部使用，绝不返回给客户端 */
   relativePath: string;
   remark: string;
+  lastModified: number;
 }
 
 /**
@@ -66,9 +67,10 @@ export class DirectUploadService {
     const state: {
       fileInfo: { filename: string; mimeType: string } | null;
       remark: string;
+      lastModified: number;
       bytesReceived: number;
       fileSeen: boolean;
-    } = { fileInfo: null, remark: '', bytesReceived: 0, fileSeen: false };
+    } = { fileInfo: null, remark: '', lastModified: 0, bytesReceived: 0, fileSeen: false };
 
     await this.storage.ensureDir('direct');
 
@@ -78,6 +80,10 @@ export class DirectUploadService {
     const fieldsDone = new Promise<void>((resolve, reject) => {
       busboyInstance.on('field', (name, value) => {
         if (name === 'remark') state.remark = value.slice(0, 500);
+        if (name === 'lastModified') {
+          const parsed = Number(value);
+          state.lastModified = Number.isFinite(parsed) && parsed >= 0 ? Math.trunc(parsed) : 0;
+        }
       });
       busboyInstance.on('file', (fieldName, fileStream, info) => {
         if (fieldName !== 'file' || state.fileSeen) {
@@ -170,6 +176,7 @@ export class DirectUploadService {
         storedName,
         relativePath: storedName,
         remark: state.remark,
+        lastModified: state.lastModified,
       };
     } catch (err) {
       await this.storage.delete(partRelative).catch(() => {});

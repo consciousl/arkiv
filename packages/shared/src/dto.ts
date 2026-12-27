@@ -106,13 +106,17 @@ export interface ResetPasswordResult {
 
 /** POST /api/uploads/direct 响应（T-4.3 / FR-14/15/16）：不暴露磁盘相对路径 */
 export interface DirectUploadResult {
+  id: string;
   originalName: string;
   extension: string;
   mime: string;
   size: number;
   sha256: string;
+  fileKey: string;
   storedName: string;
   remark: string;
+  uploaderId: string;
+  createdAt: string;
 }
 
 /** GET /api/uploads/config 响应（T-4.1 / FR-10 / FR-70）：前后端上传限制同源 */

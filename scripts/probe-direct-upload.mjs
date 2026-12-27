@@ -348,6 +348,7 @@ try {
   if (!child.killed) child.kill('SIGTERM');
   if (connection) {
     try {
+      await connection.execute('DELETE FROM resources WHERE uploader_id = ?', [username]);
       await connection.execute('DELETE FROM audit_logs WHERE user_id = ? OR actor = ?', [
         username,
         username,

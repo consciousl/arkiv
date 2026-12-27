@@ -6,11 +6,15 @@ import { AppError } from '../../common/errors/app-error';
 import { ok } from '../../common/responses/api-response';
 import type { SessionIdentity } from '../../common/session/session.service';
 import { DirectUploadService } from './direct-upload.service';
+import { ResourcesService } from './resources.service';
 
-/** POST /api/uploads/direct（T-4.3 / 附录 D）：流式 multipart 直传 */
+/** POST /api/uploads/direct（T-4.3 / T-4.4 / 附录 D）：流式 multipart 直传并落库 */
 @Controller('uploads')
 export class DirectUploadController {
-  constructor(private readonly service: DirectUploadService) {}
+  constructor(
+    private readonly service: DirectUploadService,
+    private readonly resources: ResourcesService,
+  ) {}
 
   @Post('direct')
   @HttpCode(HttpStatus.OK)
@@ -20,14 +24,7 @@ export class DirectUploadController {
   ): Promise<ApiResponse<DirectUploadResult>> {
     if (!session) throw AppError.unauthorized();
     const payload = await this.service.handle(request, session.userId);
-    return ok({
-      originalName: payload.originalName,
-      extension: payload.extension,
-      mime: payload.mime,
-      size: payload.size,
-      sha256: payload.sha256,
-      storedName: payload.storedName,
-      remark: payload.remark,
-    });
+    const result = await this.resources.createFromDirectUpload(payload, session.userId);
+    return ok(result);
   }
 }

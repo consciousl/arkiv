@@ -4,3 +4,4 @@ export * from './dto';
 export * from './errors';
 export * from './file-types';
 export * from './upload-policy';
+export * from './file-identity';
