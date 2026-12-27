@@ -1,5 +1,6 @@
-import { Body, Controller, HttpCode, HttpStatus, Post, Req, Res } from '@nestjs/common';
-import type { ApiResponse, LoginResult } from '@arkiv/shared';
+import { Body, Controller, Get, HttpCode, HttpStatus, Post, Req, Res } from '@nestjs/common';
+import type { ApiResponse, LoginResult, MeResult } from '@arkiv/shared';
+import { AppError } from '../../common/errors/app-error';
 import { clientIpOf } from '../../common/request-ip';
 import { ok } from '../../common/responses/api-response';
 import { AuthenticatedRequest } from '../../common/session/auth.guard';
@@ -34,6 +35,17 @@ export class AuthController {
       response,
     );
     return ok(result);
+  }
+
+  /** 当前用户信息（T-3.4 / FR-02 / 附录 D） */
+  @Get('me')
+  me(@Req() request: AuthenticatedRequest): ApiResponse<MeResult> {
+    const session = request.session;
+    if (!session) {
+      // 认证中间件已保证此处必有会话；防御性兜底
+      throw AppError.unauthorized();
+    }
+    return ok(this.authService.me(session));
   }
 
   /** 主动登出（T-3.3 / FR-03 / 附录 D） */

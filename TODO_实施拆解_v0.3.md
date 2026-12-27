@@ -227,9 +227,10 @@
   - 📌 实现（2026-12-27）：`POST /api/auth/logout`（受认证守卫与 CSRF 保护）调用 `SessionService.revoke` 立即删除 MySQL 会话记录并通过 `SignedCookieService.clear` 下发 `Max-Age=0` 清 cookie 指令；`AUDIT_ACTIONS.LOGOUT` 写操作日志。闲置滑动续期与过期清理由 T-2.3 `SessionService` 提供（`SESSION_IDLE_HOURS` 默认 8h）；前端 `apps/web/src/api/client.ts` 收到 401 自动跳登录页（T-0.5/T-2.4 已落地，本任务复验）。
   - ✅ 完成标准：登出后旧 cookie 重放无效；调小超时配置可复现自动失效（已验：`SESSION_IDLE_HOURS=0.01 node scripts/probe-logout.mjs --idle` 全绿，含未登录 401、CSRF 403、登出清 cookie、旧 cookie 重放 401、DB 会话删除、LOGOUT 操作日志、36s 闲置后 401 且会话清理；`npm run verify` 全绿）。
 
-- [ ] **T-3.4 当前用户信息接口与前端会话状态** · 映射 `FR-02` · 依赖 `T-3.2, T-0.5` · 规模 S
+- [x] **T-3.4 当前用户信息接口与前端会话状态** · 映射 `FR-02` · 依赖 `T-3.2, T-0.5` · 规模 S
   - `/auth/me` 返回角色、是否需要改密；前端全局状态、路由守卫、Layout 显示用户名与登出入口。
-  - ✅ 完成标准：未登录访问任何路由（含预览、日志页）都跳登录页。
+  - 📌 实现（2026-12-27）：`GET /api/auth/me` 复用 `SessionService.validate` 实时查库结果返回 `MeResult`（`id/username/role/mustChangePassword`，不含密码哈希）；前端新增 `api/auth.ts`、`context/AuthContext.tsx`（挂载时 `getMe` 核实会话、401 清空用户态）、`router/RequireAuth.tsx`（未登录访问任意受保护路由含预览/日志/未知路由跳登录页，登出后固定回 `/login` 不带 redirect），`MainLayout` 显示用户名、角色标签与可用登出入口；顺带修复 `client.ts` 登录页 401 重复跳转的循环风险。
+  - ✅ 完成标准：未登录访问任何路由（含预览、日志页）都跳登录页（已验：`node scripts/probe-me.mjs` 与 `node scripts/probe-web-auth.mjs` 全绿；`npm run verify`、前后端构建及 T-3.3 登出探针复验全通过）。
 
 - [ ] **T-3.5 初始密码首次登录提示修改** · 映射 `FR-04` · 依赖 `T-1.7, T-3.4` · 规模 M
   - 检测到初始密码标记时前端提示/引导改密，改密成功后清标记；未改密时给出持续可见提示（按 🔶 取舍，不强制阻断其他操作需明确记录）。
@@ -899,3 +900,4 @@
 | T-3.1 | 2026-12-26 | `PasswordService` 统一 bcrypt 哈希/强度策略/初始密码生成，seed 复用；配置覆盖与日志脱敏实测通过 |
 | T-3.2 | 2026-12-27 | `POST /api/auth/login` + `AuditService` + `audit_logs` 可空 user_id/actor 迁移；Dummy 哈希消除耗时侧信道，三类失败响应体逐字节一致（耗时比值 1.00）；CSRF、429、cookie 与操作日志探针全通过；修复请求日志误记 500 |
 | T-3.3 | 2026-12-27 | `POST /api/auth/logout` 立即撤销 MySQL 会话并清 cookie、写 LOGOUT 操作日志；`SESSION_IDLE_HOURS=0.01` 复现 36s 闲置自动失效；`scripts/probe-logout.mjs --idle` 全绿 |
+| T-3.4 | 2026-12-27 | `GET /api/auth/me` + 前端 `AuthContext`/`RequireAuth`/Layout 用户名与登出入口；修复 401 重复跳转循环；后端 `/auth/me` 与前端 jsdom 渲染探针全通过 |

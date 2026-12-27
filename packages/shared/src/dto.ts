@@ -48,6 +48,9 @@ export interface LoginResult {
   user: AuthUser;
 }
 
+/** GET /api/auth/me 响应（T-3.4 / FR-02） */
+export type MeResult = LoginResult;
+
 /** 分片初始化请求（FR-80 / §5.5） */
 export interface UploadInitRequest {
   fileKey: string;

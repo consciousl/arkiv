@@ -31,11 +31,10 @@ export class ApiError extends Error {
 function redirectToLogin(): void {
   const location = globalThis.location;
   if (!location) return;
+  // 已在登录页时不重复跳转，避免初始化 /api/auth/me 的 401 触发无限刷新
+  if (location.pathname.startsWith(LOGIN_PATH)) return;
   const current = `${location.pathname}${location.search}`;
-  const target = current.startsWith(LOGIN_PATH)
-    ? LOGIN_PATH
-    : `${LOGIN_PATH}?redirect=${encodeURIComponent(current)}`;
-  location.assign(target);
+  location.assign(`${LOGIN_PATH}?redirect=${encodeURIComponent(current)}`);
 }
 
 let csrfTokenPromise: Promise<string> | undefined;

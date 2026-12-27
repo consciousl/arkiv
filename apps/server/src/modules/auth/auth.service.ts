@@ -1,6 +1,6 @@
 import { AuditResult, UserStatus } from '@prisma/client';
 import { Injectable } from '@nestjs/common';
-import type { LoginResult } from '@arkiv/shared';
+import type { LoginResult, MeResult } from '@arkiv/shared';
 import { z } from 'zod';
 import { PasswordService } from '../../common/auth/password.service';
 import { AppError } from '../../common/errors/app-error';
@@ -86,6 +86,22 @@ export class AuthService {
         username: user.username,
         role: user.role,
         mustChangePassword: user.mustChangePassword,
+      },
+    };
+  }
+
+  /**
+   * 当前会话用户信息（T-3.4 / FR-02 / 附录 D）：
+   * 角色与 mustChangePassword 来自 SessionService.validate 的实时查库结果，
+   * 不信任前端状态，也不在响应中暴露密码哈希。
+   */
+  me(session: SessionIdentity): MeResult {
+    return {
+      user: {
+        id: session.userId,
+        username: session.username,
+        role: session.role,
+        mustChangePassword: session.mustChangePassword,
       },
     };
   }

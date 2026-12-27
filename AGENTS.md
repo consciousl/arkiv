@@ -1,7 +1,7 @@
 # AGENTS.md · 本仓库的 AI Agent 入口说明
 
 > 本文件供**所有后续读取本仓库的 AI Agent / 编码助手**使用。进入仓库先读本文，再读权威文档，不要凭常识推测项目现状或实现。
-> 最近更新：2026-12-27（已实现至 T-3.3 登出与闲置超时失效；文档与代码同步）。
+> 最近更新：2026-12-27（已实现至 T-3.4 当前用户信息与前端会话状态；文档与代码同步）。
 
 ---
 
@@ -36,7 +36,8 @@
 - T-3.1 已落地：`common/auth/password.service.ts` + 全局 `PasswordModule`：统一 `bcryptjs`（`PASSWORD_HASH_ROUNDS` 配置化，默认 12；`bcrypt.compare` 恒定时间校验）、`assertStrength`（`PASSWORD_MIN_LENGTH` ≥8，四类字符至少三类，不含空白与账号名）、`generateInitialPassword`（随机合规初始密码）；`database/seed.ts` 已复用同一服务，明文密码绝不落日志。**密码约定**：T-3.2～T-3.8 一律注入 `PasswordService`，不得另写哈希实现。
 - T-3.2 已落地：`modules/auth/`（`POST /api/auth/login`，`@Public()` + 200）+ 全局 `AuditModule`（`modules/audit/audit.service.ts`，异步写 `audit_logs`、失败只记应用日志）。账号不存在/停用/密码错统一 `401 / ErrorCode.INVALID_CREDENTIALS /「账号或密码错误」`，账号不存在或停用时走 `PasswordService.verifyDummy`（同成本缓存哑哈希）消除耗时侧信道；`PasswordService` 因此新增 `verifyDummy`。登录限流由 T-2.7 已注册的 `login` 桶按 IP 执行，成功时更新 `last_login_at`、签发会话并写 `HttpOnly`/`SameSite` 签名 cookie。审计表扩展迁移 `20261226020000_audit_actor`：`audit_logs.user_id` 改为可空并新增 `actor`，用于未知账号失败登录记录（索引不变）。**登录约定**：公开路径已在 `SessionAuthService.isPublicApiPath` 登记；新增业务埋点统一注入 `AuditService`；顺带修复 `RequestLogInterceptor` 将 `AppError` 误记为 500 的问题（现按 `httpStatus` 记录）。
 - T-3.3 已落地：`POST /api/auth/logout`（受认证守卫与 CSRF 保护）调用 `SessionService.revoke` 立即删除 MySQL 会话并 `SignedCookieService.clear` 清 cookie，写 `AUDIT_ACTIONS.LOGOUT` 操作日志；闲置超时沿用 T-2.3 的 `SESSION_IDLE_HOURS` 滑动续期与过期清理，前端 `apps/web/src/api/client.ts` 收到 401 自动跳登录。**登出约定**：logout 不加入 `SessionAuthService.isPublicApiPath`，必须携带有效会话与 CSRF token；清 cookie 仅清会话 cookie、保留 CSRF cookie 以便登录页提交。
-- 当前已落地阶段 0/1/2 与阶段 3 的 T-3.1～T-3.3；剩余任务按 `TODO_实施拆解_v0.3.md` 顺序继续推进。
+- T-3.4 已落地：`GET /api/auth/me`（`AuthService.me` 复用实时会话身份，返回 `MeResult = { user: AuthUser }`）+ 前端 `api/auth.ts`、`context/AuthContext.tsx`、`router/RequireAuth.tsx`，`MainLayout` 显示用户名、角色标签与可用登出入口。**会话状态约定**：前端不信任本地缓存，挂载时以 `/api/auth/me` 核实；未登录访问任意受保护路由（含预览/日志/未知路由）跳 `/login?redirect=...`，主动登出固定回 `/login` 不带 redirect；`client.ts` 的 401 跳转在已处于 `/login` 时不重复 assign，避免刷新循环。后续页面一律放在 `RequireAuth` 内。
+- 当前已落地阶段 0/1/2 与阶段 3 的 T-3.1～T-3.4；剩余任务按 `TODO_实施拆解_v0.3.md` 顺序继续推进。
 - `.workbuddy/` 是 WorkBuddy 的项目内部记忆目录，已被 `.gitignore` 忽略，**不属于仓库内容、不要读取其中内容作为需求依据、也不要提交**。
 
 ### 1.1 目录骨架（阶段 0 已落地的部分）
