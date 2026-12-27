@@ -237,9 +237,10 @@
   - 📌 实现（2026-12-27）：`ChangePasswordNotice` 在 `MainLayout` 内容区顶部根据 `AuthContext.user.mustChangePassword` 持续显示警告提示与「立即修改」按钮，跳转 `/change-password`（占位页由 T-3.6 填充真实改密表单）；**取舍明确记录**：按 §10 🔶 本版默认，仅持续可见提示与引导，不强制阻断其他操作。后端 `seed` 与 `/auth/login`、`/auth/me` 已提供 `mustChangePassword`；改密成功后清标记由 T-3.6 改密接口落库并调用 `AuthContext.refresh()` 生效，本任务通过探针模拟清标记验证提示消失。
   - ✅ 完成标准：seed 账号首次登录后出现改密引导，改完后不再出现（已验：`node scripts/probe-change-notice.mjs` 全绿，含 seed 账号 `must_change_password=1` 只读查库、提示可见且不阻断资源列表、点击引导跳转 `/change-password`、清标记后提示消失；`npm run verify` 与 web 构建全绿。真实改密清标记的端到端验收在 T-3.6 完成时补跑）。
 
-- [ ] **T-3.6 修改自己的密码** · 映射 `FR-06 / §6.2 敏感操作二次确认` · 依赖 `T-3.1` · 规模 M
+- [x] **T-3.6 修改自己的密码** · 映射 `FR-06 / §6.2 敏感操作二次确认` · 依赖 `T-3.1` · 规模 M
   - 校验原密码 + 新密码二次输入；成功后使其他会话失效（或至少当前会话续期策略明确）；写操作日志；前端表单与错误提示。
-  - ✅ 完成标准：原密码错误被拒；改密成功后旧口令无法登录。
+  - 📌 实现（2026-12-27）：`POST /api/auth/change-password`（受认证守卫与 CSRF 保护）校验原密码、新密码强度（`PasswordService.assertStrength`）、新旧不同与二次输入一致；事务内更新 `password_hash`、清 `must_change_password` 并撤销该用户**其他全部会话**，**保留当前会话**（续期策略明确：改密后当前设备不掉线）；`CHANGE_PASSWORD` 成功/失败均写操作日志（不含明文密码）。`SessionService.revokeAllForUser` 支持 `exceptToken` 参数；前端 `/change-password` 填充三字段表单 + 敏感操作 Modal 二次确认，成功后 `AuthContext.refresh()` 清标记，T-3.5 改密引导随之消失。
+  - ✅ 完成标准：原密码错误被拒；改密成功后旧口令无法登录（已验：`scripts/probe-change-password.mjs` 与 `scripts/probe-change-password-web.mjs` 全绿；CSRF、原密码错、两次不一致、弱密码、新旧相同均被拒，改密后 `must_change_password=0`、旧口令 401/新口令 200、其他会话 401/当前会话 200、操作日志与明文不落库；前端二次确认弹窗与引导消失实测通过；`npm run verify` 与前后端构建全绿）。
 
 - [ ] **T-3.7 超管：子管理员管理接口** · 映射 `FR-05 / P06 / §3` · 依赖 `T-2.5` · 规模 L
   - 列表（分页）、创建（账号唯一校验、初始密码/改密标记）、停用/启用（停用即禁止登录并失效会话）、重置密码（生成新初始密码、要求改密）；全部写操作日志；仅超管可调。
@@ -903,3 +904,4 @@
 | T-3.3 | 2026-12-27 | `POST /api/auth/logout` 立即撤销 MySQL 会话并清 cookie、写 LOGOUT 操作日志；`SESSION_IDLE_HOURS=0.01` 复现 36s 闲置自动失效；`scripts/probe-logout.mjs --idle` 全绿 |
 | T-3.4 | 2026-12-27 | `GET /api/auth/me` + 前端 `AuthContext`/`RequireAuth`/Layout 用户名与登出入口；修复 401 重复跳转循环；后端 `/auth/me` 与前端 jsdom 渲染探针全通过 |
 | T-3.5 | 2026-12-27 | `ChangePasswordNotice` 持续可见改密引导 + `/change-password` 路由；明确按 🔶 默认不强制阻断；seed 标记与提示/清标记联动探针全绿 |
+| T-3.6 | 2026-12-27 | `POST /api/auth/change-password` + 事务内清改密标记/撤销其他会话（保留当前）+ 前端三字段表单与 Modal 二次确认；前后端探针全绿，T-3.5 端到端联动闭环 |

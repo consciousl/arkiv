@@ -104,8 +104,14 @@ export class SessionService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
-  async revokeAllForUser(userId: string): Promise<number> {
-    const result = await this.database.client.session.deleteMany({ where: { userId } });
+  /** 撤销指定用户全部会话；可保留当前会话（改密后不立即掉线，T-3.6） */
+  async revokeAllForUser(userId: string, exceptToken?: string): Promise<number> {
+    const result = await this.database.client.session.deleteMany({
+      where: {
+        userId,
+        ...(exceptToken ? { tokenHash: { not: this.hashToken(exceptToken) } } : {}),
+      },
+    });
     return result.count;
   }
 

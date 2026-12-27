@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Post, Req, Res } from '@nestjs/common';
-import type { ApiResponse, LoginResult, MeResult } from '@arkiv/shared';
+import type { ApiResponse, ChangePasswordResult, LoginResult, MeResult } from '@arkiv/shared';
 import { AppError } from '../../common/errors/app-error';
 import { clientIpOf } from '../../common/request-ip';
 import { ok } from '../../common/responses/api-response';
@@ -46,6 +46,23 @@ export class AuthController {
       throw AppError.unauthorized();
     }
     return ok(this.authService.me(session));
+  }
+
+  /** 修改自己的密码（T-3.6 / FR-06 / 附录 D） */
+  @HttpCode(HttpStatus.OK)
+  @Post('change-password')
+  async changePassword(
+    @Body() body: unknown,
+    @Req() request: AuthenticatedRequest & LoginHttpRequest,
+  ): Promise<ApiResponse<ChangePasswordResult>> {
+    const session = request.session;
+    const token = request.sessionToken;
+    if (!session || !token) throw AppError.unauthorized();
+    return ok(
+      await this.authService.changePassword(body, session, token, {
+        ip: clientIpOf(request.socket),
+      }),
+    );
   }
 
   /** 主动登出（T-3.3 / FR-03 / 附录 D） */

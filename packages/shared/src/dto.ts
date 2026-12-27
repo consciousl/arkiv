@@ -51,6 +51,17 @@ export interface LoginResult {
 /** GET /api/auth/me 响应（T-3.4 / FR-02） */
 export type MeResult = LoginResult;
 
+/** POST /api/auth/change-password 请求与响应（T-3.6 / FR-06） */
+export interface ChangePasswordRequest {
+  oldPassword: string;
+  newPassword: string;
+  confirmPassword: string;
+}
+
+export interface ChangePasswordResult {
+  changed: true;
+}
+
 /** 分片初始化请求（FR-80 / §5.5） */
 export interface UploadInitRequest {
   fileKey: string;
