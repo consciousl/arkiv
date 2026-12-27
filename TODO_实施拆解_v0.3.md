@@ -356,9 +356,9 @@
   - 📌 实现（2026-12-27）：`POST /api/uploads/:upload_id/cancel` 落地 `UploadCancelController`/`UploadCancelService`；他人与不存在统一 403，`INIT/UPLOADING` 允许取消，`MERGING` 明确拒绝（1010，避免与合并事务和最终文件写入竞态；状态机 `MERGING -> CANCELLED` 流转保留给服务端过期回收），终态 1010、过期 410；事务内 `deleteMany` 条件删任务并级联删 `upload_chunks`，提交后清理临时分片目录，清理失败记 `upload.cleanup_failed` 不阻塞结果。
   - ✅ 完成标准：取消后磁盘无残留、进度接口查不到任务。（已验：`scripts/probe-upload-cancel.mjs` 27 项全绿——INIT/UPLOADING 取消无残留、进度/合并/分片均拒绝、重新初始化获新任务、MERGING 1010、并发仅一次成功、清理失败日志；阶段 5 八个探针与 `npm run verify` 全绿）
 
-- [ ] **T-5.10 分片接口统一接入横切能力** · 映射 `§5.4 统一鉴权、限流、结构化日志` · 依赖 `T-5.2～T-5.9, T-2.2, T-2.7` · 规模 M
+- [x] **T-5.10 分片接口统一接入横切能力** · 映射 `§5.4 统一鉴权、限流、结构化日志` · 依赖 `T-5.2～T-5.9, T-2.2, T-2.7` · 规模 M
   - 5 个接口全部纳入会话鉴权、归属校验、限流、结构化日志；记录慢任务与异常任务（可按 upload_id 检索）。
-  - ✅ 完成标准：应用日志能还原一次上传任务的完整生命周期；未登录调任一接口 401。
+  - ✅ 完成标准：应用日志能还原一次上传任务的完整生命周期；未登录调任一接口 401。（已验：`scripts/probe-upload-crosscutting.mjs` 34 项全绿——5 接口 401/403、上传桶与分片桶 429、按 `uploadId` 还原 init→chunk_received→merge_completed→task_slow / cancelled→task_exception、所有 uploadId 日志关联 `requestId`；全量 28 个探针 + `npm run verify` 全绿；`migrate:rollback` 增 `--to` 定向回滚修复 T-5.1 探针）
 
 ---
 
@@ -941,3 +941,4 @@
 | T-5.7 | 2026-12-27 | `POST /api/uploads/:upload_id/merge` 落地 FR-83 状态锁与按序流式拼接；缺失索引精确返回、并发仅一次生效、失败删半截文件并回退 UPLOADING；2GB 真实合并 RSS 峰值增长 2.8 MB（<100MB）；41 项探针全绿 |
 | T-5.8 | 2026-12-27 | 合并校验（整体摘要 + `file_key` 重算比对，`upload_tasks` 增 `last_modified` 可回滚迁移）、单事务写 `resources`/删 `upload_chunks`/置 `COMPLETED` 清锁、临时目录清理与 `UPLOAD_COMPLETE` 审计；54 项探针全绿，2GB RSS 增长 34.3 MB |
 | T-5.9 | 2026-12-27 | `POST /api/uploads/:upload_id/cancel` 落地取消接口；MERGING 明确拒绝 1010、事务删任务级联删分片登记、临时目录清理与失败日志；27 项探针全绿；阶段 5 后端 9/10，仅剩 T-5.10 横切收尾 |
+| T-5.10 | 2026-12-27 | 5 个分片接口统一鉴权/归属/限流/结构化日志；`AsyncLocalStorage` 透传 `requestId`、按 `uploadId` 绑定并输出 `upload.task_slow`/`upload.task_exception`；横切探针 34 项全绿，全量 28 个探针与 `npm run verify` 全绿；`migrate:rollback` 增 `--to` 定向回滚修复 T-5.1 探针；**阶段 5 完成（52 / 128）** |

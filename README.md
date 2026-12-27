@@ -2,7 +2,7 @@
 
 多管理员登录的 Web 资源管理系统，把各类文档与媒体文件集中上传、在线预览、下载、删除。本仓库由 AI 辅助维护，需求与实施计划以文档形式先行沉淀。
 
-> **当前状态：阶段 0 实现中，暂无可运行服务。** 需求范围已收敛到 v0.3 技术基线版，实施计划拆解为 128 个可逐点完成的任务；代码目录骨架已初始化，并按功能点逐个提交推进。功能点交接文档见 `docs/handoff/HANDOFF.md`（新会话续做先读它），进度以 `TODO_实施拆解_v0.3.md` 的勾选为准。
+> **当前状态：阶段 0～5 已完成（52 / 128），阶段 6 进行中。** 需求范围已收敛到 v0.3 技术基线版，实施计划拆解为 128 个可逐点完成的任务；登录与账号管理、小文件直传、大文件分片上传后端 5 个接口均已落地并本地实测。功能点交接文档见 `docs/handoff/HANDOFF.md`（新会话续做先读它），进度以 `TODO_实施拆解_v0.3.md` 的勾选为准。
 
 ---
 
@@ -34,7 +34,7 @@ scripts/                                                初始化与巡检脚本
 config/                                                 配置文件
 ```
 
-- 骨架目录内**只有 `.gitkeep` 空占位文件**，尚无应用源码、依赖清单或配置模板；职责与分层约束详见 `AGENTS.md` §1.1。`scripts/` 已有分层检查脚本，其余源码随阶段 0 各功能点逐步落地。
+- `apps/server`、`apps/web`、`packages/shared`、`prisma`、`scripts`、`config` 已按分层约束落地源码与配置；职责与分层约束详见 `AGENTS.md` §1.1。
 - 业务模块（`apps/server/src/modules/*`）不直接写 SQL 或直接操作文件，统一走 `database/` 与 `storage/` 适配层（需求 §6.4）。
 - 运行时存储根目录与分片临时目录（`storage/`、`temp/`）由配置决定、不放在仓库里，已在 `.gitignore` 中以 `/storage/`、`/temp/` **仅忽略仓库根目录**（避免误伤 `apps/server/src/storage/` 源码目录）。
 
@@ -73,9 +73,9 @@ config/                                                 配置文件
 
 ## 快速开始
 
-**现阶段（阶段 2 进行中）**：已有 npm workspaces、TS strict / ESLint / Prettier 基线、`config/default.yaml` + `.env.example` 全量配置清单、MySQL 连通与索引校验脚本、忽略规则与敏感信息检查、**Vite + React + AntD 中文前端骨架**（路由 / Layout / 统一请求封装 / 401 跳登录）、**NestJS 后端骨架**（统一 `api` 前缀、全局 pipes/filters/interceptors 挂载点、优雅关闭、`/health`）、**`@arkiv/shared` 共享类型与常量**，以及 **Prisma 5 表数据模型与可重复执行/可回滚的迁移脚本**。`npm install` 后可用 `npm run dev`（一条命令并行拉起前后端：后端 3000、前端 5173；Vite proxy 转发 `/api` 与 `/health`）、`npm run verify`、`npm run build`、`npm run migrate`、`npm run check:db`、`npm run check:indexes`。typecheck / lint / 格式检查、分层与敏感信息检查、三包构建、`/health`、`check:db`、`check:indexes`、迁移与首个超管 seed 均为真实校验；仅三包 `test` 仍是标注 T-14.1 的占位。
+**现阶段（阶段 0～5 完成）**：已有 npm workspaces、TS strict / ESLint / Prettier 基线、`config/default.yaml` + `.env.example` 全量配置清单、MySQL 连通与索引校验脚本、忽略规则与敏感信息检查、**Vite + React + AntD 中文前端**（登录 / 改密 / 账号管理 / 上传面板与直传 / 上传配置）、**NestJS 后端**（会话鉴权与 CSRF、三维限流、pino 结构化日志、子管理员管理、小文件流式直传、大文件分片上传 5 个接口与 2GB 流式合并）、**`@arkiv/shared` 共享类型与常量**，以及 **Prisma 5 表数据模型与可重复执行/可回滚的迁移脚本**。`npm install` 后可用 `npm run dev`（一条命令并行拉起前后端：后端 3000、前端 5173；Vite proxy 转发 `/api` 与 `/health`）、`npm run verify`、`npm run build`、`npm run migrate`、`npm run check:db`、`npm run check:indexes`、`npm run seed`。typecheck / lint / 格式检查、分层与敏感信息检查、三包构建、`/health`、`check:db`、`check:indexes`、迁移与首个超管 seed 及各功能点探针均为真实校验；仅三包 `test` 仍是标注 T-14.1 的占位，资源列表/预览/下载/删除与分片前端将在后续阶段实现。
 
-**后续实现阶段**（从 TODO 阶段 0 起逐步具备，命令以届时仓库为准）：
+**本地 MySQL 与初始化步骤**：
 
 1. 确认本机 MySQL 8.x 已安装并运行（Windows：`Get-Service MySQL80` 为 Running；`mysql --version` 为 8.x）。
 2. 用本机客户端以管理员账号建库与账号（`utf8mb4` / InnoDB），`<你的密码>` 自行设定：
@@ -89,7 +89,7 @@ config/                                                 配置文件
 
 3. 复制 `.env.example` 为 `.env`，填写 `DB_PASSWORD`（`DATABASE_URL` 留空时自动由连接字段组装）与 `SESSION_SECRET`（用 `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` 生成 ≥32 位随机值，占位 `CHANGE_ME` 会导致启动失败）；其余可覆盖项见 `.env.example`，默认值在 `config/default.yaml`（`.env` 不入库）。
 4. `npm install` → `npm run check:db`（打印 MySQL 版本、库、字符集与引擎，即连通成功）→ `npm run migrate`（应用 Prisma 迁移，可重复执行）→ `npm run check:indexes`（核对索引与唯一约束）→ `npm run seed`（创建首个超管，账号与密码来自本地 `.env` 的 `ADMIN_INITIAL_USERNAME` / `ADMIN_INITIAL_PASSWORD`，幂等）→ `npm run dev`。
-5. 迁移管理：`npm run migrate:status` 查看版本；`npm run migrate:rollback -- --confirm` 回滚最近一次迁移（默认 dry-run，会删除表内数据）；`npm run migrate:reset -- --confirm` 一键重建本地库（回滚全部 + 重新迁移 + 索引校验）。
+5. 迁移管理：`npm run migrate:status` 查看版本；`npm run migrate:rollback -- --confirm` 回滚最近一次迁移（默认 dry-run，会删除表内数据），`--to <迁移名>` 回滚到指定迁移（含），`npm run migrate:reset -- --confirm` 一键重建本地库（回滚全部 + 重新迁移 + 索引校验）。
 6. 按 `TODO_实施拆解_v0.3.md` 的任务号推进，逐个勾选并完成文末进度记录表；跨会话续做先读 `docs/handoff/HANDOFF.md`。
 
 > `npm run dev` 会同时启动后端（默认 `SERVER_PORT=3000`，`/health` 无前缀）与前端（默认 `WEB_PORT=5173`）；端口均由环境变量配置化，`SERVER_PORT` 同时决定 Vite dev proxy 的后端目标。`curl http://127.0.0.1:3000/health` 与 `curl http://127.0.0.1:5173/health` 均返回 `{"app":"ok","db":"up|down"}`，前端 Layout 头部实时展示该状态。

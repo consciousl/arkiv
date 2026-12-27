@@ -38,13 +38,13 @@
 
 | 项 | 值 |
 | --- | --- |
-| 当前阶段 | 阶段 5 · 大文件分片上传后端（阶段 0/1/2/3/4 完成，阶段 5 进行中） |
-| 最近完成 | T-5.9 取消接口 |
-| 下一个任务 | **T-5.10 分片接口统一接入横切能力**（5 接口鉴权/归属/限流/结构化日志核对，按 upload_id 还原完整生命周期） |
+| 当前阶段 | 阶段 6 · 分片上传前端（阶段 0～5 完成） |
+| 最近完成 | T-5.10 分片接口统一接入横切能力 |
+| 下一个任务 | **T-6.1 前端 file_key 计算**（与后端 `@arkiv/shared` 同源、流式算摘要，供刷新后重新选同文件续传识别） |
 | 挂起任务 | 无 |
-| 已完成功能点 | 51 / 128 |
+| 已完成功能点 | 52 / 128 |
 | 最近提交 | 见下方提交索引 |
-| 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.9.md`、`records/T-3.1.md` ～ `records/T-3.8.md`、`records/T-4.1.md` ～ `records/T-4.9.md`、`records/T-5.1.md` ～ `records/T-5.9.md` |
+| 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.9.md`、`records/T-3.1.md` ～ `records/T-3.8.md`、`records/T-4.1.md` ～ `records/T-4.9.md`、`records/T-5.1.md` ～ `records/T-5.10.md` |
 
 ### 提交索引（每个功能点一条）
 
@@ -102,6 +102,7 @@
 | T-5.7 | `feat(T-5.7): 落地 FR-83 合并状态锁与按序流式拼接` | `records/T-5.7.md` |
 | T-5.8 | `feat(T-5.8): 落地合并摘要校验、事务落库与清理` | `records/T-5.8.md` |
 | T-5.9 | `feat(T-5.9): 落地分片上传取消接口与临时目录清理` | `records/T-5.9.md` |
+| T-5.10 | `feat(T-5.10): 分片接口统一接入鉴权、限流与全链路日志` | `records/T-5.10.md` |
 
 ## 4. 新会话恢复流程（照做即可，不要凭记忆推测）
 
@@ -123,6 +124,8 @@
 
 - **MySQL 凭据阻塞已解除**：用户已提供管理员凭据，2026-12-26 建 `arkiv` 库（`utf8mb4` / InnoDB）与 `arkiv` 应用账号，`npm run check:db` 打印「MySQL 连接成功：8.0.45 / arkiv / utf8mb4 / InnoDB（127.0.0.1:3306）」，`GET /health` 返回 `{"app":"ok","db":"up"}`。T-0.4 已勾选，T-0.6 依赖偏差解除。
 - 凭据属于敏感信息：只写入被 `.gitignore` 忽略的 `.env`，不写入任何入库文档；`scripts/check-db.mjs` 的错误输出不回显密码或连接串。
+- **全量探针回归运行方式**：`probe-login.mjs` 断言默认登录限流 429，须在默认配置（3000 端口）下单独运行；其余 27 个探针在 `RATE_LIMIT_LOGIN_MAX=200` 的后端下运行。删除文件数 >50 的探针（`probe-upload-chunk-concurrency.mjs`、`probe-upload-merge.mjs`、`probe-upload-progress.mjs`、`probe-upload-temp-paths.mjs`）须逐个单独执行，避开沙箱单次调用的批量删除阈值；探针残留临时目录可在项目 `temp/` 下清理。
+- **迁移回滚定向选项**：`npm run migrate:rollback -- --confirm --to <迁移名>` 回滚至指定迁移（含）；T-5.1 状态机探针以 `--to 20261227000000_upload_task_status_enum` 验证枚举回滚，不受后续新迁移影响。
 - 其余无。发现新问题请在完成对应功能点时追加到本节，并在交接卡中标注。
 
 ## 7. 目录说明

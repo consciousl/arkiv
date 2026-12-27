@@ -5,7 +5,7 @@
  * 从 `prisma/migrations` 读取已应用迁移同名的 `rollback.sql`，按外键逆序执行并删除
  * `_prisma_migrations` 中对应版本记录。默认只打印计划（dry-run），需显式 `--confirm` 才执行。
  *
- * 用法：npm run migrate:rollback -- [--confirm] [--all]
+ * 用法：npm run migrate:rollback -- [--confirm] [--all] [--to <migration_name>]
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -25,7 +25,7 @@ function parseSqlStatements(sql) {
     .filter(Boolean);
 }
 
-export async function rollbackMigrations({ all = false, confirm = false } = {}) {
+export async function rollbackMigrations({ all = false, confirm = false, to = null } = {}) {
   const connection = await mysql.createConnection(getConnectionOptions());
   try {
     const [tables] = await connection.query(
@@ -44,7 +44,18 @@ export async function rollbackMigrations({ all = false, confirm = false } = {}) 
       console.log('没有已应用的迁移，无需回滚。');
       return;
     }
-    const targets = all ? applied : [applied[0]];
+    let targets;
+    if (all) {
+      targets = applied;
+    } else if (to) {
+      const index = applied.findIndex((t) => t.migration_name === to);
+      if (index < 0) {
+        throw new Error(`目标迁移 ${to} 不在已应用迁移列表中，已中止回滚`);
+      }
+      targets = applied.slice(0, index + 1);
+    } else {
+      targets = [applied[0]];
+    }
     console.log(
       `待回滚迁移（${targets.length}）：${targets.map((t) => t.migration_name).join(', ')}`,
     );
@@ -80,8 +91,15 @@ export async function rollbackMigrations({ all = false, confirm = false } = {}) 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const confirm = process.argv.includes('--confirm');
   const all = process.argv.includes('--all');
-  rollbackMigrations({ all, confirm }).catch((err) => {
-    console.error(`回滚失败：${err.message}`);
+  const toIndex = process.argv.indexOf('--to');
+  const to = toIndex >= 0 ? process.argv[toIndex + 1] : null;
+  if (toIndex >= 0 && !to) {
+    console.error('参数 --to 需要指定迁移名称');
     process.exitCode = 1;
-  });
+  } else {
+    rollbackMigrations({ all, confirm, to }).catch((err) => {
+      console.error(`回滚失败：${err.message}`);
+      process.exitCode = 1;
+    });
+  }
 }

@@ -230,10 +230,18 @@ try {
   // 迁移回滚与重放（本地 arkiv 库 upload_tasks 当前无业务数据）
   const [[rowCount]] = await conn.query('SELECT COUNT(*) AS n FROM `upload_tasks`');
   assert(rowCount.n === 0, '迁移回滚验证前 upload_tasks 表为空');
-  execFileSync('npm', ['run', 'migrate:rollback', '--', '--confirm'], {
-    cwd: ROOT,
-    stdio: 'pipe',
-  });
+  execFileSync(
+    'npm',
+    [
+      'run',
+      'migrate:rollback',
+      '--',
+      '--confirm',
+      '--to',
+      '20261227000000_upload_task_status_enum',
+    ],
+    { cwd: ROOT, stdio: 'pipe' },
+  );
   const [[rolledBack]] = await conn.query("SHOW COLUMNS FROM `upload_tasks` LIKE 'status'");
   assert(
     rolledBack.Default === 'PENDING' &&

@@ -31,7 +31,9 @@ async function bootstrap(): Promise<void> {
   registerAuthMiddleware(app);
   registerRateLimitMiddleware(app);
   app.useGlobalPipes(new AppValidationPipe());
-  app.useGlobalInterceptors(new RequestLogInterceptor(app.get(AppLoggerService)));
+  app.useGlobalInterceptors(
+    new RequestLogInterceptor(app.get(AppLoggerService), config.server.apiPrefix),
+  );
   app.enableShutdownHooks();
 
   await app.listen(config.server.port, config.server.host);
