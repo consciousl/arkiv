@@ -101,11 +101,20 @@ export class UploadChunkService {
     const token = randomUUID();
     const digest = createHash('sha256');
     let received = 0;
+    let overflowed = false;
+    // 超出预期大小后不再写盘/计入摘要，但继续排空请求体，避免中途销毁连接污染 keep-alive 复用；
+    // 超过 2 倍预期才直接中断，防止恶意超大请求无限占用带宽。
+    const maxDrainBytes = expectedSize * 2;
     const counter = new Transform({
       transform(chunk: Buffer, _encoding: BufferEncoding, cb: TransformCallback): void {
         received += chunk.length;
-        if (received > expectedSize) {
-          cb(AppError.invalidChunk('分片大小超过预期，请重新上传该分片'));
+        if (overflowed || received > expectedSize) {
+          if (received > maxDrainBytes) {
+            cb(AppError.invalidChunk('分片大小超过预期，请重新上传该分片'));
+            return;
+          }
+          overflowed = true;
+          cb();
           return;
         }
         digest.update(chunk);
@@ -122,7 +131,7 @@ export class UploadChunkService {
         task.totalChunks,
       );
       await pipeline(request, counter, writable);
-      if (received !== expectedSize) {
+      if (overflowed || received !== expectedSize) {
         throw AppError.invalidChunk(
           `分片大小与预期不符（预期 ${expectedSize} 字节，实际 ${received} 字节）`,
         );
@@ -207,7 +216,12 @@ export class UploadChunkService {
     }
   }
 
-  /** 已登记且磁盘文件完好时直接确认成功；否则清理旧文件与登记以便重收 */
+  /**
+   * 已登记分片复用判定（§5.3 摘要不符/大小异常不污染已收数据）：
+   * - 磁盘文件缺失或大小异常时，清理失效登记以便重收
+   * - 磁盘文件完好但请求摘要与已收摘要不符时，拒绝并保留已收分片，绝不覆盖或删除
+   * - 磁盘文件与摘要均一致时幂等确认成功
+   */
   private async tryReuseExistingChunk(
     uploadId: string,
     index: number,
@@ -217,14 +231,9 @@ export class UploadChunkService {
     requestHash: string,
     chunkRowId: string,
   ): Promise<boolean> {
+    let info;
     try {
-      const info = await this.paths.statChunk(uploadId, index, totalChunks);
-      if (info.isFile && info.size === expectedSize && recordedHash === requestHash) {
-        return true;
-      }
-      await this.paths.deleteChunk(uploadId, index, totalChunks);
-      await this.database.client.uploadChunk.delete({ where: { id: chunkRowId } });
-      return false;
+      info = await this.paths.statChunk(uploadId, index, totalChunks);
     } catch (err) {
       if (err instanceof AppError && err.code === ErrorCode.NOT_FOUND) {
         await this.database.client.uploadChunk.delete({ where: { id: chunkRowId } });
@@ -232,6 +241,15 @@ export class UploadChunkService {
       }
       throw err;
     }
+    if (!info.isFile || info.size !== expectedSize) {
+      await this.paths.deleteChunk(uploadId, index, totalChunks);
+      await this.database.client.uploadChunk.delete({ where: { id: chunkRowId } });
+      return false;
+    }
+    if (recordedHash !== requestHash) {
+      throw AppError.chunkHashMismatch('分片校验失败，请重新上传该分片');
+    }
+    return true;
   }
 
   private parseIndex(raw: unknown): number {

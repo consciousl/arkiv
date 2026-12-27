@@ -13,6 +13,7 @@
 - 发现验证有问题时，**及时更新对应文档**，永远保持文档与代码一致。
 - `docs/handoff/records/T-x.x.md` 是**每个功能点一张交接卡**；本文是总索引与当前状态。
 - 电脑不息屏已设置（见 §5），直到全部任务完成由用户验收。
+- **推进节奏（用户 2026-12-27 确认「加速但仍保质量」）**：验收型任务可合并探针（不必一点一脚本）；回归只跑与本次改动相关的探针 + `npm run verify`；`AGENTS.md` / `README.md` 每阶段同步一次即可，但 `TODO` 勾选、进度记录、`HANDOFF.md` 与 `records/T-x.x.md` 仍须每任务更新并提交推送。
 
 ## 2. 环境事实（已实测，勿凭猜测）
 
@@ -39,12 +40,12 @@
 | 项 | 值 |
 | --- | --- |
 | 当前阶段 | 阶段 7 · 异常场景、幂等、清理与秒传（阶段 0～6 完成，阶段 7 进行中） |
-| 最近完成 | T-7.3 分片缺失时请求合并 |
-| 下一个任务 | **T-7.4 摘要不符 / 索引越界 / 大小异常**（§5.3 第 5 行：拒绝畸形分片、写结构化日志、不污染已收数据） |
+| 最近完成 | T-7.4 摘要不符 / 索引越界 / 大小异常 |
+| 下一个任务 | **T-7.5 合并异常 / 进程重启可重新合并，合并幂等**（§5.3 第 6 行 / FR-83：kill -9 后重启重新合并成功，`resources` 仅一条，下载字节一致） |
 | 挂起任务 | 无 |
-| 已完成功能点 | 64 / 128 |
+| 已完成功能点 | 65 / 128 |
 | 最近提交 | 见下方提交索引 |
-| 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.9.md`、`records/T-3.1.md` ～ `records/T-3.8.md`、`records/T-4.1.md` ～ `records/T-4.9.md`、`records/T-5.1.md` ～ `records/T-5.10.md`、`records/T-6.1.md` ～ `records/T-6.9.md`、`records/T-7.1.md` ～ `records/T-7.3.md` |
+| 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.9.md`、`records/T-3.1.md` ～ `records/T-3.8.md`、`records/T-4.1.md` ～ `records/T-4.9.md`、`records/T-5.1.md` ～ `records/T-5.10.md`、`records/T-6.1.md` ～ `records/T-6.9.md`、`records/T-7.1.md` ～ `records/T-7.4.md` |
 
 ### 提交索引（每个功能点一条）
 
@@ -115,6 +116,7 @@
 | T-7.1 | `test(T-7.1): 断网、代理断连与请求超时三类中断续传探针` | `records/T-7.1.md` |
 | T-7.2 | `test(T-7.2): 并发重复初始化幂等与单任务单目录探针` | `records/T-7.2.md` |
 | T-7.3 | `test(T-7.3): 合并缺失索引精确返回与补传重试探针` | `records/T-7.3.md` |
+| T-7.4 | `test(T-7.4): 畸形分片拒绝、不污染已收数据与连接复用修复` | `records/T-7.4.md` |
 
 ## 4. 新会话恢复流程（照做即可，不要凭记忆推测）
 
