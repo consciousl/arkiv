@@ -265,9 +265,10 @@
   - 📌 实现（2026-12-27）：后端新增 `GET /api/uploads/config`（受认证保护）下发配置中心白名单与上传阈值，由 `FileSafetyService` 复用 `@arkiv/shared` 的 `buildAcceptAttribute` / `buildAllowedExtensionsHint` 同源生成 `accept` 与中文说明；非法格式错误提示携带当前允许扩展名；`config.schema.ts` 增加白名单扩展名须有 MIME/分类映射的启动交叉校验，避免「配置加白名单但三重校验不认」；前端新增 `api/upload-config.ts`、`context/UploadConfigContext.tsx`（登录后拉取、登出清空）与 `components/upload/UploadFormatHint.tsx`，在资源页展示同源格式提示。
   - ✅ 完成标准：改配置文件增减扩展名后前后端同时生效；`.mov/.avi` 等不在白名单（FR-33 不承诺可播）。（已验：`scripts/probe-upload-config.mjs` 双端口真实服务探针 10 项、`scripts/probe-upload-config-web.mjs` 真实后端响应驱动前端渲染探针 7 项全绿；全部既有前端探针复跑通过。）
 
-- [ ] **T-4.2 上传路径判定（直传 / 分片）** · 映射 `FR-12 / §5.1 触发条件` · 依赖 `T-4.1` · 规模 M
+- [x] **T-4.2 上传路径判定（直传 / 分片）** · 映射 `FR-12 / §5.1 触发条件` · 依赖 `T-4.1` · 规模 M
   - 服务端与前端统一判定：`size ≤ 分片阈值(20MB)` → 直传；`> 阈值` → 分片；`> 单文件上限(2GB)` 一律拒绝；阈值与上限均配置化。
-  - ✅ 完成标准：19MB 走直传、21MB 走分片、2GB+1 被拒且提示具体上限。
+  - 📌 实现（2026-12-27）：`@arkiv/shared/src/upload-policy.ts` 落地前后端共用纯函数 `resolveUploadStrategy(size, policy)` 与 `formatBytes`；服务端 `UploadConfigService.resolveStrategy` 使用配置中心阈值，前端 `UploadConfigContext.decide` 使用 `/api/uploads/config` 下发阈值；新增 `UploadStrategyHint` 在资源页展示当前直传/分片规则与单文件上限；超限提示包含可读上限与精确字节数。
+  - ✅ 完成标准：19MB 走直传、21MB 走分片、2GB+1 被拒且提示具体上限。（已验：`scripts/probe-upload-strategy.mjs` 15 项前后端同源探针全绿，含 20MB 边界、2GB 分片 410 片、覆盖阈值 50MB/10MB/2MB 前后端逐项一致。）
 
 - [ ] **T-4.3 直传接口（流式 multipart）** · 映射 `FR-14 / §5.4 流式解析约束` · 依赖 `T-2.8, T-2.9, T-2.6` · 规模 L
   - busboy / 原始 stream 解析，**不把整个请求体读入内存**；边收边算摘要、边写存储；接收完成再三重校验、重命名落盘。
@@ -911,3 +912,4 @@
 | T-3.7 | 2026-12-27 | `modules/users/` 四个超管子管理员接口 + 初始密码生成/改密标记/会话撤销/操作日志；越权 403 与停用即失效等 16 项探针全绿 |
 | T-3.8 | 2026-12-27 | 登录页与子管理员管理页全流程界面；修复 401 错误提示覆盖与登录跳转竞态；前端 9 项交互探针全绿，阶段 3 完成 |
 | T-4.1 | 2026-12-27 | `GET /api/uploads/config` 下发配置白名单与共享生成的 accept/提示；配置 schema 交叉校验映射完整性；前后端同源与配置增减双探针全绿，阶段 4 开始 |
+| T-4.2 | 2026-12-27 | 共享 `resolveUploadStrategy` + 服务端 `UploadConfigService.resolveStrategy` + 前端 `useUploadConfig().decide` 统一判定；19MB/20MB 直传、21MB/2GB 分片、2GB+1 拒收并提示上限；覆盖配置前后端逐项一致 |

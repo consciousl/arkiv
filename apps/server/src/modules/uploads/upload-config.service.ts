@@ -1,5 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import type { UploadConfigResult } from '@arkiv/shared';
+import {
+  resolveUploadStrategy,
+  type UploadConfigResult,
+  type UploadPolicy,
+  type UploadStrategyDecision,
+} from '@arkiv/shared';
 import { AppConfigService } from '../../config/config.service';
 import { FileSafetyService } from '../../common/security/file-safety';
 
@@ -14,6 +19,21 @@ export class UploadConfigService {
     private readonly config: AppConfigService,
     private readonly fileSafety: FileSafetyService,
   ) {}
+
+  /** 当前生效的上传路径判定阈值（T-4.2 / FR-12 / §5.1） */
+  get policy(): UploadPolicy {
+    const upload = this.config.upload;
+    return {
+      maxFileSizeBytes: upload.maxFileSizeBytes,
+      chunkThresholdBytes: upload.chunkThresholdBytes,
+      chunkSizeBytes: upload.chunkSizeBytes,
+    };
+  }
+
+  /** 服务端统一路径判定：与前端共用 @arkiv/shared 的纯函数 */
+  resolveStrategy(size: number): UploadStrategyDecision {
+    return resolveUploadStrategy(size, this.policy);
+  }
 
   getConfig(): UploadConfigResult {
     const upload = this.config.upload;

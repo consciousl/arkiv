@@ -7,7 +7,11 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import type { UploadConfigResult } from '@arkiv/shared';
+import {
+  resolveUploadStrategy,
+  type UploadConfigResult,
+  type UploadStrategyDecision,
+} from '@arkiv/shared';
 import { getUploadConfig } from '../api/upload-config';
 import { useAuth } from './AuthContext';
 
@@ -16,6 +20,8 @@ export interface UploadConfigContextValue {
   loading: boolean;
   error: string;
   refresh: () => Promise<void>;
+  /** 与服务端同源的上传路径判定（T-4.2）；配置未就绪时返回 null */
+  decide: (size: number) => UploadStrategyDecision | null;
 }
 
 const UploadConfigContext = createContext<UploadConfigContextValue | undefined>(undefined);
@@ -52,9 +58,21 @@ export function UploadConfigProvider({ children }: { children: ReactNode }) {
     void refresh();
   }, [refresh]);
 
+  const decide = useCallback(
+    (size: number): UploadStrategyDecision | null =>
+      config
+        ? resolveUploadStrategy(size, {
+            maxFileSizeBytes: config.maxFileSizeBytes,
+            chunkThresholdBytes: config.chunkThresholdBytes,
+            chunkSizeBytes: config.chunkSizeBytes,
+          })
+        : null,
+    [config],
+  );
+
   const value = useMemo<UploadConfigContextValue>(
-    () => ({ config, loading, error, refresh }),
-    [config, loading, error, refresh],
+    () => ({ config, loading, error, refresh, decide }),
+    [config, loading, error, refresh, decide],
   );
 
   return <UploadConfigContext.Provider value={value}>{children}</UploadConfigContext.Provider>;
