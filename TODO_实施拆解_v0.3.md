@@ -330,10 +330,11 @@
   - 📌 实现（2026-12-27）：新增 `UploadTempPaths` 统一入口，临时目录绑定 `TEMP_STORAGE_ADAPTER`、最终文件绑定 `STORAGE_ADAPTER`，集中生成 `<upload_id>/<index>` 与 UUID 目标名、分片读写/删除/目录清理与 `minFreeSpace`；`assertNoClientPathFields` 拒绝 13 类客户端路径字段，`assertExpectedChunkPath` 校验登记路径必须由服务端规则生成；`UploadInitService` 与 `UploadTaskChunkSync` 均改走该入口。
   - ✅ 完成标准：客户端传任何路径类参数都被忽略或拒绝；磁盘上分片名形如 `<upload_id>/<index>`。（已验：`scripts/probe-upload-temp-paths.mjs` 45 项全绿——命名与穿越拒绝、13 类路径字段拒绝、wx 不覆盖与读回一致、临时/最终目录分离、初始化携路径字段 1001 且无残留、篡改路径登记被清理；`npm run verify` 与 T-5.1/5.2/5.3 回归探针全绿）
 
-- [ ] **T-5.5 FR-81 分片上传接口** · 映射 `FR-81 / §5.2 步骤 4 / §5.4 流式解析` · 依赖 `T-5.4` · 规模 L
+- [x] **T-5.5 FR-81 分片上传接口** · 映射 `FR-81 / §5.2 步骤 4 / §5.4 流式解析` · 依赖 `T-5.4` · 规模 L
   - 入参：upload_id、index、hash、分片字节；校验索引范围、单片大小（末片允许小于 chunk_size）、分片摘要、**任务归属与状态**；流式写入临时分片，不整包入内存。
   - 输出：该分片确认状态。
-  - ✅ 完成标准：单片 5MB 上传时内存平稳；重复上传同一索引幂等成功；他人任务、越界索引、错误摘要被拒。
+  - 📌 实现（2026-12-27）：新增 `POST /api/uploads/:upload_id/chunks?index=&hash=`（`UploadChunkController` + `UploadChunkService`），请求体为 `application/octet-stream` 原始二进制流，`pipeline(request, Transform, writable)` 边收边算 SHA-256 边写 `<upload_id>/<index>`（wx 不覆盖）；校验归属、状态（INIT/UPLOADING 且未过期）、索引范围、单片预期大小（末片允许更小）、实际摘要与声明 hash；重复上传且磁盘/登记完好时幂等成功；任一失败清理残留分片；首次写片条件更新 `INIT → UPLOADING` 并用 `upsert` 登记 `upload_chunks`。
+  - ✅ 完成标准：单片 5MB 上传时内存平稳；重复上传同一索引幂等成功；他人任务、越界索引、错误摘要被拒。（已验：`scripts/probe-upload-chunk.mjs` 28 项全绿——5MB 分片 RSS 峰值增长 6.4 MB、字节一致、幂等不覆盖 mtime、末片 1MB 合法、7 类非法分片拒绝无残留、他人 403、MERGING 1010、过期 410、进度 `[0,4]`；`npm run verify` 与 T-5.1/5.2/5.3/5.4 回归探针全绿）
 
 - [ ] **T-5.6 分片登记与并发一致性** · 映射 `§5.4 事务与唯一约束` · 依赖 `T-5.5, T-1.5` · 规模 M
   - 用 MySQL 事务 + `upload_id + chunk_index` 唯一约束登记 `upload_chunks`；并发 4 片同时到达时状态一致，无重复/漏登记；写盘失败时登记回滚并删分片文件。
@@ -931,3 +932,4 @@
 | T-5.2 | 2026-12-27 | `POST /api/uploads/init` 落地 FR-80 初始化/续传与秒传判定；幂等、磁盘核对、过期回收、归属隔离与空间不足拦截全通过；状态常量上移共享包，`StorageAdapter` 补 `removeDir` 并修复 `freeSpace` 首启 ENOENT；41 项端到端探针全绿 |
 | T-5.3 | 2026-12-27 | `GET /api/uploads/:upload_id/progress` 落地 FR-82 进度查询；抽出 `UploadTaskChunkSync` 统一磁盘核对，越权/不存在统一 403 不泄露存在性；11 项端到端探针全绿 |
 | T-5.4 | 2026-12-27 | `UploadTempPaths` 统一临时/最终路径与 IO 入口，拒绝 13 类客户端路径字段与篡改登记路径；45 项路径与端到端探针全绿 |
+| T-5.5 | 2026-12-27 | `POST /api/uploads/:upload_id/chunks` 流式接收分片并边收边算摘要；幂等、越界/摘要/大小/归属/状态校验与失败清理全通过；28 项探针全绿，5MB 分片 RSS 增长 6.4 MB |
