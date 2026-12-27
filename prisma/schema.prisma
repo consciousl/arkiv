@@ -64,7 +64,9 @@ model Resource {
   mime         String   @db.VarChar(128)
   extension    String   @db.VarChar(16)
   // file_key = 文件名 + 大小 + 最后修改时间 + 内容摘要的 SHA-256 摘要（FR-18 秒传 / 续传识别）
-  fileKey      String   @unique @map("file_key") @db.VarChar(128)
+  // T-7.10 起秒传引用允许同一物理文件对应多条独立元数据行：file_key 非唯一索引用于命中，
+  // 同一上传者对同一 file_key 唯一，避免重复记录
+  fileKey      String   @map("file_key") @db.VarChar(128)
   contentHash  String   @map("content_hash") @db.VarChar(128)
   remark       String?  @db.VarChar(500)
   uploaderId   String   @map("uploader_id") @db.VarChar(64)
@@ -73,6 +75,8 @@ model Resource {
   createdAt    DateTime @default(now()) @map("created_at")
   uploader     User     @relation(fields: [uploaderId], references: [id], onDelete: Restrict)
 
+  @@unique([uploaderId, fileKey])
+  @@index([fileKey])
   @@index([uploaderId])
   @@index([createdAt])
   @@index([originalName(length: 64)])

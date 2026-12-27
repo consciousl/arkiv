@@ -451,7 +451,7 @@
   - 初始化阶段与分片写入阶段即报错（明确中文提示），不产生孤儿文件/半截分片；写入中失败要回滚登记。
   - ✅ 完成标准：用限额目录/小分区模拟空间不足，两阶段均给出明确错误且磁盘干净。
 
-- [ ] **T-7.10 FR-85 / FR-18 秒传判定** · 映射 `FR-18 / FR-85 / §5.2 步骤 3 / §6.1 file_key 唯一` · 依赖 `T-5.2, T-4.5` · 规模 L
+- [x] **T-7.10 FR-85 / FR-18 秒传判定** · 映射 `FR-18 / FR-85 / §5.2 步骤 3 / §6.1 file_key 唯一` · 依赖 `T-5.2, T-4.5` · 规模 L
   - 命中已有**正常**资源（file_key 唯一索引）时直接返回「已存在」并生成资源记录引用（可复用同一物理文件、独立元数据行），跳过全部传输；**可配置关闭**；引用计数/删除策略要明确（避免删一个资源导致另一个下载失败）。
   - ✅ 完成标准：秒传零分片传输、列表立刻可见、下载字节一致；关闭开关后走正常分片流程。
 
@@ -963,3 +963,4 @@
 | T-7.7 | 2026-12-27 | 新增 `UploadExpireSweepService`：启动清理 + 可配置间隔定时巡检，过期 `INIT/UPLOADING` 事务收敛 `EXPIRED`、清理临时目录后删记录，回收孤儿临时目录，全程结构化日志，进行中 `MERGING` 不误删；新增 `UPLOAD_EXPIRE_SWEEP_INTERVAL_MINUTES` 并可调小 TTL；13 项探针（启动清理/定时回收/未过期保护）连续两次全绿与相关回归全绿 |
 | T-7.8 | 2026-12-27 | 新增 `probe-task-ownership.mjs`：B（子管理员）与 C（超管）对 A 的 `upload_id` 调进度/分片/合并/取消均 403，且与不存在任务响应体一致不泄露存在性；B 同 fileKey 初始化只得独立新任务；越权无任何 DB/磁盘副作用；A 正常补传合并成功；24 项探针连续两次全绿与相关回归全绿 |
 | T-7.9 | 2026-12-27 | 新增 `disk-error.ts` 将 ENOSPC/EDQUOT 统一映射 1007/507 中文提示；初始化建目录/建任务与分片写入阶段磁盘满均清理临时目录、`.part`、已提交分片并回滚登记，记 `upload.disk_full`；新增 `probe-disk-space.mjs` 以存储适配器故障注入模拟限额目录，18 项探针连续两次全绿与相关回归全绿 |
+| T-7.10 | 2026-12-27 | `file_key` 唯一约束改为 `(uploader_id, file_key)` 唯一 + 普通索引（可回滚迁移 + `check:indexes`）；`ResourcesService.resolveInstantUpload` 判定物理文件存在的正常资源：本人复用、他人新建独立元数据行共享同一物理文件；秒传命中清理本次落盘文件；新增 `removeResourceById` 引用计数删除（无引用才删物理文件）；`INSTANT_UPLOAD_ENABLED` 可关闭；新增 `probe-instant-upload.mjs` 29 项全绿与 `probe-upload-init`/`probe-file-identity`/`probe-resources-meta`/`probe-upload-merge`/`probe-disk-space` 等回归全绿；列表/下载 HTTP 验收留待 T-8.1/T-10.1 |

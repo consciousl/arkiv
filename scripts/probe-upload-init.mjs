@@ -15,7 +15,7 @@
  */
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -251,7 +251,6 @@ try {
 
   // 4. 续传索引与磁盘实际分片一致（登记 1/3/4，磁盘只有 1/3）
   const taskDir = join(tempRoot, d.uploadId);
-  const { writeFileSync } = await import('node:fs');
   writeFileSync(join(taskDir, '1'), Buffer.alloc(1024, 0x41));
   writeFileSync(join(taskDir, '3'), Buffer.alloc(1024, 0x42));
   for (const idx of [1, 3, 4]) {
@@ -305,6 +304,9 @@ try {
   // 7. 秒传命中（同一上传者已有 file_key 的资源）
   const instantFileKey = createHash('sha256').update('probe-init-instant-file').digest('hex');
   const instantStoredName = '11111111-1111-4111-8111-111111111111.pdf';
+  // T-7.10 秒传只命中物理文件完整存在的正常资源：此处同步落盘与 size 一致的物理文件
+  mkdirSync(storageRoot, { recursive: true });
+  writeFileSync(join(storageRoot, instantStoredName), Buffer.alloc(size, 7));
   await conn.execute(
     `INSERT INTO resources (id, original_name, stored_name, relative_path, size, mime, extension,
        file_key, content_hash, uploader_id, created_at)

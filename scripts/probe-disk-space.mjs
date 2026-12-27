@@ -340,11 +340,13 @@ try {
     finalStorage,
     fileSafety,
   );
+  const noInstantHit = { resolveInstantUpload: async () => null };
   const initNoSpace = new UploadInitService(
     databaseService,
     configService,
     fileSafety,
     uploadConfig,
+    noInstantHit,
     noSpacePaths,
     chunkSync,
     fakeLogger,
@@ -378,6 +380,7 @@ try {
     configService,
     fileSafety,
     uploadConfig,
+    noInstantHit,
     mkdirPaths,
     chunkSync,
     fakeLogger,

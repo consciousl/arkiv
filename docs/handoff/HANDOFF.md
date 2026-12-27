@@ -40,12 +40,12 @@
 | 项 | 值 |
 | --- | --- |
 | 当前阶段 | 阶段 7 · 异常场景、幂等、清理与秒传（阶段 0～6 完成，阶段 7 进行中） |
-| 最近完成 | T-7.9 磁盘空间不足 |
-| 下一个任务 | **T-7.10 FR-85 / FR-18 秒传判定**（命中已有正常资源跳过传输、生成独立元数据引用；可配置关闭；引用计数/删除策略明确） |
+| 最近完成 | T-7.10 秒传判定（FR-85 / FR-18） |
+| 下一个任务 | **T-7.11 上传中断不产生脏数据**（未合并完成前不写 `resources`、列表不可见；临时分片可追踪可清理；「记录数 / 最终文件数 / 临时分片数」一致性巡检脚本） |
 | 挂起任务 | 无 |
-| 已完成功能点 | 70 / 128 |
+| 已完成功能点 | 71 / 128 |
 | 最近提交 | 见下方提交索引 |
-| 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.9.md`、`records/T-3.1.md` ～ `records/T-3.8.md`、`records/T-4.1.md` ～ `records/T-4.9.md`、`records/T-5.1.md` ～ `records/T-5.10.md`、`records/T-6.1.md` ～ `records/T-6.9.md`、`records/T-7.1.md` ～ `records/T-7.9.md` |
+| 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.9.md`、`records/T-3.1.md` ～ `records/T-3.8.md`、`records/T-4.1.md` ～ `records/T-4.9.md`、`records/T-5.1.md` ～ `records/T-5.10.md`、`records/T-6.1.md` ～ `records/T-6.9.md`、`records/T-7.1.md` ～ `records/T-7.10.md` |
 
 ### 提交索引（每个功能点一条）
 
@@ -122,6 +122,7 @@
 | T-7.7 | `feat(T-7.7): 过期任务启动清理与定时巡检回收` | `records/T-7.7.md` |
 | T-7.8 | `test(T-7.8): 上传任务越权访问与存在性不泄露验收探针` | `records/T-7.8.md` |
 | T-7.9 | `fix(T-7.9): 写入阶段磁盘满统一映射 1007 并清理半截分片` | `records/T-7.9.md` |
+| T-7.10 | `feat(T-7.10): 秒传判定引用计数与可配置关闭` | `records/T-7.10.md` |
 
 ## 4. 新会话恢复流程（照做即可，不要凭记忆推测）
 

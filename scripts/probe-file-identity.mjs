@@ -10,7 +10,7 @@
  * 3. 真实上传返回的 file_key 与前端预计算一致
  * 4. 秒传开启：同一上传者重复上传同一文件 → 200 + instantUpload=true，不新增记录/文件
  * 5. 秒传关闭：同场景 → 409，不新增记录/文件
- * 6. 不同用户上传相同文件 → 409（秒传不跨用户泄露资源）
+ * 6. 不同用户上传相同文件 → 200 秒传命中，生成本人独立元数据行共享物理文件（T-7.10 语义）
  * 探针数据自动清理，不触碰业务数据。
  *
  * 用法：`node scripts/probe-file-identity.mjs`
@@ -254,11 +254,26 @@ try {
     'INSTANT_UPLOAD_ENABLED=false 时重复上传返回 409 且无残留',
   );
 
-  // 6. 跨用户相同文件：不秒传、不泄露他人资源
+  // 6. 跨用户相同文件：秒传命中并生成本人独立元数据行，共享物理文件（T-7.10 语义）
+  const filesBeforeCross = new Set(listFiles(storageRoot));
   const cross = await upload(portOn, authB, content, filename, lastModified);
+  const crossData = cross.body.data ?? {};
+  const addedCross = listFiles(storageRoot).filter((f) => !filesBeforeCross.has(f));
+  const [crossRows] = await connection.execute(
+    'SELECT uploader_id, id, stored_name FROM resources WHERE file_key = ? ORDER BY created_at',
+    [firstData.fileKey],
+  );
   assert(
-    cross.status === 409 && cross.body.code === 409,
-    '不同用户上传相同文件返回 409（秒传仅限本人，不泄露他人资源）',
+    cross.status === 200 &&
+      crossData.instantUpload === true &&
+      crossData.id !== firstData.id &&
+      crossData.uploaderId === userB &&
+      crossData.storedName === firstData.storedName &&
+      addedCross.length === 0 &&
+      crossRows.length === 2 &&
+      crossRows.some((r) => r.uploader_id === userA && r.id === firstData.id) &&
+      crossRows.some((r) => r.uploader_id === userB && r.id === crossData.id),
+    '不同用户上传相同文件秒传命中：生成本人独立元数据行并复用物理文件（不泄露他人资源行）',
   );
 
   if (failures.length) {

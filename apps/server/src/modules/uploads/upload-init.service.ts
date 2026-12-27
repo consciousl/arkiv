@@ -35,7 +35,8 @@ interface ValidatedInitInput {
 /**
  * FR-80 初始化 / 续传查询（T-5.2 / §5.2 步骤 1-2 / §5.5）：
  * - 校验登录态、格式白名单、总大小上限、分片参数与磁盘可用空间
- * - 秒传命中（同一上传者 + file_key）直接返回已有资源，不创建任务与临时目录
+ * - 秒传按 file_key 命中已有正常资源（本人直接复用；他人命中生成独立元数据行共享物理文件），
+ *   不创建任务与临时目录（T-7.10 / FR-85）
  * - 按 uploader_id + file_key 幂等复用未过期任务并返回已上传分片索引；过期或终态任务回收后重建
  * - 数据库只存相对路径；临时目录名完全由服务端 upload_id 决定，不接受客户端路径
  */
@@ -46,6 +47,7 @@ export class UploadInitService {
     private readonly config: AppConfigService,
     private readonly fileSafety: FileSafetyService,
     private readonly uploadConfig: UploadConfigService,
+    private readonly resources: ResourcesService,
     private readonly paths: UploadTempPaths,
     private readonly chunkSync: UploadTaskChunkSync,
     private readonly logger: AppLoggerService,
@@ -57,12 +59,22 @@ export class UploadInitService {
     await this.assertDiskSpace(input.size);
 
     if (this.config.upload.instantUploadEnabled) {
-      const existing = await this.database.client.resource.findFirst({
-        where: { fileKey: input.fileKey, uploaderId },
+      const hit = await this.resources.resolveInstantUpload(input.fileKey, {
+        uploaderId,
+        originalName: input.originalName,
+        remark: '',
+        size: input.size,
       });
-      if (existing) {
+      if (hit) {
         this.logger.info(
-          { event: 'upload.init_instant_hit', uploaderId, fileKey: input.fileKey },
+          {
+            event: 'upload.init_instant_hit',
+            uploaderId,
+            fileKey: input.fileKey,
+            resourceId: hit.resource.id,
+            sourceResourceId: hit.sourceResourceId,
+            referenceCreated: hit.referenceCreated,
+          },
           'upload.init_instant_hit',
         );
         return {
@@ -71,7 +83,7 @@ export class UploadInitService {
           canInstantUpload: true,
           expiresAt: '',
           status: 'INSTANT',
-          resource: ResourcesService.toDirectUploadResult(existing, true),
+          resource: ResourcesService.toDirectUploadResult(hit.resource, true),
         };
       }
     }
