@@ -325,9 +325,10 @@
   - 📌 实现（2026-12-27）：新增 `GET /api/uploads/:upload_id/progress`（`UploadProgressController` + `UploadProgressService`），查询范围限定当前用户，他人/不存在/路径穿越统一 403 不泄露存在性；本人过期任务返回 410 `TASK_EXPIRED`；把 T-5.2 的分片磁盘核对逻辑抽成公用 `UploadTaskChunkSync`，供初始化与进度查询复用；共享 `UploadProgressResult` 补 `totalChunks`。
   - ✅ 完成标准：他人 upload_id 返回越权；返回的索引与磁盘实际分片一致。（已验：`scripts/probe-upload-progress.mjs` 11 项全绿——401/本人 INIT 与 UPLOADING、索引 `[0,2]` 与磁盘一致并清理失效登记、他人/不存在/穿越响应体逐字一致、过期 410；`npm run verify` 与 T-5.1/T-5.2 回归探针全绿）
 
-- [ ] **T-5.4 临时目录与分片命名规则** · 映射 `§5.4 临时目录分离` · 依赖 `T-2.8, T-5.2` · 规模 S
+- [x] **T-5.4 临时目录与分片命名规则** · 映射 `§5.4 临时目录分离` · 依赖 `T-2.8, T-5.2` · 规模 S
   - 临时目录与最终存储目录分离；目录/文件名全部由服务端依据 upload_id + index 生成；路径拼接走存储适配层。
-  - ✅ 完成标准：客户端传任何路径类参数都被忽略或拒绝；磁盘上分片名形如 `<upload_id>/<index>`。
+  - 📌 实现（2026-12-27）：新增 `UploadTempPaths` 统一入口，临时目录绑定 `TEMP_STORAGE_ADAPTER`、最终文件绑定 `STORAGE_ADAPTER`，集中生成 `<upload_id>/<index>` 与 UUID 目标名、分片读写/删除/目录清理与 `minFreeSpace`；`assertNoClientPathFields` 拒绝 13 类客户端路径字段，`assertExpectedChunkPath` 校验登记路径必须由服务端规则生成；`UploadInitService` 与 `UploadTaskChunkSync` 均改走该入口。
+  - ✅ 完成标准：客户端传任何路径类参数都被忽略或拒绝；磁盘上分片名形如 `<upload_id>/<index>`。（已验：`scripts/probe-upload-temp-paths.mjs` 45 项全绿——命名与穿越拒绝、13 类路径字段拒绝、wx 不覆盖与读回一致、临时/最终目录分离、初始化携路径字段 1001 且无残留、篡改路径登记被清理；`npm run verify` 与 T-5.1/5.2/5.3 回归探针全绿）
 
 - [ ] **T-5.5 FR-81 分片上传接口** · 映射 `FR-81 / §5.2 步骤 4 / §5.4 流式解析` · 依赖 `T-5.4` · 规模 L
   - 入参：upload_id、index、hash、分片字节；校验索引范围、单片大小（末片允许小于 chunk_size）、分片摘要、**任务归属与状态**；流式写入临时分片，不整包入内存。
@@ -929,3 +930,4 @@
 | T-5.1 | 2026-12-27 | `upload-task-state.ts` 固化 6 状态图与 10/26 合法非法流转、合并锁与过期时刻约定、`<upload_id>/<index>` 分片命名和路径参数防护；同步 Prisma/MySQL 枚举为 `INIT/COMPLETED` 并补可回滚迁移；状态机探针全绿 |
 | T-5.2 | 2026-12-27 | `POST /api/uploads/init` 落地 FR-80 初始化/续传与秒传判定；幂等、磁盘核对、过期回收、归属隔离与空间不足拦截全通过；状态常量上移共享包，`StorageAdapter` 补 `removeDir` 并修复 `freeSpace` 首启 ENOENT；41 项端到端探针全绿 |
 | T-5.3 | 2026-12-27 | `GET /api/uploads/:upload_id/progress` 落地 FR-82 进度查询；抽出 `UploadTaskChunkSync` 统一磁盘核对，越权/不存在统一 403 不泄露存在性；11 项端到端探针全绿 |
+| T-5.4 | 2026-12-27 | `UploadTempPaths` 统一临时/最终路径与 IO 入口，拒绝 13 类客户端路径字段与篡改登记路径；45 项路径与端到端探针全绿 |

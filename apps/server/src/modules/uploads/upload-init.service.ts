@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { formatBytes, type UploadInitRequest, type UploadInitResult } from '@arkiv/shared';
 import { AppConfigService } from '../../config/config.service';
@@ -7,15 +7,10 @@ import { AppError } from '../../common/errors/app-error';
 import { AppLoggerService } from '../../common/logging/app-logger.service';
 import { FileSafetyService } from '../../common/security/file-safety';
 import { DatabaseService } from '../../database/database.service';
-import {
-  STORAGE_ADAPTER,
-  TEMP_STORAGE_ADAPTER,
-  type StorageAdapter,
-} from '../../storage/storage.interface';
 import { ResourcesService } from './resources.service';
+import { UploadTempPaths } from './upload-temp-paths';
 import {
   UPLOAD_TASK_STATUS,
-  buildTaskTempDir,
   computeTaskExpiresAt,
   isTaskExpired,
   isTerminalUploadTaskStatus,
@@ -49,8 +44,7 @@ export class UploadInitService {
     private readonly config: AppConfigService,
     private readonly fileSafety: FileSafetyService,
     private readonly uploadConfig: UploadConfigService,
-    @Inject(STORAGE_ADAPTER) private readonly storage: StorageAdapter,
-    @Inject(TEMP_STORAGE_ADAPTER) private readonly tempStorage: StorageAdapter,
+    private readonly paths: UploadTempPaths,
     private readonly chunkSync: UploadTaskChunkSync,
     private readonly logger: AppLoggerService,
   ) {}
@@ -89,7 +83,7 @@ export class UploadInitService {
         isTaskExpired(existingTask.expiresAt) ||
         isTerminalUploadTaskStatus(existingTask.status)
       ) {
-        await this.cleanupTask(existingTask.id, existingTask.tempDir);
+        await this.cleanupTask(existingTask.id);
       } else {
         if (
           existingTask.originalName !== input.originalName ||
@@ -117,6 +111,7 @@ export class UploadInitService {
     if (typeof raw !== 'object' || raw === null) {
       throw AppError.badRequest('请求参数不正确');
     }
+    UploadTempPaths.assertNoClientPathFields(raw);
     const body = raw as Partial<UploadInitRequest>;
     if (typeof body.fileKey !== 'string' || !SHA256_HEX.test(body.fileKey)) {
       throw AppError.badRequest('文件标识不合法，请重新选择文件');
@@ -172,11 +167,7 @@ export class UploadInitService {
   }
 
   private async assertDiskSpace(size: number): Promise<void> {
-    const [finalFree, tempFree] = await Promise.all([
-      this.storage.freeSpace(),
-      this.tempStorage.freeSpace(),
-    ]);
-    if (Math.min(finalFree, tempFree) < size) {
+    if ((await this.paths.minFreeSpace()) < size) {
       throw AppError.insufficientDiskSpace(
         `服务器可用空间不足（需要 ${formatBytes(size)}），请清理磁盘后重试`,
       );
@@ -188,11 +179,13 @@ export class UploadInitService {
     uploaderId: string,
   ): Promise<UploadInitResult> {
     const uploadId = randomUUID();
-    const tempDir = buildTaskTempDir(uploadId);
-    const relativeTargetPath = this.fileSafety.generateStoredName(input.extension);
+    const tempDir = this.paths.taskDir(uploadId);
+    const relativeTargetPath = this.paths.targetPath(
+      this.fileSafety.generateStoredName(input.extension),
+    );
     const expiresAt = computeTaskExpiresAt(new Date(), this.config.upload.taskTtlHours);
 
-    await this.tempStorage.ensureDir(tempDir);
+    await this.paths.ensureTaskDir(uploadId);
     try {
       const created = await this.database.client.uploadTask.create({
         data: {
@@ -229,7 +222,7 @@ export class UploadInitService {
         status: created.status,
       };
     } catch (err) {
-      await this.cleanupTaskDir(tempDir);
+      await this.cleanupTaskDir(uploadId);
       // 并发初始化同一 uploader_id + file_key：命中唯一约束时返回胜出任务，保证幂等
       if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
         const winner = await this.database.client.uploadTask.findUnique({
@@ -254,20 +247,20 @@ export class UploadInitService {
   }
 
   /** 回收过期/终态任务：先删数据库记录（级联删分片登记），再删临时目录 */
-  private async cleanupTask(uploadId: string, tempDir: string): Promise<void> {
+  private async cleanupTask(uploadId: string): Promise<void> {
     await this.database.client.uploadTask.delete({ where: { id: uploadId } });
-    await this.cleanupTaskDir(tempDir);
+    await this.cleanupTaskDir(uploadId);
     this.logger.info({ event: 'upload.task_reclaimed', uploadId }, 'upload.task_reclaimed');
   }
 
-  private async cleanupTaskDir(tempDir: string): Promise<void> {
+  private async cleanupTaskDir(uploadId: string): Promise<void> {
     try {
-      await this.tempStorage.removeDir(tempDir);
+      await this.paths.removeTaskDir(uploadId);
     } catch (err) {
       this.logger.error(
         {
           event: 'upload.cleanup_failed',
-          relativePath: tempDir,
+          relativePath: this.paths.taskDir(uploadId),
           reason: err instanceof Error ? err.message : String(err),
         },
         'upload.cleanup_failed',

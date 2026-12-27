@@ -354,10 +354,9 @@ try {
   const service = Object.create(UploadInitService.prototype);
   let ensureDirCalled = 0;
   let createCalled = 0;
-  service.storage = { freeSpace: async () => 0 };
-  service.tempStorage = {
-    freeSpace: async () => 0,
-    ensureDir: async () => {
+  service.paths = {
+    minFreeSpace: async () => 0,
+    ensureTaskDir: async () => {
       ensureDirCalled += 1;
     },
   };

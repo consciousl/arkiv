@@ -11,6 +11,7 @@ import { UploadInitService } from './upload-init.service';
 import { UploadProgressController } from './upload-progress.controller';
 import { UploadProgressService } from './upload-progress.service';
 import { UploadTaskChunkSync } from './upload-task-chunks';
+import { UploadTempPaths } from './upload-temp-paths';
 
 /** 上传模块（T-4.1～T-4.4 / T-5.2～T-5.3）：配置下发、直传、分片初始化与进度查询 */
 @Module({
@@ -27,6 +28,7 @@ import { UploadTaskChunkSync } from './upload-task-chunks';
     FileIdentityService,
     ResourcesService,
     UploadInitService,
+    UploadTempPaths,
     UploadTaskChunkSync,
     UploadProgressService,
   ],
@@ -35,6 +37,7 @@ import { UploadTaskChunkSync } from './upload-task-chunks';
     FileIdentityService,
     ResourcesService,
     UploadInitService,
+    UploadTempPaths,
     UploadTaskChunkSync,
     UploadProgressService,
   ],
