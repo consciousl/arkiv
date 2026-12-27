@@ -7,6 +7,7 @@
 import {
   ERROR_MESSAGES,
   ErrorCode,
+  type UploadCancelResult,
   type UploadChunkResult,
   type UploadInitRequest,
   type UploadInitResult,
@@ -51,6 +52,14 @@ export async function initChunkUpload(input: UploadInitRequest): Promise<UploadI
     throw new ApiError(ErrorCode.INVALID_RESPONSE, ERROR_MESSAGES[ErrorCode.INVALID_RESPONSE], 200);
   }
   return data as UploadInitResult;
+}
+
+/** POST /api/uploads/:upload_id/cancel：取消上传任务并清理服务端临时分片 */
+export async function cancelChunkUpload(uploadId: string): Promise<UploadCancelResult> {
+  return request<UploadCancelResult>(`/api/uploads/${encodeURIComponent(uploadId)}/cancel`, {
+    method: 'POST',
+    body: JSON.stringify({ uploadId }),
+  });
 }
 
 /** 从 0..totalChunks-1 中剔除已上传索引，去重并升序返回待传分片索引 */

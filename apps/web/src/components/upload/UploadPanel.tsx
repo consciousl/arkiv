@@ -6,14 +6,31 @@
  * - 按 T-4.2 同源判定分流直传/分片；分片文件在 Web Worker 分块识别 file_key（T-6.1）、
  *   计算每片摘要（T-6.2）、初始化/续传判定（T-6.3）、按配置并发上传分片（T-6.4）
  *   并按 chunkRetryTimes 指数退避自动重试单片，断网暂停、恢复后继续（T-6.5），
- *   按已成功分片字节显示进度、速度与剩余时间（T-6.6）
+ *   按已成功分片字节显示进度、速度与剩余时间（T-6.6），
+ *   支持手动暂停/继续/取消（T-6.7）
  * 精细化提示与合并触发由 T-4.7 / T-6.8 补齐。
  */
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
-import { Alert, Button, Card, Input, Progress, Skeleton, Space, Tag, Typography } from 'antd';
+import {
+  Alert,
+  Button,
+  Card,
+  Input,
+  Popconfirm,
+  Progress,
+  Skeleton,
+  Space,
+  Tag,
+  Typography,
+} from 'antd';
 import { formatBytes, type DirectUploadResult } from '@arkiv/shared';
 import { uploadDirectFile } from '../../api/direct-upload';
-import { initChunkUpload, pendingChunkIndexes, uploadChunk } from '../../api/chunk-upload';
+import {
+  cancelChunkUpload,
+  initChunkUpload,
+  pendingChunkIndexes,
+  uploadChunk,
+} from '../../api/chunk-upload';
 import { defaultRetryDelayMs, runChunkPool } from '../../utils/chunk-pool';
 import { buildChunkPlan, chunkRangeOf } from '../../utils/chunk-plan';
 import {
@@ -106,8 +123,16 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
   const poolRunsRef = useRef(new Map<string, PoolRunState>());
   /** 断网暂停锁：避免 abort 清理与 React 状态刷新竞态导致旧 ready 快照重启分片池 */
   const pausedIdsRef = useRef(new Set<string>());
+  /** 因断网被暂停的条目，网络恢复时仅自动恢复这些条目（T-6.7） */
+  const networkPauseIdsRef = useRef(new Set<string>());
   /** 每个上传任务独立的速度采样窗口（T-6.6） */
   const progressSamplesRef = useRef(new Map<string, UploadProgressSample[]>());
+  /** 正在执行取消请求的条目，避免重复提交 */
+  const cancellingRef = useRef(new Set<string>());
+  /** 各阶段一次性发起标记：避免异步响应晚于状态推进时重复计算/重复初始化并覆盖后续状态 */
+  const identifyStartedRef = useRef(new Set<string>());
+  const hashStartedRef = useRef(new Set<string>());
+  const initStartedRef = useRef(new Set<string>());
   const remarkRef = useRef(remark);
   const itemsRef = useRef(items);
   remarkRef.current = remark;
@@ -125,6 +150,37 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
   const patchItem = useCallback((id: string, patch: Partial<UploadQueueItem>) => {
     setItems((prev) => prev.map((item) => (item.id === id ? { ...item, ...patch } : item)));
   }, []);
+
+  /** 暂停分片队列：保留已成功分片，中止在途请求并锁定不再取新片（T-6.5 / T-6.7） */
+  const pauseItem = useCallback(
+    (id: string, reason: 'network' | 'manual') => {
+      const run = poolRunsRef.current.get(id);
+      pausedIdsRef.current.add(id);
+      if (reason === 'network') networkPauseIdsRef.current.add(id);
+      else networkPauseIdsRef.current.delete(id);
+      progressSamplesRef.current.delete(id);
+      if (!run) {
+        patchItem(id, { pauseReason: reason });
+        return;
+      }
+      const remaining = run.pending.filter((index) => !run.succeeded.has(index));
+      patchItem(id, {
+        status: 'paused',
+        pauseReason: reason,
+        pendingChunkIndexes: remaining,
+        uploadedBytes: run.uploadedBytes,
+        percent: Math.min(99, Math.round((run.uploadedBytes / Math.max(1, run.totalBytes)) * 100)),
+        speedBytesPerSec: 0,
+        remainingSeconds: null,
+        message:
+          reason === 'network'
+            ? `网络已断开，已暂停上传（剩余 ${remaining.length} 片）；恢复网络后自动继续`
+            : `已暂停上传（剩余 ${remaining.length} 片）；点击「继续」恢复`,
+      });
+      run.controller.abort();
+    },
+    [patchItem],
+  );
 
   const processItem = useCallback(
     async (item: UploadQueueItem) => {
@@ -158,10 +214,14 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
     if (slots <= 0) return;
     const candidates = items
       .filter(
-        (item) => item.status === 'identifying' && !identifyControllersRef.current.has(item.id),
+        (item) =>
+          item.status === 'identifying' &&
+          !identifyControllersRef.current.has(item.id) &&
+          !identifyStartedRef.current.has(item.id),
       )
       .slice(0, slots);
     for (const item of candidates) {
+      identifyStartedRef.current.add(item.id);
       const controller = new AbortController();
       identifyControllersRef.current.set(item.id, controller);
       void computeLargeFileIdentity(
@@ -201,9 +261,15 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
     const slots = IDENTIFY_CONCURRENCY - hashControllersRef.current.size;
     if (slots <= 0 || !config) return;
     const candidates = items
-      .filter((item) => item.status === 'hashing' && !hashControllersRef.current.has(item.id))
+      .filter(
+        (item) =>
+          item.status === 'hashing' &&
+          !hashControllersRef.current.has(item.id) &&
+          !hashStartedRef.current.has(item.id),
+      )
       .slice(0, slots);
     for (const item of candidates) {
+      hashStartedRef.current.add(item.id);
       const controller = new AbortController();
       hashControllersRef.current.set(item.id, controller);
       void computeChunkHashes(
@@ -243,9 +309,13 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
 
   useEffect(() => {
     const candidates = items.filter(
-      (item) => item.status === 'initializing' && !initControllersRef.current.has(item.id),
+      (item) =>
+        item.status === 'initializing' &&
+        !initControllersRef.current.has(item.id) &&
+        !initStartedRef.current.has(item.id),
     );
     for (const item of candidates) {
+      initStartedRef.current.add(item.id);
       const controller = new AbortController();
       initControllersRef.current.set(item.id, controller);
       void initChunkUpload({
@@ -455,34 +525,21 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
   // 网络断开时暂停分片队列（保留已成功分片），恢复后自动继续剩余分片（T-6.5 / FR-86）
   useEffect(() => {
     const handleOffline = () => {
-      for (const [id, run] of poolRunsRef.current) {
-        pausedIdsRef.current.add(id);
-        progressSamplesRef.current.delete(id);
-        const remaining = run.pending.filter((index) => !run.succeeded.has(index));
-        patchItem(id, {
-          status: 'paused',
-          pendingChunkIndexes: remaining,
-          uploadedBytes: run.uploadedBytes,
-          percent: Math.min(
-            99,
-            Math.round((run.uploadedBytes / Math.max(1, run.totalBytes)) * 100),
-          ),
-          speedBytesPerSec: 0,
-          remainingSeconds: null,
-          message: `网络已断开，已暂停上传（剩余 ${remaining.length} 片）；恢复网络后自动继续`,
-        });
-        run.controller.abort();
+      for (const id of Array.from(poolRunsRef.current.keys())) {
+        pauseItem(id, 'network');
       }
     };
     const handleOnline = () => {
-      pausedIdsRef.current.clear();
+      for (const id of networkPauseIdsRef.current) pausedIdsRef.current.delete(id);
+      networkPauseIdsRef.current.clear();
       progressSamplesRef.current.clear();
       setItems((prev) =>
         prev.map((item) =>
-          item.status === 'paused'
+          item.status === 'paused' && item.pauseReason === 'network'
             ? {
                 ...item,
                 status: 'ready',
+                pauseReason: undefined,
                 speedBytesPerSec: 0,
                 remainingSeconds: null,
                 message: `网络已恢复，继续上传剩余 ${item.pendingChunkIndexes?.length ?? 0} 片`,
@@ -497,7 +554,7 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
       window.removeEventListener('offline', handleOffline);
       window.removeEventListener('online', handleOnline);
     };
-  }, [patchItem]);
+  }, [pauseItem]);
 
   // 每个分片任务独立采样已成功字节数并更新速度与剩余时间（T-6.6 / FR-86）
   useEffect(() => {
@@ -573,19 +630,84 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
     if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false);
   }
 
+  function clearStageMarks(id: string): void {
+    identifyStartedRef.current.delete(id);
+    hashStartedRef.current.delete(id);
+    initStartedRef.current.delete(id);
+  }
+
   function removeItem(id: string): void {
     if (runningRef.current.has(id)) return;
+    clearStageMarks(id);
     identifyControllersRef.current.get(id)?.abort();
     hashControllersRef.current.get(id)?.abort();
     initControllersRef.current.get(id)?.abort();
     poolControllersRef.current.get(id)?.abort();
     pausedIdsRef.current.delete(id);
+    networkPauseIdsRef.current.delete(id);
     progressSamplesRef.current.delete(id);
     setItems((prev) => prev.filter((item) => item.id !== id));
   }
 
+  function resumeItem(id: string): void {
+    pausedIdsRef.current.delete(id);
+    networkPauseIdsRef.current.delete(id);
+    progressSamplesRef.current.delete(id);
+    setItems((prev) =>
+      prev.map((item) =>
+        item.id === id && item.status === 'paused' && item.pauseReason === 'manual'
+          ? {
+              ...item,
+              status: 'ready',
+              pauseReason: undefined,
+              speedBytesPerSec: 0,
+              remainingSeconds: null,
+              message: `继续上传剩余 ${item.pendingChunkIndexes?.length ?? 0} 片`,
+            }
+          : item,
+      ),
+    );
+  }
+
+  async function cancelItem(id: string): Promise<void> {
+    if (cancellingRef.current.has(id)) return;
+    const item = itemsRef.current.find((entry) => entry.id === id);
+    if (!item || !item.uploadId) return;
+    cancellingRef.current.add(id);
+    identifyControllersRef.current.get(id)?.abort();
+    hashControllersRef.current.get(id)?.abort();
+    initControllersRef.current.get(id)?.abort();
+    poolControllersRef.current.get(id)?.abort();
+    pausedIdsRef.current.delete(id);
+    networkPauseIdsRef.current.delete(id);
+    progressSamplesRef.current.delete(id);
+    clearStageMarks(id);
+    try {
+      await cancelChunkUpload(item.uploadId);
+      setItems((prev) => prev.filter((entry) => entry.id !== id));
+    } catch (err) {
+      patchItem(id, {
+        status: 'failed',
+        pauseReason: undefined,
+        speedBytesPerSec: 0,
+        remainingSeconds: null,
+        message: `取消上传失败：${describeUploadError(err, config, item.name)}`,
+        retryable: isRetryableUploadError(err),
+      });
+    } finally {
+      cancellingRef.current.delete(id);
+    }
+  }
+
   function retryItem(id: string): void {
     if (runningRef.current.has(id)) return;
+    const current = itemsRef.current.find((entry) => entry.id === id);
+    if (
+      current?.decision?.strategy === 'chunked' &&
+      !(current.uploadId && current.pendingChunkIndexes?.length)
+    ) {
+      clearStageMarks(id);
+    }
     progressSamplesRef.current.delete(id);
     setItems((prev) =>
       prev.map((item) => {
@@ -741,7 +863,11 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
                       <Typography.Text strong>{item.name}</Typography.Text>
                       <Typography.Text type="secondary">({formatBytes(item.size)})</Typography.Text>
                       <Tag>{item.decision?.strategy === 'chunked' ? '分片' : '直传'}</Tag>
-                      <Tag color={STATUS_COLOR[item.status]}>{STATUS_LABEL[item.status]}</Tag>
+                      <Tag color={STATUS_COLOR[item.status]}>
+                        {item.status === 'paused' && item.pauseReason === 'manual'
+                          ? '已暂停'
+                          : STATUS_LABEL[item.status]}
+                      </Tag>
                     </Space>
                     <div style={{ marginTop: 4 }}>
                       {(item.status === 'identifying' ||
@@ -811,16 +937,48 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
                     </div>
                   </div>
                   <Space size={0}>
+                    {item.status === 'uploading' &&
+                      item.uploadId &&
+                      (item.pendingChunkIndexes?.length ?? 0) > 0 && (
+                        <Button
+                          type="link"
+                          size="small"
+                          onClick={() => pauseItem(item.id, 'manual')}
+                        >
+                          暂停
+                        </Button>
+                      )}
+                    {item.status === 'paused' && item.pauseReason === 'manual' && (
+                      <Button type="link" size="small" onClick={() => resumeItem(item.id)}>
+                        继续
+                      </Button>
+                    )}
+                    {item.decision?.strategy === 'chunked' &&
+                      (item.status === 'uploading' || item.status === 'paused') &&
+                      item.uploadId && (
+                        <Popconfirm
+                          title="取消后已上传的分片将全部清除且不可恢复，确定取消吗？"
+                          okText="确定取消"
+                          cancelText="继续上传"
+                          okButtonProps={{ danger: true }}
+                          onConfirm={() => void cancelItem(item.id)}
+                        >
+                          <Button type="link" size="small" danger>
+                            取消
+                          </Button>
+                        </Popconfirm>
+                      )}
                     {item.status === 'failed' && item.retryable && (
                       <Button type="link" size="small" onClick={() => retryItem(item.id)}>
                         重试
                       </Button>
                     )}
-                    {item.status !== 'uploading' && (
-                      <Button type="link" size="small" onClick={() => removeItem(item.id)}>
-                        移除
-                      </Button>
-                    )}
+                    {item.status !== 'uploading' &&
+                      !(item.status === 'paused' && item.decision?.strategy === 'chunked') && (
+                        <Button type="link" size="small" onClick={() => removeItem(item.id)}>
+                          移除
+                        </Button>
+                      )}
                   </Space>
                 </div>
               ))}

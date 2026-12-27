@@ -39,12 +39,12 @@
 | 项 | 值 |
 | --- | --- |
 | 当前阶段 | 阶段 6 · 分片上传前端（阶段 0～5 完成，阶段 6 进行中） |
-| 最近完成 | T-6.6 进度、速度与剩余时间 |
-| 下一个任务 | **T-6.7 暂停 / 继续 / 取消交互**（手动暂停立即停取新片与中止在途请求，继续重建队列，取消调 `POST /api/uploads/:upload_id/cancel` 并清前端状态） |
+| 最近完成 | T-6.7 暂停 / 继续 / 取消交互 |
+| 下一个任务 | **T-6.8 合并触发与完成态**（全部切片确认后带整体摘要与备注请求合并，处理缺失索引自动补传，成功后展示资源并刷新列表） |
 | 挂起任务 | 无 |
-| 已完成功能点 | 58 / 128 |
+| 已完成功能点 | 59 / 128 |
 | 最近提交 | 见下方提交索引 |
-| 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.9.md`、`records/T-3.1.md` ～ `records/T-3.8.md`、`records/T-4.1.md` ～ `records/T-4.9.md`、`records/T-5.1.md` ～ `records/T-5.10.md`、`records/T-6.1.md` ～ `records/T-6.6.md` |
+| 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.9.md`、`records/T-3.1.md` ～ `records/T-3.8.md`、`records/T-4.1.md` ～ `records/T-4.9.md`、`records/T-5.1.md` ～ `records/T-5.10.md`、`records/T-6.1.md` ～ `records/T-6.7.md` |
 
 ### 提交索引（每个功能点一条）
 
@@ -109,6 +109,7 @@
 | T-6.4 | `feat(T-6.4): 前端并发分片池与按字节上传进度` | `records/T-6.4.md` |
 | T-6.5 | `feat(T-6.5): 单片失败指数退避自动重试与断网暂停恢复` | `records/T-6.5.md` |
 | T-6.6 | `feat(T-6.6): 分片上传实时速度、已传总量与剩余时间` | `records/T-6.6.md` |
+| T-6.7 | `feat(T-6.7): 分片上传手动暂停、继续与二次确认取消` | `records/T-6.7.md` |
 
 ## 4. 新会话恢复流程（照做即可，不要凭记忆推测）
 

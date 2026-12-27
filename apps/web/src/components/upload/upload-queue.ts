@@ -44,6 +44,8 @@ export interface UploadQueueItem {
   /** 实时上传速度（字节/秒）与剩余秒数（T-6.6 / FR-86） */
   speedBytesPerSec?: number;
   remainingSeconds?: number | null;
+  /** 暂停原因：断网自动暂停仅在网络恢复后继续，手动暂停需用户点击「继续」（T-6.7） */
+  pauseReason?: 'network' | 'manual';
   expiresAt?: string;
   result?: DirectUploadResult;
 }
