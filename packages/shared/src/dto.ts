@@ -133,6 +133,8 @@ export interface UploadConfigResult {
   chunkThresholdBytes: number;
   chunkSizeBytes: number;
   chunkConcurrency: number;
+  /** 单片失败最大重试次数（不含首次尝试，T-6.5 / FR-86） */
+  chunkRetryTimes: number;
 }
 
 export function isUploadConfigResult(value: unknown): value is UploadConfigResult {
@@ -147,7 +149,8 @@ export function isUploadConfigResult(value: unknown): value is UploadConfigResul
     typeof candidate.maxFileSizeBytes === 'number' &&
     typeof candidate.chunkThresholdBytes === 'number' &&
     typeof candidate.chunkSizeBytes === 'number' &&
-    typeof candidate.chunkConcurrency === 'number'
+    typeof candidate.chunkConcurrency === 'number' &&
+    typeof candidate.chunkRetryTimes === 'number'
   );
 }
 

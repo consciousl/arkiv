@@ -4,7 +4,13 @@
  * 统一构造 `POST /api/uploads/init` 请求，返回新任务、未完成任务（含已上传分片索引）
  * 或可秒传三类响应；已上传索引由 `pendingChunkIndexes` 从待传队列剔除。
  */
-import type { UploadChunkResult, UploadInitRequest, UploadInitResult } from '@arkiv/shared';
+import {
+  ERROR_MESSAGES,
+  ErrorCode,
+  type UploadChunkResult,
+  type UploadInitRequest,
+  type UploadInitResult,
+} from '@arkiv/shared';
 import { ApiError, request } from './client';
 
 export interface UploadChunkOptions {
@@ -29,7 +35,6 @@ export async function uploadChunk(options: UploadChunkOptions): Promise<UploadCh
     signal,
   });
 }
-import { ERROR_MESSAGES, ErrorCode } from '@arkiv/shared';
 
 export async function initChunkUpload(input: UploadInitRequest): Promise<UploadInitResult> {
   const data = await request<unknown>('/api/uploads/init', {

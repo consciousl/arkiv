@@ -45,6 +45,7 @@ export class UploadConfigService {
       chunkThresholdBytes: upload.chunkThresholdBytes,
       chunkSizeBytes: upload.chunkSizeBytes,
       chunkConcurrency: upload.chunkConcurrency,
+      chunkRetryTimes: upload.chunkRetryTimes,
     };
   }
 }

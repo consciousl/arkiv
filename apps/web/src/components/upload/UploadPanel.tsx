@@ -4,15 +4,16 @@
  * - 备注填写入口（随直传请求提交）
  * - 队列管理（状态、进度槽位、移除、清空已完成）
  * - 按 T-4.2 同源判定分流直传/分片；分片文件在 Web Worker 分块识别 file_key（T-6.1）、
- *   计算每片摘要（T-6.2）、初始化/续传判定（T-6.3）并按配置并发上传分片（T-6.4）
- * 详细进度、失败重试与精细化提示由 T-4.7 补齐。
+ *   计算每片摘要（T-6.2）、初始化/续传判定（T-6.3）、按配置并发上传分片（T-6.4）
+ *   并按 chunkRetryTimes 指数退避自动重试单片，断网暂停、恢复后继续（T-6.5）
+ * 详细进度、精细化提示与合并触发由 T-4.7 / T-6.6 / T-6.8 补齐。
  */
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import { Alert, Button, Card, Input, Progress, Skeleton, Space, Tag, Typography } from 'antd';
 import { formatBytes, type DirectUploadResult } from '@arkiv/shared';
 import { uploadDirectFile } from '../../api/direct-upload';
 import { initChunkUpload, pendingChunkIndexes, uploadChunk } from '../../api/chunk-upload';
-import { runChunkPool } from '../../utils/chunk-pool';
+import { defaultRetryDelayMs, runChunkPool } from '../../utils/chunk-pool';
 import { buildChunkPlan, chunkRangeOf } from '../../utils/chunk-plan';
 import { useUploadConfig } from '../../context/UploadConfigContext';
 import UploadFormatHint from './UploadFormatHint';
@@ -51,6 +52,7 @@ const STATUS_LABEL: Record<UploadQueueStatus, string> = {
   identified: '已识别',
   ready: '续传就绪',
   uploading: '上传中',
+  paused: '网络已断开，已暂停',
   success: '成功',
   failed: '失败',
 };
@@ -63,9 +65,19 @@ const STATUS_COLOR: Record<UploadQueueStatus, string> = {
   identified: 'success',
   ready: 'processing',
   uploading: 'processing',
+  paused: 'warning',
   success: 'success',
   failed: 'error',
 };
+
+/** 正在运行的分片池上下文，供断网暂停时精确计算剩余分片与已传字节 */
+interface PoolRunState {
+  controller: AbortController;
+  pending: number[];
+  succeeded: Set<number>;
+  uploadedBytes: number;
+  totalBytes: number;
+}
 
 export interface UploadPanelProps {
   /** 上传成功后通知父组件（T-4.8 用于刷新资源列表） */
@@ -83,6 +95,9 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
   const hashControllersRef = useRef(new Map<string, AbortController>());
   const initControllersRef = useRef(new Map<string, AbortController>());
   const poolControllersRef = useRef(new Map<string, AbortController>());
+  const poolRunsRef = useRef(new Map<string, PoolRunState>());
+  /** 断网暂停锁：避免 abort 清理与 React 状态刷新竞态导致旧 ready 快照重启分片池 */
+  const pausedIdsRef = useRef(new Set<string>());
   const remarkRef = useRef(remark);
   remarkRef.current = remark;
 
@@ -287,7 +302,8 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
         item.chunkHashes &&
         item.chunkSize &&
         item.pendingChunkIndexes &&
-        !poolControllersRef.current.has(item.id),
+        !poolControllersRef.current.has(item.id) &&
+        !pausedIdsRef.current.has(item.id),
     );
     for (const item of candidates) {
       const pending = item.pendingChunkIndexes ?? [];
@@ -303,6 +319,15 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
       }
       const controller = new AbortController();
       poolControllersRef.current.set(item.id, controller);
+      const runState: PoolRunState = {
+        controller,
+        pending,
+        succeeded: new Set<number>(),
+        uploadedBytes,
+        totalBytes: item.size,
+      };
+      poolRunsRef.current.set(item.id, runState);
+      const retryLimit = config.chunkRetryTimes;
       patchItem(item.id, {
         status: 'uploading',
         percent: Math.round((uploadedBytes / item.size) * 100),
@@ -322,6 +347,8 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
             signal: controller.signal,
           });
           uploadedBytes += range.size;
+          runState.uploadedBytes = uploadedBytes;
+          runState.succeeded.add(index);
           completed += 1;
           patchItem(item.id, {
             percent: Math.min(99, Math.round((uploadedBytes / item.size) * 100)),
@@ -329,7 +356,21 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
             message: `正在上传分片（${completed}/${pending.length}）`,
           });
         },
-        { signal: controller.signal },
+        {
+          signal: controller.signal,
+          maxRetries: retryLimit,
+          retryDelayMs: defaultRetryDelayMs,
+          onFailure: (index, error, attempt) => {
+            if (!isRetryableUploadError(error)) return false;
+            if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
+            if (attempt > retryLimit) return false;
+            const delay = defaultRetryDelayMs(attempt);
+            patchItem(item.id, {
+              message: `第 ${index + 1} 片上传失败，${delay}ms 后第 ${attempt} 次重试（最多 ${retryLimit} 次）`,
+            });
+            return true;
+          },
+        },
       )
         .then((result) => {
           if (controller.signal.aborted) return;
@@ -338,12 +379,14 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
             patchItem(item.id, {
               status: 'failed',
               pendingChunkIndexes: remaining,
-              message: `分片上传失败：${describeUploadError(
+              uploadedBytes,
+              percent: Math.min(99, Math.round((uploadedBytes / item.size) * 100)),
+              message: `分片上传失败（已重试 ${retryLimit} 次）：${describeUploadError(
                 result.failed[0].error,
                 config,
                 item.name,
               )}`,
-              retryable: true,
+              retryable: isRetryableUploadError(result.failed[0].error),
             });
             return;
           }
@@ -368,9 +411,51 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
         })
         .finally(() => {
           poolControllersRef.current.delete(item.id);
+          poolRunsRef.current.delete(item.id);
         });
     }
   }, [items, config, patchItem]);
+
+  // 网络断开时暂停分片队列（保留已成功分片），恢复后自动继续剩余分片（T-6.5 / FR-86）
+  useEffect(() => {
+    const handleOffline = () => {
+      for (const [id, run] of poolRunsRef.current) {
+        pausedIdsRef.current.add(id);
+        const remaining = run.pending.filter((index) => !run.succeeded.has(index));
+        patchItem(id, {
+          status: 'paused',
+          pendingChunkIndexes: remaining,
+          uploadedBytes: run.uploadedBytes,
+          percent: Math.min(
+            99,
+            Math.round((run.uploadedBytes / Math.max(1, run.totalBytes)) * 100),
+          ),
+          message: `网络已断开，已暂停上传（剩余 ${remaining.length} 片）；恢复网络后自动继续`,
+        });
+        run.controller.abort();
+      }
+    };
+    const handleOnline = () => {
+      pausedIdsRef.current.clear();
+      setItems((prev) =>
+        prev.map((item) =>
+          item.status === 'paused'
+            ? {
+                ...item,
+                status: 'ready',
+                message: `网络已恢复，继续上传剩余 ${item.pendingChunkIndexes?.length ?? 0} 片`,
+              }
+            : item,
+        ),
+      );
+    };
+    window.addEventListener('offline', handleOffline);
+    window.addEventListener('online', handleOnline);
+    return () => {
+      window.removeEventListener('offline', handleOffline);
+      window.removeEventListener('online', handleOnline);
+    };
+  }, [patchItem]);
 
   useEffect(() => {
     const slots = UPLOAD_FILE_CONCURRENCY - runningRef.current.size;
@@ -589,25 +674,27 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
                           <Typography.Text type="secondary">{item.percent}%</Typography.Text>
                         </Space>
                       )}
-                      {item.decision?.strategy === 'direct' &&
-                        (item.status === 'uploading' ||
-                          item.status === 'success' ||
-                          item.status === 'failed') && (
-                          <Space size="small" style={{ width: '100%' }}>
-                            <Progress
-                              percent={item.percent}
-                              style={{ flex: 1, minWidth: 0 }}
-                              status={
-                                item.status === 'success'
-                                  ? 'success'
-                                  : item.status === 'failed'
-                                    ? 'exception'
+                      {(item.status === 'uploading' ||
+                        item.status === 'paused' ||
+                        item.status === 'success' ||
+                        item.status === 'failed') && (
+                        <Space size="small" style={{ width: '100%' }}>
+                          <Progress
+                            percent={item.percent}
+                            style={{ flex: 1, minWidth: 0 }}
+                            status={
+                              item.status === 'success'
+                                ? 'success'
+                                : item.status === 'failed'
+                                  ? 'exception'
+                                  : item.status === 'paused'
+                                    ? 'normal'
                                     : 'active'
-                              }
-                            />
-                            <Typography.Text type="secondary">{item.percent}%</Typography.Text>
-                          </Space>
-                        )}
+                            }
+                          />
+                          <Typography.Text type="secondary">{item.percent}%</Typography.Text>
+                        </Space>
+                      )}
                       {item.message && (
                         <Typography.Text
                           type={
