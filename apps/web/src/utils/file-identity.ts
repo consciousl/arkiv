@@ -142,7 +142,7 @@ export async function computeLargeFileIdentity(
       } else if (message.type === 'done') {
         cleanup();
         resolve({ contentHash: message.contentHash, fileKey: message.fileKey });
-      } else {
+      } else if (message.type === 'error') {
         cleanup();
         reject(new Error(message.message));
       }
@@ -152,7 +152,7 @@ export async function computeLargeFileIdentity(
       reject(new Error(event.message || '文件识别失败，请重试'));
     };
 
-    const request: IdentifyWorkerRequest = { file, chunkBytes };
+    const request: IdentifyWorkerRequest = { type: 'identity', file, chunkBytes };
     worker.postMessage(request);
   });
 }

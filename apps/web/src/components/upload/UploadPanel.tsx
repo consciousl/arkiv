@@ -3,7 +3,8 @@
  * - 点选 + 拖拽，一次支持多文件与并发上传
  * - 备注填写入口（随直传请求提交）
  * - 队列管理（状态、进度槽位、移除、清空已完成）
- * - 按 T-4.2 同源判定分流直传/分片；分片文件在 T-6.1 用 Web Worker 分块识别 file_key 并显示进度
+ * - 按 T-4.2 同源判定分流直传/分片；分片文件在 Web Worker 分块识别 file_key（T-6.1）
+ *   并计算每片摘要（T-6.2），全过程显示进度
  * 详细进度、失败重试与精细化提示由 T-4.7 补齐。
  */
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
@@ -16,6 +17,7 @@ import UploadStrategyHint from './UploadStrategyHint';
 import { createQueueItems, type UploadQueueItem, type UploadQueueStatus } from './upload-queue';
 import { describeUploadError, isRetryableUploadError } from './upload-errors';
 import { computeLargeFileIdentity } from '../../utils/file-identity';
+import { computeChunkHashes } from '../../utils/chunk-hashes';
 
 /** 多文件并发上传数（与分片并发独立，避免浏览器同时发起过多请求） */
 const UPLOAD_FILE_CONCURRENCY = 4;
@@ -25,6 +27,7 @@ const IDENTIFY_CONCURRENCY = 2;
 const STATUS_LABEL: Record<UploadQueueStatus, string> = {
   queued: '等待中',
   identifying: '正在识别文件',
+  hashing: '正在计算分片摘要',
   identified: '已识别',
   uploading: '上传中',
   success: '成功',
@@ -34,6 +37,7 @@ const STATUS_LABEL: Record<UploadQueueStatus, string> = {
 const STATUS_COLOR: Record<UploadQueueStatus, string> = {
   queued: 'default',
   identifying: 'processing',
+  hashing: 'processing',
   identified: 'success',
   uploading: 'processing',
   success: 'success',
@@ -53,6 +57,7 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const runningRef = useRef(new Set<string>());
   const identifyControllersRef = useRef(new Map<string, AbortController>());
+  const hashControllersRef = useRef(new Map<string, AbortController>());
   const remarkRef = useRef(remark);
   remarkRef.current = remark;
 
@@ -119,11 +124,11 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
       )
         .then(({ contentHash, fileKey }) => {
           patchItem(item.id, {
-            status: 'identified',
-            percent: 100,
+            status: 'hashing',
+            percent: 0,
             contentHash,
             fileKey,
-            message: '文件已识别，分片上传将在后续任务接入',
+            message: '正在计算分片摘要…',
           });
         })
         .catch((err: unknown) => {
@@ -139,6 +144,50 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
         });
     }
   }, [items, patchItem]);
+
+  useEffect(() => {
+    const slots = IDENTIFY_CONCURRENCY - hashControllersRef.current.size;
+    if (slots <= 0 || !config) return;
+    const candidates = items
+      .filter((item) => item.status === 'hashing' && !hashControllersRef.current.has(item.id))
+      .slice(0, slots);
+    for (const item of candidates) {
+      const controller = new AbortController();
+      hashControllersRef.current.set(item.id, controller);
+      void computeChunkHashes(
+        item.file,
+        config.chunkSizeBytes,
+        (progress) => {
+          patchItem(item.id, {
+            percent: progress.percent,
+            message: `正在计算分片摘要… ${progress.completed}/${progress.total} 片`,
+          });
+        },
+        { signal: controller.signal },
+      )
+        .then(({ plan, chunkHashes }) => {
+          patchItem(item.id, {
+            status: 'identified',
+            percent: 100,
+            chunkHashes,
+            chunkSize: plan.chunkSize,
+            totalChunks: plan.totalChunks,
+            message: `已识别（共 ${plan.totalChunks} 片，单片 ${formatBytes(plan.chunkSize)}），分片上传将在后续任务接入`,
+          });
+        })
+        .catch((err: unknown) => {
+          if (controller.signal.aborted) return;
+          patchItem(item.id, {
+            status: 'failed',
+            message: `计算分片摘要失败：${err instanceof Error ? err.message : '请重试'}`,
+            retryable: true,
+          });
+        })
+        .finally(() => {
+          hashControllersRef.current.delete(item.id);
+        });
+    }
+  }, [items, config, patchItem]);
 
   useEffect(() => {
     const slots = UPLOAD_FILE_CONCURRENCY - runningRef.current.size;
@@ -182,6 +231,7 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
   function removeItem(id: string): void {
     if (runningRef.current.has(id)) return;
     identifyControllersRef.current.get(id)?.abort();
+    hashControllersRef.current.get(id)?.abort();
     setItems((prev) => prev.filter((item) => item.id !== id));
   }
 
@@ -204,6 +254,7 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
         (item) =>
           item.status === 'queued' ||
           item.status === 'identifying' ||
+          item.status === 'hashing' ||
           item.status === 'identified' ||
           item.status === 'uploading',
       ),
@@ -331,7 +382,7 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
                       <Tag color={STATUS_COLOR[item.status]}>{STATUS_LABEL[item.status]}</Tag>
                     </Space>
                     <div style={{ marginTop: 4 }}>
-                      {item.status === 'identifying' && (
+                      {(item.status === 'identifying' || item.status === 'hashing') && (
                         <Space size="small" style={{ width: '100%' }}>
                           <Progress
                             percent={item.percent}

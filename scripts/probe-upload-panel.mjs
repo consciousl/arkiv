@@ -336,13 +336,13 @@ try {
   Object.defineProperty(fileInput, 'files', { configurable: true, value: [badFile, bigFile] });
   fileInput.dispatchEvent(new window.Event('change', { bubbles: true }));
   await waitFor(
-    () => document.getElementById('root').textContent.includes('文件已识别'),
-    '大文件 file_key 识别完成',
+    () => document.getElementById('root').textContent.includes('已识别（共 5 片'),
+    '大文件 file_key 与每片摘要计算完成',
   );
   const text2 = document.getElementById('root').textContent ?? '';
   assert(text2.includes('不支持的文件类型「.exe」'), '点选非法扩展名给出具体白名单提示');
   assert(text2.includes('已识别'), '超过直传阈值按 T-4.2 分流并显示识别完成状态');
-  assert(text2.includes('文件已识别，分片上传将在后续任务接入'), '大文件识别完成后给出明确提示');
+  assert(text2.includes('已识别（共 5 片'), '大文件切割为 5 片并给出明确提示');
   assert(text2.includes('成功 3 · 失败 1'), '队列管理正确统计成功与失败条目');
 
   if (failures.length) {

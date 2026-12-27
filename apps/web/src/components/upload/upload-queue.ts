@@ -1,12 +1,13 @@
 /**
  * 上传队列的纯判定逻辑（T-4.6 / FR-11 / FR-12）：
  * 先按后端下发的扩展名白名单预检，再调用 T-4.2 同源策略决定直传/分片；
- * 分片文件进入「正在识别文件」状态（T-6.1 计算 file_key），分片上传链路后续任务接入。
+ * 分片文件先进入「正在识别文件」（T-6.1 计算 file_key），再进入「正在计算分片摘要」
+ * （T-6.2 切割与逐片摘要），分片上传链路后续任务接入。
  */
 import type { DirectUploadResult, UploadConfigResult, UploadStrategyDecision } from '@arkiv/shared';
 
 export type UploadQueueStatus =
-  'queued' | 'identifying' | 'identified' | 'uploading' | 'success' | 'failed';
+  'queued' | 'identifying' | 'hashing' | 'identified' | 'uploading' | 'success' | 'failed';
 
 export interface UploadQueueItem {
   id: string;
@@ -19,9 +20,12 @@ export interface UploadQueueItem {
   /** 是否允许「重试」：仅网络/限流/服务端临时错误可重试，格式校验类失败需先改文件 */
   retryable: boolean;
   decision: UploadStrategyDecision | null;
-  /** T-6.1 大文件识别结果，供后续初始化/续传使用 */
+  /** T-6.1 / T-6.2 大文件识别与分片摘要结果，供后续初始化/上传使用 */
   fileKey?: string;
   contentHash?: string;
+  chunkHashes?: string[];
+  chunkSize?: number;
+  totalChunks?: number;
   result?: DirectUploadResult;
 }
 
