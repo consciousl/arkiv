@@ -9,7 +9,7 @@ import { AUDIT_ACTIONS, AuditService } from '../audit/audit.service';
 import { DirectUploadService } from './direct-upload.service';
 import { ResourcesService } from './resources.service';
 
-/** POST /api/uploads/direct（T-4.3 / T-4.4 / T-4.8 / 附录 D）：流式 multipart 直传、落库并写操作日志 */
+/** POST /api/uploads/direct（T-4.3 / T-4.4 / T-4.8 / T-4.9 / 附录 D）：流式直传、落库、写日志与失败清理 */
 @Controller('uploads')
 export class DirectUploadController {
   constructor(
@@ -26,15 +26,21 @@ export class DirectUploadController {
   ): Promise<ApiResponse<DirectUploadResult>> {
     if (!session) throw AppError.unauthorized();
     const payload = await this.service.handle(request, session.userId);
-    const result = await this.resources.createFromDirectUpload(payload, session.userId);
-    await this.audit.record({
-      action: AUDIT_ACTIONS.UPLOAD_COMPLETE,
-      userId: session.userId,
-      resourceName: result.originalName,
-      ip: request.ip,
-      result: 'SUCCESS',
-      detail: `上传完成（${formatBytes(result.size)}${result.instantUpload ? '，秒传' : ''}）`,
-    });
-    return ok(result);
+    try {
+      const result = await this.resources.createFromDirectUpload(payload, session.userId);
+      await this.audit.record({
+        action: AUDIT_ACTIONS.UPLOAD_COMPLETE,
+        userId: session.userId,
+        resourceName: result.originalName,
+        ip: request.ip,
+        result: 'SUCCESS',
+        detail: `上传完成（${formatBytes(result.size)}${result.instantUpload ? '，秒传' : ''}）`,
+      });
+      return ok(result);
+    } catch (err) {
+      // 兜底清理：即使落库或审计后的任意环节异常，也不允许留下「有文件无记录」
+      await this.resources.cleanupFailedUpload(payload.relativePath);
+      throw err;
+    }
   }
 }

@@ -38,13 +38,13 @@
 
 | 项 | 值 |
 | --- | --- |
-| 当前阶段 | 阶段 4 · 小文件直传（阶段 0/1/2/3 完成） |
-| 最近完成 | T-4.8 备注填写与上传后列表刷新 |
-| 下一个任务 | **T-4.9 直传失败清理与脏数据防护**（校验失败/写入异常删除临时文件、不写 resources，模拟落库失败后磁盘与库均无残留） |
+| 当前阶段 | 阶段 5 · 大文件分片上传后端（阶段 0/1/2/3/4 完成） |
+| 最近完成 | T-4.9 直传失败清理与脏数据防护（阶段 4 完成） |
+| 下一个任务 | **T-5.1 上传任务状态机与数据约定**（`INIT/UPLOADING/MERGING/COMPLETED/CANCELLED/EXPIRED` 状态流转、锁字段、`expires_at`、临时分片命名 `upload_id + index`） |
 | 挂起任务 | 无 |
-| 已完成功能点 | 41 / 128 |
+| 已完成功能点 | 42 / 128 |
 | 最近提交 | 见下方提交索引 |
-| 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.9.md`、`records/T-3.1.md` ～ `records/T-3.8.md`、`records/T-4.1.md` ～ `records/T-4.8.md` |
+| 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.9.md`、`records/T-3.1.md` ～ `records/T-3.8.md`、`records/T-4.1.md` ～ `records/T-4.9.md` |
 
 ### 提交索引（每个功能点一条）
 
@@ -92,6 +92,7 @@
 | T-4.6 | `feat(T-4.6): 落地点选与拖拽多文件上传组件` | `records/T-4.6.md` |
 | T-4.7 | `feat(T-4.7): 落地真实上传进度、失败重试与可操作提示` | `records/T-4.7.md` |
 | T-4.8 | `feat(T-4.8): 落地上传完成操作日志与最近上传列表` | `records/T-4.8.md` |
+| T-4.9 | `feat(T-4.9): 加固直传失败清理与脏数据防护` | `records/T-4.9.md` |
 
 ## 4. 新会话恢复流程（照做即可，不要凭记忆推测）
 

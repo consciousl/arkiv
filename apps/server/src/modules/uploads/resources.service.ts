@@ -72,7 +72,7 @@ export class ResourcesService {
         where: { fileKey, uploaderId },
       });
       if (existing) {
-        await this.storage.delete(payload.relativePath).catch(() => {});
+        await this.cleanupFailedUpload(payload.relativePath);
         this.logger.info(
           { event: 'upload.instant_hit', uploaderId, fileKey },
           'upload.instant_hit',
@@ -98,7 +98,7 @@ export class ResourcesService {
       });
       return toResult(created, false);
     } catch (err) {
-      await this.storage.delete(payload.relativePath).catch(() => {});
+      await this.cleanupFailedUpload(payload.relativePath);
       this.logger.warn(
         {
           event: 'resource.create_failed',
@@ -119,6 +119,22 @@ export class ResourcesService {
         throw AppError.conflict('相同文件已存在，无需重复上传');
       }
       throw err;
+    }
+  }
+
+  /** 上传链路任一环节失败后删除已落盘文件；清理失败记结构化错误日志，便于巡检孤儿文件 */
+  async cleanupFailedUpload(relativePath: string): Promise<void> {
+    try {
+      await this.storage.delete(relativePath);
+    } catch (err) {
+      this.logger.error(
+        {
+          event: 'upload.cleanup_failed',
+          relativePath,
+          reason: err instanceof Error ? err.message : String(err),
+        },
+        'upload.cleanup_failed',
+      );
     }
   }
 }

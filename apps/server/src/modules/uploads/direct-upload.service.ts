@@ -75,6 +75,8 @@ export class DirectUploadService {
     await this.storage.ensureDir('direct');
 
     let pipelineDone: Promise<void> | null = null;
+    // 三重校验通过后 .part 会原子重命名为最终存储名；若之后异常须删除最终文件而非已不存在的 .part
+    let renamedTo: string | null = null;
     // 必须等 busboy finish（全部字段解析完毕）且写入管线结束，
     // 否则 remark 字段排在 file 之后时可能尚未解析就返回。
     const fieldsDone = new Promise<void>((resolve, reject) => {
@@ -155,6 +157,7 @@ export class DirectUploadService {
       this.fileSafety.validateMagicBytes(meta.extension, firstBytes);
       const storedName = this.fileSafety.generateStoredName(meta.extension);
       await this.storage.rename(partRelative, storedName);
+      renamedTo = storedName;
 
       const sha256 = hash.digest('hex');
       this.logger.info(
@@ -179,7 +182,20 @@ export class DirectUploadService {
         lastModified: state.lastModified,
       };
     } catch (err) {
-      await this.storage.delete(partRelative).catch(() => {});
+      const orphan = renamedTo ?? partRelative;
+      try {
+        await this.storage.delete(orphan);
+      } catch (cleanupErr) {
+        this.logger.error(
+          {
+            event: 'upload.cleanup_failed',
+            userId,
+            relativePath: orphan,
+            reason: cleanupErr instanceof Error ? cleanupErr.message : String(cleanupErr),
+          },
+          'upload.cleanup_failed',
+        );
+      }
       this.logger.warn(
         {
           userId,
