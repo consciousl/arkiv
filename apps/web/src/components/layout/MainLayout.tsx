@@ -4,17 +4,21 @@ import { useAuth } from '../../context/AuthContext';
 import ChangePasswordNotice from '../auth/ChangePasswordNotice';
 import HealthStatusBadge from '../HealthStatusBadge';
 
-const menuItems = [
-  { key: '/resources', label: '资源列表' },
-  { key: '/admin/users', label: '账号管理' },
-  { key: '/admin/audit-logs', label: '操作日志' },
-];
-
-/** 全局 Layout（T-0.5 骨架 / T-3.4 接入真实会话状态与登出入口） */
+/** 全局 Layout（T-0.5 骨架 / T-3.4 会话状态 / T-3.8 角色菜单与改密入口） */
 export default function MainLayout() {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, logout } = useAuth();
+  const menuItems = [
+    { key: '/resources', label: '资源列表' },
+    { key: '/change-password', label: '修改密码' },
+    ...(user?.role === 'SUPER_ADMIN'
+      ? [
+          { key: '/admin/users', label: '账号管理' },
+          { key: '/admin/audit-logs', label: '操作日志' },
+        ]
+      : []),
+  ];
   const selectedKey =
     menuItems.find((item) => location.pathname.startsWith(item.key))?.key ?? '/resources';
 

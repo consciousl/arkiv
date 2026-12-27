@@ -247,9 +247,10 @@
   - 📌 实现（2026-12-27）：`modules/users/` 新增 `AdminUsersController`（`@SuperAdminOnly()` 类级守卫）与 `AdminUsersService`：`GET /admin/users`（分页/keyword/status 筛选）、`POST /admin/users`（账号正则 + 唯一 P2002→409、可选自定义或系统生成合规初始密码、`must_change_password=true`、初始密码仅创建响应返回一次）、`PATCH /admin/users/:id/status`（停用即事务内撤销该用户全部会话；禁止变更自己）、`POST /admin/users/:id/reset-password`（生成新初始密码、置改密标记、撤销全部会话；禁止重置自己）；`USER_CREATE`/`USER_STATUS_UPDATE`/`USER_PASSWORD_RESET` 均写操作日志且不含明文密码。
   - ✅ 完成标准：子管理员账号停用后立即无法登录；子管理员调这些接口返回越权（已验：`node scripts/probe-admin-users.mjs` 全绿，含四个接口越权 403、分页筛选、唯一/格式/强度校验、停用后会话 401 与登录 401、启用恢复、重置后旧会话/旧口令失效、三类操作日志与明文不落库；`npm run verify` 与后端构建全绿）。
 
-- [ ] **T-3.8 登录页与账号管理页** · 映射 `FR-01/05/06 / §6.6` · 依赖 `T-3.2, T-3.7` · 规模 M
+- [x] **T-3.8 登录页与账号管理页** · 映射 `FR-01/05/06 / §6.6` · 依赖 `T-3.2, T-3.7` · 规模 M
   - AntD 表单：登录、改密弹窗、子管理员表格 + 创建/停用启用/重置二次确认；中文错误与空状态提示具体可操作。
-  - ✅ 完成标准：不调接口 curl，纯界面可完成账号管理全流程。
+  - 📌 实现（2026-12-27）：`LoginPage` 账号密码表单（登录失败保留服务端「账号或密码错误」提示；按 redirect 参数 / `mustChangePassword` 跳转）；`AdminUsersPage` 子管理员表格（分页/搜索/状态筛选、空状态文案）、创建弹窗（可选自定义初始密码、成功后仅显示一次初始密码）、停用/启用与重置密码受控 Modal 二次确认；`MainLayout` 按角色显示菜单并新增「修改密码」入口；新增 `api/admin-users.ts`。**顺带修复**：`client.ts` 401 分支不再覆盖服务端错误提示且登录接口 401 不触发会话失效跳转；`LoginPage` 已登录跳转与提交目标跳转的竞态。
+  - ✅ 完成标准：不调接口 curl，纯界面可完成账号管理全流程（已验：`node scripts/probe-web-account-management.mjs` 全绿，含登录失败提示、登录后改密引导跳转、列表/空状态、创建并展示仅一次初始密码、停用/重置二次确认与接口调用、子管理员无权限提示；`npm run verify` 与前端构建全绿）。**阶段 3 完成**。
 
 ---
 
@@ -907,3 +908,4 @@
 | T-3.5 | 2026-12-27 | `ChangePasswordNotice` 持续可见改密引导 + `/change-password` 路由；明确按 🔶 默认不强制阻断；seed 标记与提示/清标记联动探针全绿 |
 | T-3.6 | 2026-12-27 | `POST /api/auth/change-password` + 事务内清改密标记/撤销其他会话（保留当前）+ 前端三字段表单与 Modal 二次确认；前后端探针全绿，T-3.5 端到端联动闭环 |
 | T-3.7 | 2026-12-27 | `modules/users/` 四个超管子管理员接口 + 初始密码生成/改密标记/会话撤销/操作日志；越权 403 与停用即失效等 16 项探针全绿 |
+| T-3.8 | 2026-12-27 | 登录页与子管理员管理页全流程界面；修复 401 错误提示覆盖与登录跳转竞态；前端 9 项交互探针全绿，阶段 3 完成 |

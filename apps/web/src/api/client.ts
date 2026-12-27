@@ -90,8 +90,18 @@ async function fetchWithAuth(path: string, init: RequestInit): Promise<Response>
   }
 
   if (response.status === ErrorCode.UNAUTHORIZED) {
-    redirectToLogin();
-    throw new ApiError(ErrorCode.UNAUTHORIZED, ERROR_MESSAGES[ErrorCode.UNAUTHORIZED], 401);
+    // 登录接口的 401 是凭证错误，保留服务端「账号或密码错误」提示且不跳转；
+    // 其他接口的 401 才是会话失效，统一跳登录页。
+    const payload = (await response
+      .clone()
+      .json()
+      .catch(() => null)) as { code?: number; message?: string } | null;
+    if (!path.includes('/api/auth/login')) redirectToLogin();
+    throw new ApiError(
+      payload?.code ?? ErrorCode.UNAUTHORIZED,
+      payload?.message || ERROR_MESSAGES[ErrorCode.UNAUTHORIZED],
+      401,
+    );
   }
   return response;
 }
