@@ -77,6 +77,31 @@ export class UploadTempPaths {
     return storedName;
   }
 
+  /** 校验数据库登记的最终文件路径由服务端规则生成，防止路径篡改 */
+  assertExpectedFinalPath(relativeTargetPath: string): string {
+    return this.targetPath(relativeTargetPath);
+  }
+
+  /** 打开最终文件写入流（wx 不覆盖已存在文件，避免合并重复写入污染） */
+  async openFinalForWrite(relativeTargetPath: string): Promise<Writable> {
+    return this.finalStorage.writeStream(this.assertExpectedFinalPath(relativeTargetPath), {
+      flags: 'wx',
+    });
+  }
+
+  async statFinal(relativeTargetPath: string): Promise<StorageStat> {
+    return this.finalStorage.stat(this.assertExpectedFinalPath(relativeTargetPath));
+  }
+
+  async deleteFinal(relativeTargetPath: string): Promise<void> {
+    await this.finalStorage.delete(this.assertExpectedFinalPath(relativeTargetPath));
+  }
+
+  /** 最终存储根所在文件系统的可用空间（字节） */
+  async finalFreeSpace(): Promise<number> {
+    return this.finalStorage.freeSpace();
+  }
+
   async ensureTaskDir(uploadId: string): Promise<void> {
     await this.tempStorage.ensureDir(this.taskDir(uploadId));
   }

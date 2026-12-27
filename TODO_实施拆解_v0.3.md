@@ -341,9 +341,10 @@
   - 📌 实现（2026-12-27）：`UploadTempPaths` 增加 `<index>.part-<uuid>` 写入与原子提交（目标已存在则删自身 part 幂等返回，不覆盖已提交分片）；`UploadChunkService` 用 `TransactionRunner.run` 在同一事务内推进 `INIT → UPLOADING` 与 `upsert` 登记 `upload_chunks`（依赖 `(upload_id, chunk_index)` 唯一约束，并发 P2002 且 hash 相同视为幂等）；写盘/事务失败仅清理本次 part 或已提交分片，不影响他人分片。
   - ✅ 完成标准：并发压测 100 片后，DB 记录数、索引集合、磁盘文件三者完全一致。（已验：`scripts/probe-upload-chunk-concurrency.mjs` 18 项全绿——1MB 分片并发 4 提交 100 片全部成功、DB/磁盘三者一致且 100 片字节逐一校验、并发同索引 4 次幂等、写盘中断无残留、登记事务失败回滚删已提交分片且恢复后可补传；`npm run check:indexes` 与 `npm run verify` 全绿）
 
-- [ ] **T-5.7 FR-83 合并接口（状态锁 + 流式拼接）** · 映射 `FR-83 / §5.4 合并约束` · 依赖 `T-5.6` · 规模 L
+- [x] **T-5.7 FR-83 合并接口（状态锁 + 流式拼接）** · 映射 `FR-83 / §5.4 合并约束` · 依赖 `T-5.6` · 规模 L
   - 合并前检查全部分片到齐，缺失则**拒绝并返回缺失索引**；对任务加状态锁（`UPLOADING → MERGING`）防并发重复合并；`stream.pipeline` **按索引顺序**流式拼接到最终路径，控制并发与背压。
-  - ✅ 完成标准：2GB 合并全程常驻内存 < 100MB；并发两次合并请求只有一次生效。
+  - 📌 实现（2026-12-27）：`POST /api/uploads/:upload_id/merge` 落地 `UploadMergeController`/`UploadMergeService`；校验归属、状态、过期与参数，逐片核对 DB 登记及磁盘大小，缺失返回 `1005 CHUNK_MISSING` 且 `data.missingChunkIndexes` 与中文提示均给出精确索引（`AppError.details` 透出安全业务明细，不泄露堆栈/路径）；`UPLOADING → MERGING` + `lock_at` 条件更新抢锁，并发仅一次生效；`Readable.from(asyncGenerator, { highWaterMark: 1 })` 惰性逐片打开 + `stream.pipeline` 边拼边算整体 SHA-256，内存与文件大小无关；失败删半截最终文件并释放锁回退 `UPLOADING`。沿用 T-5.1 既定状态边界，成功后任务保持 `MERGING`（锁持有），摘要比对、事务写 `resources` 与清理分片由 T-5.8 完成。
+  - ✅ 完成标准：2GB 合并全程常驻内存 < 100MB；并发两次合并请求只有一次生效。（已验：`scripts/probe-upload-merge.mjs` 41 项全绿——2GB 真实合并服务端 RSS 峰值增长 2.8 MB、字节抽样一致、并发 1×200 + 1×1010、缺失索引精确、流失败回滚可重试；阶段 5 七个探针与 `npm run verify` 全绿）
 
 - [ ] **T-5.8 合并校验、事务落库与清理** · 映射 `§5.2 步骤 6 / §6.1 事务` · 依赖 `T-5.7, T-4.4` · 规模 L
   - 合并过程计算整体摘要并与 `file_key` 比对；**同一事务内**写 `resources`、删除 `upload_chunks`、更新任务状态；事务提交成功后清理临时分片；失败时删除半截最终文件、任务保持可重试；返回资源信息并写操作日志。
@@ -935,3 +936,4 @@
 | T-5.4 | 2026-12-27 | `UploadTempPaths` 统一临时/最终路径与 IO 入口，拒绝 13 类客户端路径字段与篡改登记路径；45 项路径与端到端探针全绿 |
 | T-5.5 | 2026-12-27 | `POST /api/uploads/:upload_id/chunks` 流式接收分片并边收边算摘要；幂等、越界/摘要/大小/归属/状态校验与失败清理全通过；28 项探针全绿，5MB 分片 RSS 增长 6.4 MB |
 | T-5.6 | 2026-12-27 | `.part-<uuid>` 原子提交 + `TransactionRunner` 事务化状态推进与分片登记；并发 4 片压测 100 片 DB/磁盘三者一致，写盘中断与登记事务失败均回滚清理；18 项探针全绿 |
+| T-5.7 | 2026-12-27 | `POST /api/uploads/:upload_id/merge` 落地 FR-83 状态锁与按序流式拼接；缺失索引精确返回、并发仅一次生效、失败删半截文件并回退 UPLOADING；2GB 真实合并 RSS 峰值增长 2.8 MB（<100MB）；41 项探针全绿，阶段 5 完成 7/10 |

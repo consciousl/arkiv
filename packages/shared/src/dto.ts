@@ -208,6 +208,20 @@ export interface UploadMergeRequest {
   remark?: string;
 }
 
+/** 错误码 CHUNK_MISSING 时 data 附带的缺失分片索引（T-5.7 / FR-83） */
+export interface ChunkMissingDetail {
+  missingChunkIndexes: number[];
+}
+
+/** POST /api/uploads/:upload_id/merge 响应（T-5.7 / FR-83；T-5.8 起附资源信息） */
+export interface UploadMergeResult {
+  uploadId: string;
+  /** 按序流式拼接写入的最终文件字节数 */
+  size: number;
+  /** 拼接过程实时计算的整文件 SHA-256（T-5.8 与 file_key 比对） */
+  sha256: string;
+}
+
 export interface UploadCancelResult {
   uploadId: string;
   cancelled: boolean;

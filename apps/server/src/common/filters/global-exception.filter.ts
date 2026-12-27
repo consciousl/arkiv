@@ -13,6 +13,8 @@ interface ResolvedError {
   /** 仅写服务器日志，绝不进入响应体 */
   stack?: string;
   cause?: unknown;
+  /** 可安全展示的业务明细（如缺失分片索引），默认 null */
+  details?: Record<string, unknown>;
 }
 
 function resolveError(exception: unknown): ResolvedError {
@@ -23,6 +25,7 @@ function resolveError(exception: unknown): ResolvedError {
       message: exception.exposeMessage,
       stack: exception.stack,
       cause: exception.internalCause,
+      details: exception.details,
     };
   }
 
@@ -95,7 +98,8 @@ function resolveError(exception: unknown): ResolvedError {
 
 /**
  * 全局异常过滤器（T-2.1 / T-2.2 / §6.2 / §6.4）：
- * - 响应体只包含 { code, message, data: null }，绝不泄露堆栈、SQL 或磁盘路径
+ * - 响应体只包含 { code, message, data }，默认 data 为 null；仅业务明细（如缺失分片索引）
+ *   可经由 AppError.details 进入 data，绝不泄露堆栈、SQL 或磁盘路径
  * - 堆栈与内部原因经 pino 写结构化应用日志，携带 requestId 与 uploadId（若链路已绑定）
  */
 @Catch()
@@ -135,7 +139,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     response.status(resolved.status).json({
       code: resolved.code,
       message: resolved.message,
-      data: null,
+      data: resolved.details ?? null,
     });
   }
 }

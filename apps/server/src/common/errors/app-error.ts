@@ -34,8 +34,16 @@ export class AppError extends Error {
   readonly httpStatus: number;
   readonly exposeMessage: string;
   readonly internalCause?: unknown;
+  /** 可安全展示给前端的业务明细（如缺失分片索引）；绝不含堆栈、SQL 或磁盘路径 */
+  readonly details?: Record<string, unknown>;
 
-  constructor(code: ErrorCode, message?: string, httpStatus?: number, cause?: unknown) {
+  constructor(
+    code: ErrorCode,
+    message?: string,
+    httpStatus?: number,
+    cause?: unknown,
+    details?: Record<string, unknown>,
+  ) {
     super(message ?? ERROR_MESSAGES[code] ?? ERROR_MESSAGES[ErrorCode.INTERNAL_ERROR]);
     this.name = 'AppError';
     this.code = code;
@@ -43,6 +51,7 @@ export class AppError extends Error {
     this.exposeMessage =
       message ?? ERROR_MESSAGES[code] ?? ERROR_MESSAGES[ErrorCode.INTERNAL_ERROR];
     this.internalCause = cause;
+    this.details = details;
   }
 
   static badRequest(message?: string, cause?: unknown): AppError {
@@ -63,8 +72,8 @@ export class AppError extends Error {
   static taskConflict(message?: string): AppError {
     return new AppError(ErrorCode.TASK_CONFLICT, message);
   }
-  static chunkMissing(message?: string): AppError {
-    return new AppError(ErrorCode.CHUNK_MISSING, message);
+  static chunkMissing(message?: string, details?: Record<string, unknown>): AppError {
+    return new AppError(ErrorCode.CHUNK_MISSING, message, undefined, undefined, details);
   }
   static chunkHashMismatch(message?: string): AppError {
     return new AppError(ErrorCode.CHUNK_HASH_MISMATCH, message);
