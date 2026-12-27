@@ -39,12 +39,12 @@
 | 项 | 值 |
 | --- | --- |
 | 当前阶段 | 阶段 7 · 异常场景、幂等、清理与秒传（阶段 0～6 完成，阶段 7 进行中） |
-| 最近完成 | T-6.9 续传识别 UX（**阶段 6 完成**） |
-| 下一个任务 | **T-7.1 网络中断 / 请求超时**（§5.3 第 1 行 / FR-86：已成功分片保留、仅重试失败分片，无脏记录与残留） |
+| 最近完成 | T-7.1 网络中断 / 请求超时 |
+| 下一个任务 | **T-7.2 重复初始化幂等**（§5.3 第 3 行 / FR-80：并发初始化 5 次返回同一 upload_id，仅一条任务与一个临时目录） |
 | 挂起任务 | 无 |
-| 已完成功能点 | 61 / 128 |
+| 已完成功能点 | 62 / 128 |
 | 最近提交 | 见下方提交索引 |
-| 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.9.md`、`records/T-3.1.md` ～ `records/T-3.8.md`、`records/T-4.1.md` ～ `records/T-4.9.md`、`records/T-5.1.md` ～ `records/T-5.10.md`、`records/T-6.1.md` ～ `records/T-6.9.md` |
+| 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.9.md`、`records/T-3.1.md` ～ `records/T-3.8.md`、`records/T-4.1.md` ～ `records/T-4.9.md`、`records/T-5.1.md` ～ `records/T-5.10.md`、`records/T-6.1.md` ～ `records/T-6.9.md`、`records/T-7.1.md` |
 
 ### 提交索引（每个功能点一条）
 
@@ -112,6 +112,7 @@
 | T-6.7 | `feat(T-6.7): 分片上传手动暂停、继续与二次确认取消` | `records/T-6.7.md` |
 | T-6.8 | `feat(T-6.8): 分片上传自动触发合并、缺失分片补传与完成态` | `records/T-6.8.md` |
 | T-6.9 | `feat(T-6.9): 未完成任务续传提示与放弃取消交互` | `records/T-6.9.md` |
+| T-7.1 | `test(T-7.1): 断网、代理断连与请求超时三类中断续传探针` | `records/T-7.1.md` |
 
 ## 4. 新会话恢复流程（照做即可，不要凭记忆推测）
 
