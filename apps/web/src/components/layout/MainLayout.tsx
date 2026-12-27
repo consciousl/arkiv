@@ -1,6 +1,7 @@
 import { Button, Layout, Menu, Space, Tag, Typography } from 'antd';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import ChangePasswordNotice from '../auth/ChangePasswordNotice';
 import HealthStatusBadge from '../HealthStatusBadge';
 
 const menuItems = [
@@ -53,6 +54,7 @@ export default function MainLayout() {
           />
         </Layout.Sider>
         <Layout.Content style={{ padding: 24 }}>
+          <ChangePasswordNotice />
           <Outlet />
         </Layout.Content>
       </Layout>

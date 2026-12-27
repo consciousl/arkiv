@@ -232,9 +232,10 @@
   - 📌 实现（2026-12-27）：`GET /api/auth/me` 复用 `SessionService.validate` 实时查库结果返回 `MeResult`（`id/username/role/mustChangePassword`，不含密码哈希）；前端新增 `api/auth.ts`、`context/AuthContext.tsx`（挂载时 `getMe` 核实会话、401 清空用户态）、`router/RequireAuth.tsx`（未登录访问任意受保护路由含预览/日志/未知路由跳登录页，登出后固定回 `/login` 不带 redirect），`MainLayout` 显示用户名、角色标签与可用登出入口；顺带修复 `client.ts` 登录页 401 重复跳转的循环风险。
   - ✅ 完成标准：未登录访问任何路由（含预览、日志页）都跳登录页（已验：`node scripts/probe-me.mjs` 与 `node scripts/probe-web-auth.mjs` 全绿；`npm run verify`、前后端构建及 T-3.3 登出探针复验全通过）。
 
-- [ ] **T-3.5 初始密码首次登录提示修改** · 映射 `FR-04` · 依赖 `T-1.7, T-3.4` · 规模 M
+- [x] **T-3.5 初始密码首次登录提示修改** · 映射 `FR-04` · 依赖 `T-1.7, T-3.4` · 规模 M
   - 检测到初始密码标记时前端提示/引导改密，改密成功后清标记；未改密时给出持续可见提示（按 🔶 取舍，不强制阻断其他操作需明确记录）。
-  - ✅ 完成标准：seed 账号首次登录后出现改密引导，改完后不再出现。
+  - 📌 实现（2026-12-27）：`ChangePasswordNotice` 在 `MainLayout` 内容区顶部根据 `AuthContext.user.mustChangePassword` 持续显示警告提示与「立即修改」按钮，跳转 `/change-password`（占位页由 T-3.6 填充真实改密表单）；**取舍明确记录**：按 §10 🔶 本版默认，仅持续可见提示与引导，不强制阻断其他操作。后端 `seed` 与 `/auth/login`、`/auth/me` 已提供 `mustChangePassword`；改密成功后清标记由 T-3.6 改密接口落库并调用 `AuthContext.refresh()` 生效，本任务通过探针模拟清标记验证提示消失。
+  - ✅ 完成标准：seed 账号首次登录后出现改密引导，改完后不再出现（已验：`node scripts/probe-change-notice.mjs` 全绿，含 seed 账号 `must_change_password=1` 只读查库、提示可见且不阻断资源列表、点击引导跳转 `/change-password`、清标记后提示消失；`npm run verify` 与 web 构建全绿。真实改密清标记的端到端验收在 T-3.6 完成时补跑）。
 
 - [ ] **T-3.6 修改自己的密码** · 映射 `FR-06 / §6.2 敏感操作二次确认` · 依赖 `T-3.1` · 规模 M
   - 校验原密码 + 新密码二次输入；成功后使其他会话失效（或至少当前会话续期策略明确）；写操作日志；前端表单与错误提示。
@@ -901,3 +902,4 @@
 | T-3.2 | 2026-12-27 | `POST /api/auth/login` + `AuditService` + `audit_logs` 可空 user_id/actor 迁移；Dummy 哈希消除耗时侧信道，三类失败响应体逐字节一致（耗时比值 1.00）；CSRF、429、cookie 与操作日志探针全通过；修复请求日志误记 500 |
 | T-3.3 | 2026-12-27 | `POST /api/auth/logout` 立即撤销 MySQL 会话并清 cookie、写 LOGOUT 操作日志；`SESSION_IDLE_HOURS=0.01` 复现 36s 闲置自动失效；`scripts/probe-logout.mjs --idle` 全绿 |
 | T-3.4 | 2026-12-27 | `GET /api/auth/me` + 前端 `AuthContext`/`RequireAuth`/Layout 用户名与登出入口；修复 401 重复跳转循环；后端 `/auth/me` 与前端 jsdom 渲染探针全通过 |
+| T-3.5 | 2026-12-27 | `ChangePasswordNotice` 持续可见改密引导 + `/change-password` 路由；明确按 🔶 默认不强制阻断；seed 标记与提示/清标记联动探针全绿 |

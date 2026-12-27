@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import MainLayout from '../components/layout/MainLayout';
 import AdminUsersPage from '../pages/AdminUsersPage';
 import AuditLogsPage from '../pages/AuditLogsPage';
+import ChangePasswordPage from '../pages/ChangePasswordPage';
 import LoginPage from '../pages/LoginPage';
 import NotFoundPage from '../pages/NotFoundPage';
 import PreviewPage from '../pages/PreviewPage';
@@ -18,6 +19,7 @@ export default function AppRoutes() {
           <Route index element={<Navigate to="/resources" replace />} />
           <Route path="resources" element={<ResourcesPage />} />
           <Route path="resources/:id/preview" element={<PreviewPage />} />
+          <Route path="change-password" element={<ChangePasswordPage />} />
           <Route path="admin/users" element={<AdminUsersPage />} />
           <Route path="admin/audit-logs" element={<AuditLogsPage />} />
         </Route>
