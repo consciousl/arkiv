@@ -39,12 +39,12 @@
 | 项 | 值 |
 | --- | --- |
 | 当前阶段 | 阶段 7 · 异常场景、幂等、清理与秒传（阶段 0～6 完成，阶段 7 进行中） |
-| 最近完成 | T-7.2 重复初始化幂等 |
-| 下一个任务 | **T-7.3 分片缺失时请求合并**（§5.3 第 4 行 / FR-83：故意删掉一个分片后合并，返回明确缺失索引列表，补传后成功） |
+| 最近完成 | T-7.3 分片缺失时请求合并 |
+| 下一个任务 | **T-7.4 摘要不符 / 索引越界 / 大小异常**（§5.3 第 5 行：拒绝畸形分片、写结构化日志、不污染已收数据） |
 | 挂起任务 | 无 |
-| 已完成功能点 | 63 / 128 |
+| 已完成功能点 | 64 / 128 |
 | 最近提交 | 见下方提交索引 |
-| 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.9.md`、`records/T-3.1.md` ～ `records/T-3.8.md`、`records/T-4.1.md` ～ `records/T-4.9.md`、`records/T-5.1.md` ～ `records/T-5.10.md`、`records/T-6.1.md` ～ `records/T-6.9.md`、`records/T-7.1.md` ～ `records/T-7.2.md` |
+| 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.9.md`、`records/T-3.1.md` ～ `records/T-3.8.md`、`records/T-4.1.md` ～ `records/T-4.9.md`、`records/T-5.1.md` ～ `records/T-5.10.md`、`records/T-6.1.md` ～ `records/T-6.9.md`、`records/T-7.1.md` ～ `records/T-7.3.md` |
 
 ### 提交索引（每个功能点一条）
 
@@ -114,6 +114,7 @@
 | T-6.9 | `feat(T-6.9): 未完成任务续传提示与放弃取消交互` | `records/T-6.9.md` |
 | T-7.1 | `test(T-7.1): 断网、代理断连与请求超时三类中断续传探针` | `records/T-7.1.md` |
 | T-7.2 | `test(T-7.2): 并发重复初始化幂等与单任务单目录探针` | `records/T-7.2.md` |
+| T-7.3 | `test(T-7.3): 合并缺失索引精确返回与补传重试探针` | `records/T-7.3.md` |
 
 ## 4. 新会话恢复流程（照做即可，不要凭记忆推测）
 
