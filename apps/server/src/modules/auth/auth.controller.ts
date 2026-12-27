@@ -2,6 +2,7 @@ import { Body, Controller, HttpCode, HttpStatus, Post, Req, Res } from '@nestjs/
 import type { ApiResponse, LoginResult } from '@arkiv/shared';
 import { clientIpOf } from '../../common/request-ip';
 import { ok } from '../../common/responses/api-response';
+import { AuthenticatedRequest } from '../../common/session/auth.guard';
 import { Public } from '../../common/session/public.decorator';
 import { CookieResponse } from '../../common/session/signed-cookie.service';
 import { AuthService } from './auth.service';
@@ -33,5 +34,23 @@ export class AuthController {
       response,
     );
     return ok(result);
+  }
+
+  /** 主动登出（T-3.3 / FR-03 / 附录 D） */
+  @HttpCode(HttpStatus.OK)
+  @Post('logout')
+  async logout(
+    @Req() request: AuthenticatedRequest & LoginHttpRequest,
+    @Res({ passthrough: true }) response: CookieResponse,
+  ): Promise<ApiResponse<{ loggedOut: true }>> {
+    const session = request.session;
+    const token = request.sessionToken;
+    if (!session || !token) {
+      // 认证中间件已保证此处必有会话；防御性兜底，避免签发空 cookie
+      return ok({ loggedOut: true });
+    }
+    return ok(
+      await this.authService.logout(session, token, { ip: clientIpOf(request.socket) }, response),
+    );
   }
 }

@@ -222,9 +222,10 @@
   - 📌 实现（2026-12-27）：`modules/auth/` 落地 `POST /api/auth/login`（`@Public()`、200）与 `AuthService`；失败统一 `401 / ErrorCode.INVALID_CREDENTIALS /「账号或密码错误」`，账号不存在/停用走 `PasswordService.verifyDummy`（同成本缓存哑哈希）消除耗时侧信道；接入 T-2.7 `login` 桶 IP 限流、会话签发与签名 cookie、更新 `last_login_at`。全局 `AuditModule` 提供异步 `AuditService` 写 `audit_logs`；迁移 `20261226020000_audit_actor` 使 `audit_logs.user_id` 可空并新增 `actor` 以记录未知账号失败登录（索引不变）。顺带修复 `RequestLogInterceptor` 对 `AppError` 误记 500 的问题。
   - ✅ 完成标准：不存在的账号与错误密码返回完全相同的提示与耗时量级（已验：`node scripts/probe-login.mjs` 全绿；三类失败响应体逐字节一致、耗时 218.6ms vs 219.1ms 比值 1.00；CSRF 403、429 限流、签名 cookie 认证、成功/失败操作日志与明文不落库均通过；`npm run verify` 与 `npm run check:indexes` 全绿）。
 
-- [ ] **T-3.3 登出与闲置超时失效** · 映射 `FR-03` · 依赖 `T-2.3` · 规模 S
+- [x] **T-3.3 登出与闲置超时失效** · 映射 `FR-03` · 依赖 `T-2.3` · 规模 S
   - 主动登出立即使会话失效并清 cookie；闲置超过配置时长（默认 8h）自动失效；前端收到 401 统一跳登录。
-  - ✅ 完成标准：登出后旧 cookie 重放无效；调小超时配置可复现自动失效。
+  - 📌 实现（2026-12-27）：`POST /api/auth/logout`（受认证守卫与 CSRF 保护）调用 `SessionService.revoke` 立即删除 MySQL 会话记录并通过 `SignedCookieService.clear` 下发 `Max-Age=0` 清 cookie 指令；`AUDIT_ACTIONS.LOGOUT` 写操作日志。闲置滑动续期与过期清理由 T-2.3 `SessionService` 提供（`SESSION_IDLE_HOURS` 默认 8h）；前端 `apps/web/src/api/client.ts` 收到 401 自动跳登录页（T-0.5/T-2.4 已落地，本任务复验）。
+  - ✅ 完成标准：登出后旧 cookie 重放无效；调小超时配置可复现自动失效（已验：`SESSION_IDLE_HOURS=0.01 node scripts/probe-logout.mjs --idle` 全绿，含未登录 401、CSRF 403、登出清 cookie、旧 cookie 重放 401、DB 会话删除、LOGOUT 操作日志、36s 闲置后 401 且会话清理；`npm run verify` 全绿）。
 
 - [ ] **T-3.4 当前用户信息接口与前端会话状态** · 映射 `FR-02` · 依赖 `T-3.2, T-0.5` · 规模 S
   - `/auth/me` 返回角色、是否需要改密；前端全局状态、路由守卫、Layout 显示用户名与登出入口。
@@ -897,3 +898,4 @@
 | T-2.9 | 2026-12-26 | `FileSafetyService` 三重校验（白名单/MIME/magic number）+ UUID 存储名 + 禁脚本落盘；阶段 2 完成 |
 | T-3.1 | 2026-12-26 | `PasswordService` 统一 bcrypt 哈希/强度策略/初始密码生成，seed 复用；配置覆盖与日志脱敏实测通过 |
 | T-3.2 | 2026-12-27 | `POST /api/auth/login` + `AuditService` + `audit_logs` 可空 user_id/actor 迁移；Dummy 哈希消除耗时侧信道，三类失败响应体逐字节一致（耗时比值 1.00）；CSRF、429、cookie 与操作日志探针全通过；修复请求日志误记 500 |
+| T-3.3 | 2026-12-27 | `POST /api/auth/logout` 立即撤销 MySQL 会话并清 cookie、写 LOGOUT 操作日志；`SESSION_IDLE_HOURS=0.01` 复现 36s 闲置自动失效；`scripts/probe-logout.mjs --idle` 全绿 |

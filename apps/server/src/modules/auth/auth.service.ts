@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { PasswordService } from '../../common/auth/password.service';
 import { AppError } from '../../common/errors/app-error';
 import { AppLoggerService } from '../../common/logging/app-logger.service';
-import { SessionMeta, SessionService } from '../../common/session/session.service';
+import { SessionIdentity, SessionMeta, SessionService } from '../../common/session/session.service';
 import { CookieResponse, SignedCookieService } from '../../common/session/signed-cookie.service';
 import { DatabaseService } from '../../database/database.service';
 import { AUDIT_ACTIONS, AuditService } from '../audit/audit.service';
@@ -88,5 +88,25 @@ export class AuthService {
         mustChangePassword: user.mustChangePassword,
       },
     };
+  }
+
+  /** 主动登出：立即撤销 MySQL 会话并清 cookie（T-3.3 / FR-03 / FR-60） */
+  async logout(
+    session: SessionIdentity,
+    token: string,
+    meta: { ip?: string },
+    response: CookieResponse,
+  ): Promise<{ loggedOut: true }> {
+    await this.sessions.revoke(token);
+    this.cookies.clear(response);
+    this.audit.recordAsync({
+      action: AUDIT_ACTIONS.LOGOUT,
+      userId: session.userId,
+      actor: session.username,
+      ip: meta.ip,
+      result: AuditResult.SUCCESS,
+    });
+    this.logger.info({ event: 'auth.logout', userId: session.userId, ip: meta.ip }, 'auth.logout');
+    return { loggedOut: true };
   }
 }
