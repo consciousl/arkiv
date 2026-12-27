@@ -8,18 +8,35 @@ import { UploadConfigController } from './upload-config.controller';
 import { UploadConfigService } from './upload-config.service';
 import { UploadInitController } from './upload-init.controller';
 import { UploadInitService } from './upload-init.service';
+import { UploadProgressController } from './upload-progress.controller';
+import { UploadProgressService } from './upload-progress.service';
+import { UploadTaskChunkSync } from './upload-task-chunks';
 
-/** 上传模块（T-4.1～T-4.4 / T-5.2）：配置下发、流式直传、分片初始化与资源元信息落库 */
+/** 上传模块（T-4.1～T-4.4 / T-5.2～T-5.3）：配置下发、直传、分片初始化与进度查询 */
 @Module({
   imports: [SecurityModule],
-  controllers: [UploadConfigController, DirectUploadController, UploadInitController],
+  controllers: [
+    UploadConfigController,
+    DirectUploadController,
+    UploadInitController,
+    UploadProgressController,
+  ],
   providers: [
     UploadConfigService,
     DirectUploadService,
     FileIdentityService,
     ResourcesService,
     UploadInitService,
+    UploadTaskChunkSync,
+    UploadProgressService,
   ],
-  exports: [UploadConfigService, FileIdentityService, ResourcesService, UploadInitService],
+  exports: [
+    UploadConfigService,
+    FileIdentityService,
+    ResourcesService,
+    UploadInitService,
+    UploadTaskChunkSync,
+    UploadProgressService,
+  ],
 })
 export class UploadConfigModule {}

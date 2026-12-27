@@ -1,12 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import {
-  ErrorCode,
-  formatBytes,
-  type UploadInitRequest,
-  type UploadInitResult,
-} from '@arkiv/shared';
+import { formatBytes, type UploadInitRequest, type UploadInitResult } from '@arkiv/shared';
 import { AppConfigService } from '../../config/config.service';
 import { AppError } from '../../common/errors/app-error';
 import { AppLoggerService } from '../../common/logging/app-logger.service';
@@ -26,6 +21,7 @@ import {
   isTerminalUploadTaskStatus,
 } from './upload-task-state';
 import { UploadConfigService } from './upload-config.service';
+import { UploadTaskChunkSync } from './upload-task-chunks';
 
 const SHA256_HEX = /^[0-9a-f]{64}$/;
 
@@ -37,17 +33,6 @@ interface ValidatedInitInput {
   size: number;
   chunkSize: number;
   totalChunks: number;
-}
-
-interface ExistingTaskWithChunks {
-  id: string;
-  originalName: string;
-  size: bigint;
-  chunkSize: number;
-  totalChunks: number;
-  status: UploadInitResult['status'];
-  expiresAt: Date;
-  chunks: Array<{ id: string; chunkIndex: number; relativePath: string }>;
 }
 
 /**
@@ -66,6 +51,7 @@ export class UploadInitService {
     private readonly uploadConfig: UploadConfigService,
     @Inject(STORAGE_ADAPTER) private readonly storage: StorageAdapter,
     @Inject(TEMP_STORAGE_ADAPTER) private readonly tempStorage: StorageAdapter,
+    private readonly chunkSync: UploadTaskChunkSync,
     private readonly logger: AppLoggerService,
   ) {}
 
@@ -96,11 +82,6 @@ export class UploadInitService {
 
     const existingTask = await this.database.client.uploadTask.findUnique({
       where: { uploaderId_fileKey: { uploaderId, fileKey: input.fileKey } },
-      include: {
-        chunks: {
-          orderBy: { chunkIndex: 'asc' },
-        },
-      },
     });
 
     if (existingTask) {
@@ -118,7 +99,7 @@ export class UploadInitService {
         ) {
           throw AppError.taskConflict('上传任务参数与当前文件不一致，请重新上传');
         }
-        const uploadedChunkIndexes = await this.syncUploadedChunks(existingTask.chunks);
+        const uploadedChunkIndexes = await this.chunkSync.listPersistedChunks(existingTask.id);
         return {
           uploadId: existingTask.id,
           uploadedChunkIndexes,
@@ -253,11 +234,6 @@ export class UploadInitService {
       if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
         const winner = await this.database.client.uploadTask.findUnique({
           where: { uploaderId_fileKey: { uploaderId, fileKey: input.fileKey } },
-          include: {
-            chunks: {
-              orderBy: { chunkIndex: 'asc' },
-            },
-          },
         });
         if (
           winner &&
@@ -266,7 +242,7 @@ export class UploadInitService {
         ) {
           return {
             uploadId: winner.id,
-            uploadedChunkIndexes: await this.syncUploadedChunks(winner.chunks),
+            uploadedChunkIndexes: await this.chunkSync.listPersistedChunks(winner.id),
             canInstantUpload: false,
             expiresAt: winner.expiresAt.toISOString(),
             status: winner.status,
@@ -275,27 +251,6 @@ export class UploadInitService {
       }
       throw err;
     }
-  }
-
-  /** 仅返回磁盘确实存在的已登记分片；不一致的登记即时清理，保证进度与磁盘一字不差 */
-  private async syncUploadedChunks(chunks: ExistingTaskWithChunks['chunks']): Promise<number[]> {
-    const valid: number[] = [];
-    for (const chunk of chunks) {
-      let exists = false;
-      try {
-        const info = await this.tempStorage.stat(chunk.relativePath);
-        exists = info.isFile && info.size > 0;
-      } catch (err) {
-        if (err instanceof AppError && err.code === ErrorCode.NOT_FOUND) {
-          exists = false;
-        } else {
-          throw err;
-        }
-      }
-      if (exists) valid.push(chunk.chunkIndex);
-      else await this.database.client.uploadChunk.delete({ where: { id: chunk.id } });
-    }
-    return valid.sort((a, b) => a - b);
   }
 
   /** 回收过期/终态任务：先删数据库记录（级联删分片登记），再删临时目录 */

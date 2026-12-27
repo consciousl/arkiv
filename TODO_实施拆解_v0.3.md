@@ -320,9 +320,10 @@
   - 📌 实现（2026-12-27）：新增 `POST /api/uploads/init`（`UploadInitController` + `UploadInitService`），覆盖登录态/CSRF/限流、格式白名单与 MIME、2GB 上限与 >20MB 分片分流、分片大小/总数/每片摘要格式、最终存储与临时目录的可用空间检查；命中同上传者已有 `file_key` 资源时秒传返回且不建任务；按 `uploader_id + file_key` 幂等返回同一 `upload_id`，已上传索引与磁盘实际分片核对并清理失效登记；过期/终态任务回收后重建。同步将状态常量上移到 `@arkiv/shared`（`upload-task-state.ts` 重新导出），修正 `UploadProgressResult.status` 为大写枚举，并为 `StorageAdapter` 增补 `removeDir`（修复 `freeSpace()` 目录不存在时 ENOENT）。
   - ✅ 完成标准：连续两次初始化同一文件返回同一 upload_id；空间不足时直接报错且无任务/目录残留。（已验：`scripts/probe-upload-init.mjs` 全绿——401/403、9 类参数拒绝无残留、24h 过期与 UUID 目标路径、连续 2 次与并发 3 次幂等、续传索引与磁盘一致、过期/终态回收、秒传、归属隔离、空间不足拦截；`npm run verify` 与 T-5.1/T-4.3 回归探针全绿）
 
-- [ ] **T-5.3 查询进度接口** · 映射 `§5.5 查询进度 / FR-82` · 依赖 `T-5.2` · 规模 S
+- [x] **T-5.3 查询进度接口** · 映射 `§5.5 查询进度 / FR-82` · 依赖 `T-5.2` · 规模 S
   - 入参 upload_id；校验任务归属；返回已上传索引列表、状态、过期时间、总分片数。
-  - ✅ 完成标准：他人 upload_id 返回越权；返回的索引与磁盘实际分片一致。
+  - 📌 实现（2026-12-27）：新增 `GET /api/uploads/:upload_id/progress`（`UploadProgressController` + `UploadProgressService`），查询范围限定当前用户，他人/不存在/路径穿越统一 403 不泄露存在性；本人过期任务返回 410 `TASK_EXPIRED`；把 T-5.2 的分片磁盘核对逻辑抽成公用 `UploadTaskChunkSync`，供初始化与进度查询复用；共享 `UploadProgressResult` 补 `totalChunks`。
+  - ✅ 完成标准：他人 upload_id 返回越权；返回的索引与磁盘实际分片一致。（已验：`scripts/probe-upload-progress.mjs` 11 项全绿——401/本人 INIT 与 UPLOADING、索引 `[0,2]` 与磁盘一致并清理失效登记、他人/不存在/穿越响应体逐字一致、过期 410；`npm run verify` 与 T-5.1/T-5.2 回归探针全绿）
 
 - [ ] **T-5.4 临时目录与分片命名规则** · 映射 `§5.4 临时目录分离` · 依赖 `T-2.8, T-5.2` · 规模 S
   - 临时目录与最终存储目录分离；目录/文件名全部由服务端依据 upload_id + index 生成；路径拼接走存储适配层。
@@ -927,3 +928,4 @@
 | T-4.9 | 2026-12-27 | 直传链路全程兜底清理（`.part`→最终名异常删最终文件、落库/审计异常删已落盘文件）；清理失败记 `upload.cleanup_failed` 结构化日志；13 项落库失败模拟探针全绿，阶段 4 完成 |
 | T-5.1 | 2026-12-27 | `upload-task-state.ts` 固化 6 状态图与 10/26 合法非法流转、合并锁与过期时刻约定、`<upload_id>/<index>` 分片命名和路径参数防护；同步 Prisma/MySQL 枚举为 `INIT/COMPLETED` 并补可回滚迁移；状态机探针全绿 |
 | T-5.2 | 2026-12-27 | `POST /api/uploads/init` 落地 FR-80 初始化/续传与秒传判定；幂等、磁盘核对、过期回收、归属隔离与空间不足拦截全通过；状态常量上移共享包，`StorageAdapter` 补 `removeDir` 并修复 `freeSpace` 首启 ENOENT；41 项端到端探针全绿 |
+| T-5.3 | 2026-12-27 | `GET /api/uploads/:upload_id/progress` 落地 FR-82 进度查询；抽出 `UploadTaskChunkSync` 统一磁盘核对，越权/不存在统一 403 不泄露存在性；11 项端到端探针全绿 |

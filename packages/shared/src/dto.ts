@@ -193,6 +193,7 @@ export interface UploadProgressResult {
   status: UploadTaskStatus;
   uploadedChunkIndexes: number[];
   expiresAt: string;
+  totalChunks: number;
 }
 
 export interface UploadChunkResult {
