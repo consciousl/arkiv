@@ -1,12 +1,12 @@
 /**
  * 上传队列的纯判定逻辑（T-4.6 / FR-11 / FR-12）：
  * 先按后端下发的扩展名白名单预检，再调用 T-4.2 同源策略决定直传/分片；
- * 分片链路在阶段 5/6 落地，本任务只做明确分流与提示，不提前实现分片上传。
+ * 分片文件进入「正在识别文件」状态（T-6.1 计算 file_key），分片上传链路后续任务接入。
  */
-import { formatBytes, type DirectUploadResult, type UploadConfigResult } from '@arkiv/shared';
-import type { UploadStrategyDecision } from '@arkiv/shared';
+import type { DirectUploadResult, UploadConfigResult, UploadStrategyDecision } from '@arkiv/shared';
 
-export type UploadQueueStatus = 'queued' | 'uploading' | 'success' | 'failed';
+export type UploadQueueStatus =
+  'queued' | 'identifying' | 'identified' | 'uploading' | 'success' | 'failed';
 
 export interface UploadQueueItem {
   id: string;
@@ -19,6 +19,9 @@ export interface UploadQueueItem {
   /** 是否允许「重试」：仅网络/限流/服务端临时错误可重试，格式校验类失败需先改文件 */
   retryable: boolean;
   decision: UploadStrategyDecision | null;
+  /** T-6.1 大文件识别结果，供后续初始化/续传使用 */
+  fileKey?: string;
+  contentHash?: string;
   result?: DirectUploadResult;
 }
 
@@ -81,10 +84,8 @@ export function createQueueItems(
       return {
         ...base,
         decision,
-        status: 'failed',
-        message: `文件大小 ${formatBytes(file.size)} 超过直传阈值 ${formatBytes(
-          config.chunkThresholdBytes,
-        )}，需走分片上传；分片链路将在后续任务接入`,
+        status: 'identifying',
+        message: '正在识别文件（计算内容摘要）…',
       };
     }
     return { ...base, decision, retryable: true };

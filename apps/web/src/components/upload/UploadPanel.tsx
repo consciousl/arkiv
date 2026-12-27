@@ -3,7 +3,7 @@
  * - 点选 + 拖拽，一次支持多文件与并发上传
  * - 备注填写入口（随直传请求提交）
  * - 队列管理（状态、进度槽位、移除、清空已完成）
- * - 按 T-4.2 同源判定分流直传/分片；分片链路在阶段 5/6 接入
+ * - 按 T-4.2 同源判定分流直传/分片；分片文件在 T-6.1 用 Web Worker 分块识别 file_key 并显示进度
  * 详细进度、失败重试与精细化提示由 T-4.7 补齐。
  */
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
@@ -15,12 +15,17 @@ import UploadFormatHint from './UploadFormatHint';
 import UploadStrategyHint from './UploadStrategyHint';
 import { createQueueItems, type UploadQueueItem, type UploadQueueStatus } from './upload-queue';
 import { describeUploadError, isRetryableUploadError } from './upload-errors';
+import { computeLargeFileIdentity } from '../../utils/file-identity';
 
 /** 多文件并发上传数（与分片并发独立，避免浏览器同时发起过多请求） */
 const UPLOAD_FILE_CONCURRENCY = 4;
+/** 同时识别大文件的 Worker 数，避免多文件同时占满 CPU */
+const IDENTIFY_CONCURRENCY = 2;
 
 const STATUS_LABEL: Record<UploadQueueStatus, string> = {
   queued: '等待中',
+  identifying: '正在识别文件',
+  identified: '已识别',
   uploading: '上传中',
   success: '成功',
   failed: '失败',
@@ -28,6 +33,8 @@ const STATUS_LABEL: Record<UploadQueueStatus, string> = {
 
 const STATUS_COLOR: Record<UploadQueueStatus, string> = {
   queued: 'default',
+  identifying: 'processing',
+  identified: 'success',
   uploading: 'processing',
   success: 'success',
   failed: 'error',
@@ -45,6 +52,7 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
   const [items, setItems] = useState<UploadQueueItem[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
   const runningRef = useRef(new Set<string>());
+  const identifyControllersRef = useRef(new Map<string, AbortController>());
   const remarkRef = useRef(remark);
   remarkRef.current = remark;
 
@@ -89,6 +97,50 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
   );
 
   useEffect(() => {
+    const slots = IDENTIFY_CONCURRENCY - identifyControllersRef.current.size;
+    if (slots <= 0) return;
+    const candidates = items
+      .filter(
+        (item) => item.status === 'identifying' && !identifyControllersRef.current.has(item.id),
+      )
+      .slice(0, slots);
+    for (const item of candidates) {
+      const controller = new AbortController();
+      identifyControllersRef.current.set(item.id, controller);
+      void computeLargeFileIdentity(
+        item.file,
+        (progress) => {
+          patchItem(item.id, {
+            percent: progress.percent,
+            message: `正在识别文件（计算内容摘要）… ${progress.percent}%`,
+          });
+        },
+        { signal: controller.signal },
+      )
+        .then(({ contentHash, fileKey }) => {
+          patchItem(item.id, {
+            status: 'identified',
+            percent: 100,
+            contentHash,
+            fileKey,
+            message: '文件已识别，分片上传将在后续任务接入',
+          });
+        })
+        .catch((err: unknown) => {
+          if (controller.signal.aborted) return;
+          patchItem(item.id, {
+            status: 'failed',
+            message: `识别文件失败：${err instanceof Error ? err.message : '请重试'}`,
+            retryable: true,
+          });
+        })
+        .finally(() => {
+          identifyControllersRef.current.delete(item.id);
+        });
+    }
+  }, [items, patchItem]);
+
+  useEffect(() => {
     const slots = UPLOAD_FILE_CONCURRENCY - runningRef.current.size;
     if (slots <= 0) return;
     const candidates = items
@@ -129,23 +181,32 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
 
   function removeItem(id: string): void {
     if (runningRef.current.has(id)) return;
+    identifyControllersRef.current.get(id)?.abort();
     setItems((prev) => prev.filter((item) => item.id !== id));
   }
 
   function retryItem(id: string): void {
     if (runningRef.current.has(id)) return;
     setItems((prev) =>
-      prev.map((item) =>
-        item.id === id && item.status === 'failed' && item.retryable
-          ? { ...item, status: 'queued', percent: 0, message: '' }
-          : item,
-      ),
+      prev.map((item) => {
+        if (item.id !== id || item.status !== 'failed' || !item.retryable) return item;
+        if (item.decision?.strategy === 'chunked') {
+          return { ...item, status: 'identifying', percent: 0, message: '' };
+        }
+        return { ...item, status: 'queued', percent: 0, message: '' };
+      }),
     );
   }
 
   function clearFinished(): void {
     setItems((prev) =>
-      prev.filter((item) => item.status === 'queued' || item.status === 'uploading'),
+      prev.filter(
+        (item) =>
+          item.status === 'queued' ||
+          item.status === 'identifying' ||
+          item.status === 'identified' ||
+          item.status === 'uploading',
+      ),
     );
   }
 
@@ -270,6 +331,16 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
                       <Tag color={STATUS_COLOR[item.status]}>{STATUS_LABEL[item.status]}</Tag>
                     </Space>
                     <div style={{ marginTop: 4 }}>
+                      {item.status === 'identifying' && (
+                        <Space size="small" style={{ width: '100%' }}>
+                          <Progress
+                            percent={item.percent}
+                            style={{ flex: 1, minWidth: 0 }}
+                            status="active"
+                          />
+                          <Typography.Text type="secondary">{item.percent}%</Typography.Text>
+                        </Space>
+                      )}
                       {item.decision?.strategy === 'direct' &&
                         (item.status === 'uploading' ||
                           item.status === 'success' ||
