@@ -1,7 +1,7 @@
 # AGENTS.md · 本仓库的 AI Agent 入口说明
 
 > 本文件供**所有后续读取本仓库的 AI Agent / 编码助手**使用。进入仓库先读本文，再读权威文档，不要凭常识推测项目现状或实现。
-> 最近更新：2026-12-27（已实现至 T-3.6 修改自己的密码；文档与代码同步）。
+> 最近更新：2026-12-27（已实现至 T-3.7 子管理员管理接口；文档与代码同步）。
 
 ---
 
@@ -39,7 +39,8 @@
 - T-3.4 已落地：`GET /api/auth/me`（`AuthService.me` 复用实时会话身份，返回 `MeResult = { user: AuthUser }`）+ 前端 `api/auth.ts`、`context/AuthContext.tsx`、`router/RequireAuth.tsx`，`MainLayout` 显示用户名、角色标签与可用登出入口。**会话状态约定**：前端不信任本地缓存，挂载时以 `/api/auth/me` 核实；未登录访问任意受保护路由（含预览/日志/未知路由）跳 `/login?redirect=...`，主动登出固定回 `/login` 不带 redirect；`client.ts` 的 401 跳转在已处于 `/login` 时不重复 assign，避免刷新循环。后续页面一律放在 `RequireAuth` 内。
 - T-3.5 已落地：`apps/web/src/components/auth/ChangePasswordNotice.tsx` 依据 `user.mustChangePassword` 在 `MainLayout` 持续显示改密警告与「立即修改」按钮，跳转 `/change-password`（表单由 T-3.6 实现）。**取舍记录**：按 §10 🔶 本版默认，仅提示与引导、不强制阻断其他操作。**联动约定**：T-3.6 改密成功清 `users.must_change_password` 后须调用 `AuthContext.refresh()` 刷新用户态，提示随之消失；T-3.6 完成时补跑「改完不再出现」端到端验收。
 - T-3.6 已落地：`POST /api/auth/change-password` + `AUDIT_ACTIONS.CHANGE_PASSWORD` + `SessionService.revokeAllForUser(userId, exceptToken)`；事务内更新密码哈希、清 `must_change_password` 并撤销其他会话。**会话续期策略**：改密后保留当前会话（当前设备不掉线），其余会话立即失效；前端 `ChangePasswordPage` 三字段表单 + Modal 二次确认，成功后 `AuthContext.refresh()` 使 T-3.5 引导消失。T-3.5 的「改完不再出现」端到端验收已闭环。
-- 当前已落地阶段 0/1/2 与阶段 3 的 T-3.1～T-3.6；剩余任务按 `TODO_实施拆解_v0.3.md` 顺序继续推进。
+- T-3.7 已落地：`modules/users/`（`AdminUsersController` 类级 `@SuperAdminOnly()` + `AdminUsersService`）提供 `GET/POST /admin/users`、`PATCH /admin/users/:id/status`、`POST /admin/users/:id/reset-password`。**账号约定**：创建仅产出 `SUB_ADMIN`；账号正则 `^[A-Za-z0-9_.-]{3,64}$`；初始密码由 `PasswordService.generateInitialPassword` 生成或可选自定义（须过强度策略），仅响应返回一次、不落日志；停用/重置密码均事务内撤销目标用户全部会话；禁止停用或重置当前登录超管账号。操作日志 `USER_CREATE`/`USER_STATUS_UPDATE`/`USER_PASSWORD_RESET`。
+- 当前已落地阶段 0/1/2 与阶段 3 的 T-3.1～T-3.7；剩余任务按 `TODO_实施拆解_v0.3.md` 顺序继续推进。
 - `.workbuddy/` 是 WorkBuddy 的项目内部记忆目录，已被 `.gitignore` 忽略，**不属于仓库内容、不要读取其中内容作为需求依据、也不要提交**。
 
 ### 1.1 目录骨架（阶段 0 已落地的部分）

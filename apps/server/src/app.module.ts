@@ -14,6 +14,7 @@ import { SessionModule } from './common/session/session.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { HealthModule } from './modules/health/health.module';
+import { AdminUsersModule } from './modules/users/admin-users.module';
 
 /** 应用根模块：后续业务模块按任务号逐个注册进来。 */
 @Module({
@@ -28,6 +29,7 @@ import { HealthModule } from './modules/health/health.module';
     RateLimitModule,
     AuditModule,
     AuthModule,
+    AdminUsersModule,
     HealthModule,
   ],
   providers: [

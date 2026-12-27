@@ -62,6 +62,48 @@ export interface ChangePasswordResult {
   changed: true;
 }
 
+/** 子管理员管理（T-3.7 / FR-05 / 附录 D） */
+export interface AdminUserItem {
+  id: string;
+  username: string;
+  role: 'SUPER_ADMIN' | 'SUB_ADMIN';
+  status: 'ACTIVE' | 'DISABLED';
+  mustChangePassword: boolean;
+  lastLoginAt: string | null;
+  createdAt: string;
+}
+
+export interface AdminUserListQuery {
+  page: number;
+  pageSize: number;
+  keyword?: string;
+  status?: 'ACTIVE' | 'DISABLED';
+}
+
+export type AdminUserListResult = PageResult<AdminUserItem>;
+
+export interface CreateAdminUserRequest {
+  username: string;
+  /** 可选自定义初始密码；留空由服务端生成合规随机密码 */
+  initialPassword?: string;
+}
+
+export interface CreateAdminUserResult {
+  user: AdminUserItem;
+  /** 仅在创建响应中返回一次，不落日志 */
+  initialPassword: string;
+}
+
+export interface UpdateUserStatusRequest {
+  status: 'ACTIVE' | 'DISABLED';
+}
+
+export interface ResetPasswordResult {
+  user: AdminUserItem;
+  /** 仅在重置响应中返回一次，不落日志 */
+  initialPassword: string;
+}
+
 /** 分片初始化请求（FR-80 / §5.5） */
 export interface UploadInitRequest {
   fileKey: string;

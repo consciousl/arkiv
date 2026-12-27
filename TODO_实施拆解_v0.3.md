@@ -242,9 +242,10 @@
   - 📌 实现（2026-12-27）：`POST /api/auth/change-password`（受认证守卫与 CSRF 保护）校验原密码、新密码强度（`PasswordService.assertStrength`）、新旧不同与二次输入一致；事务内更新 `password_hash`、清 `must_change_password` 并撤销该用户**其他全部会话**，**保留当前会话**（续期策略明确：改密后当前设备不掉线）；`CHANGE_PASSWORD` 成功/失败均写操作日志（不含明文密码）。`SessionService.revokeAllForUser` 支持 `exceptToken` 参数；前端 `/change-password` 填充三字段表单 + 敏感操作 Modal 二次确认，成功后 `AuthContext.refresh()` 清标记，T-3.5 改密引导随之消失。
   - ✅ 完成标准：原密码错误被拒；改密成功后旧口令无法登录（已验：`scripts/probe-change-password.mjs` 与 `scripts/probe-change-password-web.mjs` 全绿；CSRF、原密码错、两次不一致、弱密码、新旧相同均被拒，改密后 `must_change_password=0`、旧口令 401/新口令 200、其他会话 401/当前会话 200、操作日志与明文不落库；前端二次确认弹窗与引导消失实测通过；`npm run verify` 与前后端构建全绿）。
 
-- [ ] **T-3.7 超管：子管理员管理接口** · 映射 `FR-05 / P06 / §3` · 依赖 `T-2.5` · 规模 L
+- [x] **T-3.7 超管：子管理员管理接口** · 映射 `FR-05 / P06 / §3` · 依赖 `T-2.5` · 规模 L
   - 列表（分页）、创建（账号唯一校验、初始密码/改密标记）、停用/启用（停用即禁止登录并失效会话）、重置密码（生成新初始密码、要求改密）；全部写操作日志；仅超管可调。
-  - ✅ 完成标准：子管理员账号停用后立即无法登录；子管理员调这些接口返回越权。
+  - 📌 实现（2026-12-27）：`modules/users/` 新增 `AdminUsersController`（`@SuperAdminOnly()` 类级守卫）与 `AdminUsersService`：`GET /admin/users`（分页/keyword/status 筛选）、`POST /admin/users`（账号正则 + 唯一 P2002→409、可选自定义或系统生成合规初始密码、`must_change_password=true`、初始密码仅创建响应返回一次）、`PATCH /admin/users/:id/status`（停用即事务内撤销该用户全部会话；禁止变更自己）、`POST /admin/users/:id/reset-password`（生成新初始密码、置改密标记、撤销全部会话；禁止重置自己）；`USER_CREATE`/`USER_STATUS_UPDATE`/`USER_PASSWORD_RESET` 均写操作日志且不含明文密码。
+  - ✅ 完成标准：子管理员账号停用后立即无法登录；子管理员调这些接口返回越权（已验：`node scripts/probe-admin-users.mjs` 全绿，含四个接口越权 403、分页筛选、唯一/格式/强度校验、停用后会话 401 与登录 401、启用恢复、重置后旧会话/旧口令失效、三类操作日志与明文不落库；`npm run verify` 与后端构建全绿）。
 
 - [ ] **T-3.8 登录页与账号管理页** · 映射 `FR-01/05/06 / §6.6` · 依赖 `T-3.2, T-3.7` · 规模 M
   - AntD 表单：登录、改密弹窗、子管理员表格 + 创建/停用启用/重置二次确认；中文错误与空状态提示具体可操作。
@@ -905,3 +906,4 @@
 | T-3.4 | 2026-12-27 | `GET /api/auth/me` + 前端 `AuthContext`/`RequireAuth`/Layout 用户名与登出入口；修复 401 重复跳转循环；后端 `/auth/me` 与前端 jsdom 渲染探针全通过 |
 | T-3.5 | 2026-12-27 | `ChangePasswordNotice` 持续可见改密引导 + `/change-password` 路由；明确按 🔶 默认不强制阻断；seed 标记与提示/清标记联动探针全绿 |
 | T-3.6 | 2026-12-27 | `POST /api/auth/change-password` + 事务内清改密标记/撤销其他会话（保留当前）+ 前端三字段表单与 Modal 二次确认；前后端探针全绿，T-3.5 端到端联动闭环 |
+| T-3.7 | 2026-12-27 | `modules/users/` 四个超管子管理员接口 + 初始密码生成/改密标记/会话撤销/操作日志；越权 403 与停用即失效等 16 项探针全绿 |
