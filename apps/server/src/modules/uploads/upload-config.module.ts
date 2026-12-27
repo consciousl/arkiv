@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
 import { SecurityModule } from '../../common/security/security.module';
+import { UploadCancelController } from './upload-cancel.controller';
+import { UploadCancelService } from './upload-cancel.service';
 import { DirectUploadController } from './direct-upload.controller';
 import { UploadChunkController } from './upload-chunk.controller';
 import { UploadChunkService } from './upload-chunk.service';
@@ -17,7 +19,7 @@ import { UploadProgressService } from './upload-progress.service';
 import { UploadTaskChunkSync } from './upload-task-chunks';
 import { UploadTempPaths } from './upload-temp-paths';
 
-/** 上传模块（T-4.1～T-4.4 / T-5.2～T-5.7）：配置下发、直传、分片初始化、进度、分片接收与合并 */
+/** 上传模块（T-4.1～T-4.4 / T-5.2～T-5.9）：配置下发、直传、分片初始化、进度、分片接收、合并与取消 */
 @Module({
   imports: [SecurityModule],
   controllers: [
@@ -27,6 +29,7 @@ import { UploadTempPaths } from './upload-temp-paths';
     UploadProgressController,
     UploadChunkController,
     UploadMergeController,
+    UploadCancelController,
   ],
   providers: [
     UploadConfigService,
@@ -39,6 +42,7 @@ import { UploadTempPaths } from './upload-temp-paths';
     UploadProgressService,
     UploadChunkService,
     UploadMergeService,
+    UploadCancelService,
   ],
   exports: [
     UploadConfigService,
@@ -50,6 +54,7 @@ import { UploadTempPaths } from './upload-temp-paths';
     UploadProgressService,
     UploadChunkService,
     UploadMergeService,
+    UploadCancelService,
   ],
 })
 export class UploadConfigModule {}

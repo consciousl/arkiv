@@ -351,9 +351,10 @@
   - 📌 实现（2026-12-27）：`UploadMergeService` 在流式拼接后校验字节数、整体 SHA-256 与按 §2 算法重算的 `file_key`（`upload_tasks` 增 `last_modified` 列与可回滚迁移，`UploadInitRequest.lastModified` 可选默认 0）；不符返回 `1006` 并删最终文件、释放锁回退 `UPLOADING`。同一 `TransactionRunner` 事务内写 `resources`、删 `upload_chunks`、置 `COMPLETED` 并清 `lock_at`；提交成功后清理临时目录并写 `UPLOAD_COMPLETE` 审计日志；响应附 `resource` 资源信息；失败均删半截最终文件并释放锁保持可重试。
   - ✅ 完成标准：摘要不符时不产生资源记录与最终文件；事务失败后重新合并可成功。（已验：`scripts/probe-upload-merge.mjs` 54 项全绿——摘要与 file_key 两类不符均 1006 且无资源/最终文件、可逆列约束模拟事务失败后恢复重试成功、2GB 真实合并 RSS 峰值增长 34.3 MB < 100MB、仅 1 条资源记录且临时分片清空；阶段 5 七个探针与 `npm run verify` 全绿）
 
-- [ ] **T-5.9 取消接口** · 映射 `§5.5 取消 / §5.3 用户主动取消` · 依赖 `T-5.2` · 规模 M
+- [x] **T-5.9 取消接口** · 映射 `§5.5 取消 / §5.3 用户主动取消` · 依赖 `T-5.2` · 规模 M
   - 校验归属与状态；删除任务记录、`upload_chunks` 记录与临时分片目录；`MERGING` 状态下的取消策略明确（拒绝或等待）。
-  - ✅ 完成标准：取消后磁盘无残留、进度接口查不到任务。
+  - 📌 实现（2026-12-27）：`POST /api/uploads/:upload_id/cancel` 落地 `UploadCancelController`/`UploadCancelService`；他人与不存在统一 403，`INIT/UPLOADING` 允许取消，`MERGING` 明确拒绝（1010，避免与合并事务和最终文件写入竞态；状态机 `MERGING -> CANCELLED` 流转保留给服务端过期回收），终态 1010、过期 410；事务内 `deleteMany` 条件删任务并级联删 `upload_chunks`，提交后清理临时分片目录，清理失败记 `upload.cleanup_failed` 不阻塞结果。
+  - ✅ 完成标准：取消后磁盘无残留、进度接口查不到任务。（已验：`scripts/probe-upload-cancel.mjs` 27 项全绿——INIT/UPLOADING 取消无残留、进度/合并/分片均拒绝、重新初始化获新任务、MERGING 1010、并发仅一次成功、清理失败日志；阶段 5 八个探针与 `npm run verify` 全绿）
 
 - [ ] **T-5.10 分片接口统一接入横切能力** · 映射 `§5.4 统一鉴权、限流、结构化日志` · 依赖 `T-5.2～T-5.9, T-2.2, T-2.7` · 规模 M
   - 5 个接口全部纳入会话鉴权、归属校验、限流、结构化日志；记录慢任务与异常任务（可按 upload_id 检索）。
@@ -938,4 +939,5 @@
 | T-5.5 | 2026-12-27 | `POST /api/uploads/:upload_id/chunks` 流式接收分片并边收边算摘要；幂等、越界/摘要/大小/归属/状态校验与失败清理全通过；28 项探针全绿，5MB 分片 RSS 增长 6.4 MB |
 | T-5.6 | 2026-12-27 | `.part-<uuid>` 原子提交 + `TransactionRunner` 事务化状态推进与分片登记；并发 4 片压测 100 片 DB/磁盘三者一致，写盘中断与登记事务失败均回滚清理；18 项探针全绿 |
 | T-5.7 | 2026-12-27 | `POST /api/uploads/:upload_id/merge` 落地 FR-83 状态锁与按序流式拼接；缺失索引精确返回、并发仅一次生效、失败删半截文件并回退 UPLOADING；2GB 真实合并 RSS 峰值增长 2.8 MB（<100MB）；41 项探针全绿 |
-| T-5.8 | 2026-12-27 | 合并校验（整体摘要 + `file_key` 重算比对，`upload_tasks` 增 `last_modified` 可回滚迁移）、单事务写 `resources`/删 `upload_chunks`/置 `COMPLETED` 清锁、临时目录清理与 `UPLOAD_COMPLETE` 审计；54 项探针全绿，2GB RSS 增长 34.3 MB；阶段 5 完成 8/10 |
+| T-5.8 | 2026-12-27 | 合并校验（整体摘要 + `file_key` 重算比对，`upload_tasks` 增 `last_modified` 可回滚迁移）、单事务写 `resources`/删 `upload_chunks`/置 `COMPLETED` 清锁、临时目录清理与 `UPLOAD_COMPLETE` 审计；54 项探针全绿，2GB RSS 增长 34.3 MB |
+| T-5.9 | 2026-12-27 | `POST /api/uploads/:upload_id/cancel` 落地取消接口；MERGING 明确拒绝 1010、事务删任务级联删分片登记、临时目录清理与失败日志；27 项探针全绿；阶段 5 后端 9/10，仅剩 T-5.10 横切收尾 |

@@ -39,12 +39,12 @@
 | 项 | 值 |
 | --- | --- |
 | 当前阶段 | 阶段 5 · 大文件分片上传后端（阶段 0/1/2/3/4 完成，阶段 5 进行中） |
-| 最近完成 | T-5.8 合并校验、事务落库与清理 |
-| 下一个任务 | **T-5.9 取消接口**（归属与状态校验、MERGING 策略明确、事务删任务与分片登记、清理临时目录） |
+| 最近完成 | T-5.9 取消接口 |
+| 下一个任务 | **T-5.10 分片接口统一接入横切能力**（5 接口鉴权/归属/限流/结构化日志核对，按 upload_id 还原完整生命周期） |
 | 挂起任务 | 无 |
-| 已完成功能点 | 50 / 128 |
+| 已完成功能点 | 51 / 128 |
 | 最近提交 | 见下方提交索引 |
-| 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.9.md`、`records/T-3.1.md` ～ `records/T-3.8.md`、`records/T-4.1.md` ～ `records/T-4.9.md`、`records/T-5.1.md` ～ `records/T-5.8.md` |
+| 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.9.md`、`records/T-3.1.md` ～ `records/T-3.8.md`、`records/T-4.1.md` ～ `records/T-4.9.md`、`records/T-5.1.md` ～ `records/T-5.9.md` |
 
 ### 提交索引（每个功能点一条）
 
@@ -101,6 +101,7 @@
 | T-5.6 | `feat(T-5.6): 事务化分片登记与并发一致性加固` | `records/T-5.6.md` |
 | T-5.7 | `feat(T-5.7): 落地 FR-83 合并状态锁与按序流式拼接` | `records/T-5.7.md` |
 | T-5.8 | `feat(T-5.8): 落地合并摘要校验、事务落库与清理` | `records/T-5.8.md` |
+| T-5.9 | `feat(T-5.9): 落地分片上传取消接口与临时目录清理` | `records/T-5.9.md` |
 
 ## 4. 新会话恢复流程（照做即可，不要凭记忆推测）
 
