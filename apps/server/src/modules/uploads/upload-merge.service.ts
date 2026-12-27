@@ -78,6 +78,10 @@ export class UploadMergeService {
     });
     if (!task) throw AppError.forbidden();
     assertUploadTaskOwner(actor, task.uploaderId);
+    // 幂等：已完成任务的重复合并请求返回同一资源，不重复写库或覆盖文件（T-7.5 / FR-83）
+    if (task.status === UPLOAD_TASK_STATUS.COMPLETED) {
+      return this.replayCompletedMerge(task, fileHash);
+    }
     assertMergeAllowed(task.status, task.expiresAt);
 
     // 2. 最终文件路径必须由服务端规则生成，避免数据库登记被篡改
@@ -149,6 +153,32 @@ export class UploadMergeService {
       await this.cleanupFailedMerge(task, err);
       throw err;
     }
+  }
+
+  /**
+   * 已完成任务的重复合并（T-7.5 / FR-83）：返回同一资源详情，不重复写库或覆盖文件；
+   * 摘要与已合并文件不一致或资源已不存在时按状态冲突拒绝。
+   */
+  private async replayCompletedMerge(
+    task: UploadTask,
+    fileHash: string,
+  ): Promise<UploadMergeResult> {
+    const resource = await this.database.client.resource.findFirst({
+      where: { uploaderId: task.uploaderId, fileKey: task.fileKey },
+    });
+    if (!resource || resource.contentHash !== fileHash) {
+      throw AppError.taskConflict('上传任务已完成，请勿重复提交合并');
+    }
+    this.logger.info(
+      { event: 'upload.merge_idempotent_hit', uploadId: task.id, resourceId: resource.id },
+      'upload.merge_idempotent_hit',
+    );
+    return {
+      uploadId: task.id,
+      size: Number(resource.size),
+      sha256: resource.contentHash,
+      resource: ResourcesService.toDirectUploadResult(resource, false),
+    };
   }
 
   /** 逐片核对数据库登记与磁盘文件大小，返回缺失索引（0..totalChunks-1） */

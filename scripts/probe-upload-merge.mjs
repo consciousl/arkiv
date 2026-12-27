@@ -403,13 +403,21 @@ try {
     callMerge(concurrentId, { fileHash: smallOverallHash }),
     callMerge(concurrentId, { fileHash: smallOverallHash }),
   ]);
+  // T-7.5 后并发重复合并可能分别落为「一次 200 + 一次 1010」或「两次 200 返回同一资源」，
+  // 两种形态都必须只产生一条资源记录与同一个最终文件。
+  const cWins = [c1, c2].filter((r) => r.body.code === 0);
+  const cLoses = [c1, c2].filter((r) => r.body.code === 1010);
   assert(
-    JSON.stringify([c1, c2].map((r) => r.status).sort()) === JSON.stringify([200, 409]) &&
-      JSON.stringify([c1, c2].map((r) => r.body.code).sort()) === JSON.stringify([0, 1010]),
-    '并发两次合并请求仅一次生效（1 × 200 + 1 × 1010）',
+    cWins.length >= 1 &&
+      cWins.length + cLoses.length === 2 &&
+      cWins.every((r) => r.status === 200) &&
+      cLoses.every((r) => r.status === 409) &&
+      cWins.every((r) => r.body.data.resource.id === cWins[0].body.data.resource.id),
+    '并发两次合并请求仅产生同一资源（1 × 200 + 1 × 1010 或 2 × 相同资源）',
   );
+  const cWinnerId = cWins[0].body.data.resource.id;
   const [[concurrentRow]] = await conn.query(
-    'SELECT relative_target_path FROM upload_tasks WHERE id = ?',
+    'SELECT relative_target_path, file_key FROM upload_tasks WHERE id = ?',
     [concurrentId],
   );
   const concurrentFinal = join(storageRoot, concurrentRow.relative_target_path);
@@ -611,7 +619,21 @@ try {
 
   // 8. 状态冲突与过期任务
   const later = await callMerge(concurrentId, { fileHash: smallOverallHash });
-  assert(later.body.code === 1010, 'COMPLETED 状态下重复合并返回 1010');
+  const [[concurrentResources]] = await conn.query(
+    'SELECT COUNT(*) AS n FROM resources WHERE uploader_id = ? AND file_key = ?',
+    [userA, concurrentRow.file_key],
+  );
+  assert(
+    later.body.code === 0 &&
+      later.body.data.resource.id === cWinnerId &&
+      later.body.data.sha256 === smallOverallHash &&
+      Number(concurrentResources.n) === 1,
+    'COMPLETED 状态下重复合并幂等返回同一资源且不新增资源记录',
+  );
+  const laterWrongHash = await callMerge(concurrentId, {
+    fileHash: smallOverallHash.replace(/^./, (c) => (c === '0' ? '1' : '0')),
+  });
+  assert(laterWrongHash.body.code === 1010, 'COMPLETED 状态下携带不一致摘要的重复合并返回 1010');
   const expiredId = await initTask({
     name: 'probe-expired.pdf',
     size: smallSize,
