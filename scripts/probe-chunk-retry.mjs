@@ -366,10 +366,7 @@ try {
     return null;
   };
   const a = selectFile('retry-a-', 'T-6.5-A');
-  await waitFor(
-    () => occurrences(panelText(), '全部分片已上传，等待合并') >= 1,
-    '场景 A 全部分片就绪',
-  );
+  await waitFor(() => occurrences(panelText(), '上传成功（分片合并）') >= 1, '场景 A 合并完成');
   const countOf = (index) => chunkRequests.filter((i) => i === index).length;
   assert(
     countOf(2) === RETRY_TIMES + 1 &&
@@ -389,11 +386,14 @@ try {
       countOf(1) === 1,
     '场景 A：第 3 片重试期间其他分片进度不受影响',
   );
-  const [[aChunks]] = await conn.query(
-    `SELECT COUNT(*) AS n FROM upload_chunks WHERE upload_id IN (SELECT id FROM upload_tasks WHERE file_key = ?)`,
-    [sha256Hex(`${a.name.toLowerCase()}|${FILE_SIZE}|${LAST_MODIFIED}|${sha256Hex(a.content)}`)],
+  const [[aResource]] = await conn.query(
+    'SELECT content_hash FROM resources WHERE uploader_id = ? AND original_name = ?',
+    [username, a.name],
   );
-  assert(Number(aChunks.n) === TOTAL_CHUNKS, '场景 A：数据库登记 5 片无缺失');
+  assert(
+    aResource?.content_hash === sha256Hex(a.content),
+    '场景 A：5 片合并成功且资源落库摘要一致',
+  );
 
   // ---- 场景 B：单片持续 500 超过重试次数 → 整体失败 → 手动「重试」 ----
   chunkRequests.length = 0;
@@ -411,23 +411,21 @@ try {
   blockIndex1 = false;
   retryButton.click();
   await waitFor(
-    () => occurrences(panelText(), '全部分片已上传，等待合并') >= 2,
-    '场景 B 手动重试补齐',
+    () => occurrences(panelText(), '上传成功（分片合并）') >= 2,
+    '场景 B 手动重试补齐并合并',
   );
   assert(
     countOf(1) === RETRY_TIMES + 2 && chunkRequests.length === beforeManual + 1,
     `场景 B：手动重试仅补传失败片（新增 ${chunkRequests.length - beforeManual} 个请求）`,
   );
-  const [[bChunks]] = await conn.query(
-    `SELECT COUNT(*) AS n FROM upload_chunks WHERE upload_id IN (SELECT id FROM upload_tasks WHERE file_key = ?)`,
-    [
-      sha256Hex(
-        `T-6.5-B-retry.pdf`.toLowerCase() +
-          `|${FILE_SIZE}|${LAST_MODIFIED}|${sha256Hex(makeContent('retry-b-'))}`,
-      ),
-    ],
+  const [[bResource]] = await conn.query(
+    'SELECT content_hash FROM resources WHERE uploader_id = ? AND original_name = ?',
+    [username, 'T-6.5-B-retry.pdf'],
   );
-  assert(Number(bChunks.n) === TOTAL_CHUNKS, '场景 B：手动重试后数据库登记 5 片');
+  assert(
+    bResource?.content_hash === sha256Hex(makeContent('retry-b-')),
+    '场景 B：手动重试补齐 5 片并合并落库',
+  );
 
   // ---- 场景 C：网络断开暂停队列，恢复后仅续传剩余分片 ----
   chunkRequests.length = 0;
@@ -455,8 +453,8 @@ try {
   online = true;
   window.dispatchEvent(new window.Event('online'));
   await waitFor(
-    () => occurrences(panelText(), '全部分片已上传，等待合并') >= 3,
-    '场景 C 恢复网络后继续',
+    () => occurrences(panelText(), '上传成功（分片合并）') >= 3,
+    '场景 C 恢复网络后继续并合并',
   );
   const resumedRequests = chunkRequests.slice(pausedCount);
   assert(
@@ -464,15 +462,14 @@ try {
       resumedRequests.every((index) => !persisted.has(index)),
     `场景 C：恢复后仅补传未完成分片（已落库 ${persisted.size} 片未重传，恢复请求 ${resumedRequests.length} 次）`,
   );
-  const [[cChunks]] = await conn.query(
-    `SELECT COUNT(*) AS n FROM upload_chunks WHERE upload_id IN (SELECT id FROM upload_tasks WHERE file_key = ?)`,
-    [
-      sha256Hex(
-        `${'T-6.5-C-retry.pdf'.toLowerCase()}|${FILE_SIZE}|${LAST_MODIFIED}|${sha256Hex(makeContent('retry-c-'))}`,
-      ),
-    ],
+  const [[cResource]] = await conn.query(
+    'SELECT content_hash FROM resources WHERE uploader_id = ? AND original_name = ?',
+    [username, 'T-6.5-C-retry.pdf'],
   );
-  assert(Number(cChunks.n) === TOTAL_CHUNKS, '场景 C：恢复后数据库登记 5 片');
+  assert(
+    cResource?.content_hash === sha256Hex(makeContent('retry-c-')),
+    '场景 C：恢复网络补传 5 片并合并落库',
+  );
 } catch (err) {
   console.error(`探针执行异常：${err.stack ?? err.message}`);
   failures.push('探针执行异常');
@@ -500,6 +497,9 @@ try {
       .catch(() => {});
     await cleanup
       .query('DELETE FROM upload_tasks WHERE uploader_id LIKE ?', [`__probe_retry_%`])
+      .catch(() => {});
+    await cleanup
+      .query('DELETE FROM resources WHERE uploader_id LIKE ?', [`__probe_retry_%`])
       .catch(() => {});
     await cleanup
       .query('DELETE FROM audit_logs WHERE user_id LIKE ? OR actor LIKE ?', [

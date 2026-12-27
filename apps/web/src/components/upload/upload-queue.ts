@@ -14,6 +14,7 @@ export type UploadQueueStatus =
   | 'identified'
   | 'ready'
   | 'uploading'
+  | 'merging'
   | 'paused'
   | 'success'
   | 'failed';

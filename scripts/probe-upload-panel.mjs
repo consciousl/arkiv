@@ -336,14 +336,14 @@ try {
   Object.defineProperty(fileInput, 'files', { configurable: true, value: [badFile, bigFile] });
   fileInput.dispatchEvent(new window.Event('change', { bubbles: true }));
   await waitFor(
-    () => document.getElementById('root').textContent.includes('全部分片已上传，等待合并'),
-    '分片文件并发上传完成',
+    () => document.getElementById('root').textContent.includes('上传成功（分片合并）'),
+    '分片文件并发上传并合并完成',
   );
   const text2 = document.getElementById('root').textContent ?? '';
   assert(text2.includes('不支持的文件类型「.exe」'), '点选非法扩展名给出具体白名单提示');
-  assert(text2.includes('上传中'), '超过直传阈值按 T-4.2 分流并进入分片上传状态');
-  assert(text2.includes('全部分片已上传，等待合并'), '大文件 5 片并发上传全部完成');
-  assert(text2.includes('成功 3 · 失败 1'), '队列管理正确统计成功与失败条目');
+  assert(text2.includes('分片'), '超过直传阈值按 T-4.2 分流进入分片上传链路');
+  assert(text2.includes('上传成功（分片合并）'), '大文件 5 片并发上传并自动合并完成');
+  assert(text2.includes('成功 4 · 失败 1'), '队列管理正确统计成功与失败条目');
 
   if (failures.length) {
     console.error(`T-4.6 上传组件探针未通过：${failures.length} 项`);

@@ -307,27 +307,21 @@ try {
   Object.defineProperty(fileInput, 'files', { configurable: true, value: [uiFile] });
   fileInput.dispatchEvent(new window.Event('change', { bubbles: true }));
   await waitFor(
-    () => (document.getElementById('root').textContent ?? '').includes('全部分片已上传，等待合并'),
-    'UploadPanel 命中未完成任务并补齐剩余分片',
+    () => (document.getElementById('root').textContent ?? '').includes('上传成功（分片合并）'),
+    'UploadPanel 命中未完成任务、补齐剩余分片并自动合并',
   );
   const [[chunkCount]] = await conn.query(
     'SELECT COUNT(*) AS n FROM upload_chunks WHERE upload_id = ?',
     [first.uploadId],
   );
-  assert(Number(chunkCount.n) === TOTAL_CHUNKS, 'UploadPanel 仅补传缺失的 3 片，合计 5 片就位');
+  assert(Number(chunkCount.n) === 0, 'UploadPanel 自动合并后临时分片登记清空');
+  const [[mergedResource]] = await conn.query(
+    'SELECT content_hash FROM resources WHERE uploader_id = ?',
+    [username],
+  );
+  assert(mergedResource?.content_hash === contentHash, '补齐分片后自动合并成功并落库资源');
 
   // 合并后再次初始化应命中秒传
-  const mergeRes = await realFetch(`${base}/${apiPrefix}/uploads/${first.uploadId}/merge`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Cookie: `${sessionCookieHeader}; ${csrfCookieHeader}`,
-      'X-CSRF-Token': csrfToken,
-    },
-    body: JSON.stringify({ fileHash: contentHash }),
-  }).then((r) => r.json());
-  assert(mergeRes?.code === 0, '补齐分片后合并成功');
-
   const instant = await initChunkUpload(initInput);
   assert(
     instant.canInstantUpload === true &&

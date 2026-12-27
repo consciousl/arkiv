@@ -7,8 +7,9 @@
  *   计算每片摘要（T-6.2）、初始化/续传判定（T-6.3）、按配置并发上传分片（T-6.4）
  *   并按 chunkRetryTimes 指数退避自动重试单片，断网暂停、恢复后继续（T-6.5），
  *   按已成功分片字节显示进度、速度与剩余时间（T-6.6），
- *   支持手动暂停/继续/取消（T-6.7）
- * 精细化提示与合并触发由 T-4.7 / T-6.8 补齐。
+ *   支持手动暂停/继续/取消（T-6.7），
+ *   全部分片确认后触发合并、自动补传缺失分片并展示完成态（T-6.8）
+ * 精细化提示由 T-4.7 补齐。
  */
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import {
@@ -28,6 +29,8 @@ import { uploadDirectFile } from '../../api/direct-upload';
 import {
   cancelChunkUpload,
   initChunkUpload,
+  mergeChunkUpload,
+  missingChunkIndexesOf,
   pendingChunkIndexes,
   uploadChunk,
 } from '../../api/chunk-upload';
@@ -52,6 +55,8 @@ import { computeChunkHashes } from '../../utils/chunk-hashes';
 const UPLOAD_FILE_CONCURRENCY = 4;
 /** 同时识别大文件的 Worker 数，避免多文件同时占满 CPU */
 const IDENTIFY_CONCURRENCY = 2;
+/** 合并返回 CHUNK_MISSING 时自动补传的最大轮次，避免服务端持续缺片时无限循环 */
+const MAX_MERGE_REPAIR_ROUNDS = 3;
 
 function bytesOfUploadedChunks(
   size: number,
@@ -77,6 +82,7 @@ const STATUS_LABEL: Record<UploadQueueStatus, string> = {
   identified: '已识别',
   ready: '续传就绪',
   uploading: '上传中',
+  merging: '正在合并分片',
   paused: '网络已断开，已暂停',
   success: '成功',
   failed: '失败',
@@ -90,6 +96,7 @@ const STATUS_COLOR: Record<UploadQueueStatus, string> = {
   identified: 'success',
   ready: 'processing',
   uploading: 'processing',
+  merging: 'processing',
   paused: 'warning',
   success: 'success',
   failed: 'error',
@@ -129,6 +136,11 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
   const progressSamplesRef = useRef(new Map<string, UploadProgressSample[]>());
   /** 正在执行取消请求的条目，避免重复提交 */
   const cancellingRef = useRef(new Set<string>());
+  /** 正在执行合并请求的控制器与一次性发起标记，避免重复合并（T-6.8） */
+  const mergeControllersRef = useRef(new Map<string, AbortController>());
+  const mergeStartedRef = useRef(new Set<string>());
+  /** 合并返回 CHUNK_MISSING 后自动补传的轮次，防止无限补传 */
+  const mergeAttemptsRef = useRef(new Map<string, number>());
   /** 各阶段一次性发起标记：避免异步响应晚于状态推进时重复计算/重复初始化并覆盖后续状态 */
   const identifyStartedRef = useRef(new Set<string>());
   const hashStartedRef = useRef(new Set<string>());
@@ -180,6 +192,66 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
       run.controller.abort();
     },
     [patchItem],
+  );
+
+  /** 触发合并并处理 CHUNK_MISSING：自动补传服务端报告的缺失分片后重试（T-6.8 / FR-83） */
+  const runMerge = useCallback(
+    async (item: UploadQueueItem, controller: AbortController) => {
+      if (!item.uploadId || !item.contentHash) return;
+      try {
+        const merged = await mergeChunkUpload(item.uploadId, item.contentHash, remarkRef.current);
+        if (controller.signal.aborted) return;
+        mergeStartedRef.current.delete(item.id);
+        mergeAttemptsRef.current.delete(item.id);
+        patchItem(item.id, {
+          status: 'success',
+          percent: 100,
+          message: '上传成功（分片合并）',
+          result: merged.resource,
+          speedBytesPerSec: 0,
+          remainingSeconds: null,
+          expiresAt: undefined,
+        });
+        onUploaded?.(merged.resource);
+      } catch (err) {
+        if (controller.signal.aborted) return;
+        const missing = missingChunkIndexesOf(err);
+        const round = (mergeAttemptsRef.current.get(item.id) ?? 0) + 1;
+        if (missing !== null && missing.length > 0 && round <= MAX_MERGE_REPAIR_ROUNDS) {
+          mergeAttemptsRef.current.set(item.id, round);
+          mergeStartedRef.current.delete(item.id);
+          const uploaded = new Set(item.uploadedChunkIndexes ?? []);
+          for (const index of missing) uploaded.delete(index);
+          const uploadedBytes = bytesOfUploadedChunks(item.size, item.chunkSize ?? 0, [
+            ...uploaded,
+          ]);
+          patchItem(item.id, {
+            status: 'ready',
+            percent: Math.min(99, Math.round((uploadedBytes / Math.max(1, item.size)) * 100)),
+            uploadedBytes,
+            uploadedChunkIndexes: [...uploaded].sort((a, b) => a - b),
+            pendingChunkIndexes: missing,
+            speedBytesPerSec: 0,
+            remainingSeconds: null,
+            message: `合并时发现缺失 ${missing.length} 片，正在自动补传后重试合并（第 ${round} 次）`,
+          });
+          return;
+        }
+        mergeStartedRef.current.delete(item.id);
+        patchItem(item.id, {
+          status: 'failed',
+          speedBytesPerSec: 0,
+          remainingSeconds: null,
+          message: `合并失败：${describeUploadError(err, config, item.name)}`,
+          retryable: isRetryableUploadError(err),
+        });
+      } finally {
+        if (mergeControllersRef.current.get(item.id) === controller) {
+          mergeControllersRef.current.delete(item.id);
+        }
+      }
+    },
+    [config, patchItem, onUploaded],
   );
 
   const processItem = useCallback(
@@ -397,11 +469,11 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
       if (pending.length === 0) {
         progressSamplesRef.current.delete(item.id);
         patchItem(item.id, {
-          status: 'uploading',
+          status: 'merging',
           percent: 100,
           speedBytesPerSec: 0,
           remainingSeconds: null,
-          message: '全部分片已上传，等待合并',
+          message: '全部分片已上传，等待合并完成',
         });
         continue;
       }
@@ -492,16 +564,16 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
             return;
           }
           patchItem(item.id, {
-            status: 'uploading',
+            status: 'merging',
             percent: 100,
             uploadedBytes,
             speedBytesPerSec: 0,
             remainingSeconds: null,
             pendingChunkIndexes: [],
-            uploadedChunkIndexes: [...(item.uploadedChunkIndexes ?? []), ...result.succeeded].sort(
-              (a, b) => a - b,
-            ),
-            message: '全部分片已上传，等待合并',
+            uploadedChunkIndexes: [
+              ...new Set([...(item.uploadedChunkIndexes ?? []), ...result.succeeded]),
+            ].sort((a, b) => a - b),
+            message: '全部分片已上传，等待合并完成',
           });
         })
         .catch((err: unknown) => {
@@ -521,6 +593,24 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
         });
     }
   }, [items, config, patchItem]);
+
+  // 全部分片到齐后自动触发合并（T-6.8 / FR-83）
+  useEffect(() => {
+    const candidates = items.filter(
+      (item) =>
+        item.status === 'merging' &&
+        item.uploadId &&
+        item.contentHash &&
+        !mergeControllersRef.current.has(item.id) &&
+        !mergeStartedRef.current.has(item.id),
+    );
+    for (const item of candidates) {
+      mergeStartedRef.current.add(item.id);
+      const controller = new AbortController();
+      mergeControllersRef.current.set(item.id, controller);
+      void runMerge(item, controller);
+    }
+  }, [items, runMerge]);
 
   // 网络断开时暂停分片队列（保留已成功分片），恢复后自动继续剩余分片（T-6.5 / FR-86）
   useEffect(() => {
@@ -634,6 +724,8 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
     identifyStartedRef.current.delete(id);
     hashStartedRef.current.delete(id);
     initStartedRef.current.delete(id);
+    mergeStartedRef.current.delete(id);
+    mergeAttemptsRef.current.delete(id);
   }
 
   function removeItem(id: string): void {
@@ -643,6 +735,7 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
     hashControllersRef.current.get(id)?.abort();
     initControllersRef.current.get(id)?.abort();
     poolControllersRef.current.get(id)?.abort();
+    mergeControllersRef.current.get(id)?.abort();
     pausedIdsRef.current.delete(id);
     networkPauseIdsRef.current.delete(id);
     progressSamplesRef.current.delete(id);
@@ -678,6 +771,7 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
     hashControllersRef.current.get(id)?.abort();
     initControllersRef.current.get(id)?.abort();
     poolControllersRef.current.get(id)?.abort();
+    mergeControllersRef.current.get(id)?.abort();
     pausedIdsRef.current.delete(id);
     networkPauseIdsRef.current.delete(id);
     progressSamplesRef.current.delete(id);
@@ -709,6 +803,8 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
       clearStageMarks(id);
     }
     progressSamplesRef.current.delete(id);
+    mergeAttemptsRef.current.delete(id);
+    mergeStartedRef.current.delete(id);
     setItems((prev) =>
       prev.map((item) => {
         if (item.id !== id || item.status !== 'failed' || !item.retryable) return item;
@@ -718,6 +814,16 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
               ...item,
               status: 'ready',
               percent: Math.round(((item.uploadedBytes ?? 0) / item.size) * 100),
+              speedBytesPerSec: 0,
+              remainingSeconds: null,
+              message: '',
+            };
+          }
+          if (item.uploadId && item.contentHash) {
+            return {
+              ...item,
+              status: 'merging',
+              percent: 100,
               speedBytesPerSec: 0,
               remainingSeconds: null,
               message: '',
@@ -883,6 +989,7 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
                         </Space>
                       )}
                       {(item.status === 'uploading' ||
+                        item.status === 'merging' ||
                         item.status === 'paused' ||
                         item.status === 'success' ||
                         item.status === 'failed') && (
@@ -974,6 +1081,7 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
                       </Button>
                     )}
                     {item.status !== 'uploading' &&
+                      item.status !== 'merging' &&
                       !(item.status === 'paused' && item.decision?.strategy === 'chunked') && (
                         <Button type="link" size="small" onClick={() => removeItem(item.id)}>
                           移除

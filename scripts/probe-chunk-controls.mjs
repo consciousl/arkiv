@@ -384,10 +384,10 @@ try {
     '场景 B：取消后磁盘临时分片目录无残留',
   );
   const [[resourceCount]] = await conn.query(
-    'SELECT COUNT(*) AS n FROM resources WHERE uploader_id = ?',
-    [username],
+    'SELECT COUNT(*) AS n FROM resources WHERE uploader_id = ? AND original_name = ?',
+    [username, 'T-6.7-B-controls.pdf'],
   );
-  assert(Number(resourceCount.n) === 0, '场景 B：未生成资源记录');
+  assert(Number(resourceCount.n) === 0, '场景 B：取消的文件未生成资源记录');
 } catch (err) {
   console.error(`探针执行异常：${err.stack ?? err.message}`);
   failures.push('探针执行异常');
@@ -414,6 +414,9 @@ try {
       .catch(() => {});
     await cleanup
       .query('DELETE FROM upload_tasks WHERE uploader_id LIKE ?', [`__probe_ctrl_%`])
+      .catch(() => {});
+    await cleanup
+      .query('DELETE FROM resources WHERE uploader_id LIKE ?', [`__probe_ctrl_%`])
       .catch(() => {});
     await cleanup
       .query('DELETE FROM audit_logs WHERE user_id LIKE ? OR actor LIKE ?', [

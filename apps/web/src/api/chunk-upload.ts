@@ -1,16 +1,20 @@
 /**
- * 分片上传初始化 / 续传入口封装（T-6.3 / FR-80 / FR-82 / FR-85 / §5.5）
+ * 分片上传初始化 / 续传 / 合并 / 取消入口封装（T-6.3 / T-6.7 / T-6.8 / FR-80~83 / §5.5）
  *
- * 统一构造 `POST /api/uploads/init` 请求，返回新任务、未完成任务（含已上传分片索引）
- * 或可秒传三类响应；已上传索引由 `pendingChunkIndexes` 从待传队列剔除。
+ * 统一构造 `POST /api/uploads/init`、`/chunks`、`/merge`、`/cancel` 请求；
+ * 已上传索引由 `pendingChunkIndexes` 从待传队列剔除，
+ * `missingChunkIndexesOf` 解析 CHUNK_MISSING 响应中的缺失索引以便自动补传。
  */
 import {
   ERROR_MESSAGES,
   ErrorCode,
+  type ChunkMissingDetail,
   type UploadCancelResult,
   type UploadChunkResult,
   type UploadInitRequest,
   type UploadInitResult,
+  type UploadMergeRequest,
+  type UploadMergeResult,
 } from '@arkiv/shared';
 import { ApiError, request } from './client';
 
@@ -35,6 +39,36 @@ export async function uploadChunk(options: UploadChunkOptions): Promise<UploadCh
     body,
     signal,
   });
+}
+
+/** POST /api/uploads/:upload_id/merge：全部分片到齐后携带整体摘要与备注请求合并 */
+export async function mergeChunkUpload(
+  uploadId: string,
+  fileHash: string,
+  remark = '',
+): Promise<UploadMergeResult> {
+  const body: UploadMergeRequest = { uploadId, fileHash, remark };
+  return request<UploadMergeResult>(`/api/uploads/${encodeURIComponent(uploadId)}/merge`, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+/**
+ * 从 CHUNK_MISSING 错误中解析服务端下发的缺失分片索引。
+ * 返回 null 表示不是缺失分片错误；返回数组表示缺失索引（已去重、过滤非法值并升序）。
+ */
+export function missingChunkIndexesOf(error: unknown): number[] | null {
+  if (!(error instanceof ApiError) || error.code !== ErrorCode.CHUNK_MISSING) return null;
+  const details = error.details as Partial<ChunkMissingDetail> | undefined;
+  if (!details || !Array.isArray(details.missingChunkIndexes)) return [];
+  return Array.from(
+    new Set(
+      details.missingChunkIndexes.filter(
+        (index): index is number => Number.isInteger(index) && index >= 0,
+      ),
+    ),
+  ).sort((a, b) => a - b);
 }
 
 export async function initChunkUpload(input: UploadInitRequest): Promise<UploadInitResult> {

@@ -22,6 +22,8 @@ export class ApiError extends Error {
     readonly code: number,
     message: string,
     readonly status: number,
+    /** 服务端下发的无害业务明细（如 CHUNK_MISSING 的 missingChunkIndexes） */
+    readonly details?: unknown,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -129,6 +131,7 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
       payload.code ?? response.status,
       payload.message || ERROR_MESSAGES[ErrorCode.INTERNAL_ERROR],
       response.status,
+      payload.data ?? undefined,
     );
   }
   return payload.data;
