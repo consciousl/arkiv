@@ -8,7 +8,8 @@
  *   并按 chunkRetryTimes 指数退避自动重试单片，断网暂停、恢复后继续（T-6.5），
  *   按已成功分片字节显示进度、速度与剩余时间（T-6.6），
  *   支持手动暂停/继续/取消（T-6.7），
- *   全部分片确认后触发合并、自动补传缺失分片并展示完成态（T-6.8）
+ *   全部分片确认后触发合并、自动补传缺失分片并展示完成态（T-6.8），
+ *   重选同一文件命中未完成任务时提示续传进度与过期时间并可放弃取消（T-6.9）
  * 精细化提示由 T-4.7 补齐。
  */
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
@@ -46,7 +47,12 @@ import {
 import { useUploadConfig } from '../../context/UploadConfigContext';
 import UploadFormatHint from './UploadFormatHint';
 import UploadStrategyHint from './UploadStrategyHint';
-import { createQueueItems, type UploadQueueItem, type UploadQueueStatus } from './upload-queue';
+import {
+  createQueueItems,
+  formatExpiryTime,
+  type UploadQueueItem,
+  type UploadQueueStatus,
+} from './upload-queue';
 import { describeUploadError, isRetryableUploadError } from './upload-errors';
 import { computeLargeFileIdentity } from '../../utils/file-identity';
 import { computeChunkHashes } from '../../utils/chunk-hashes';
@@ -81,6 +87,7 @@ const STATUS_LABEL: Record<UploadQueueStatus, string> = {
   initializing: '正在检查续传',
   identified: '已识别',
   ready: '续传就绪',
+  resume_confirm: '发现未完成任务',
   uploading: '上传中',
   merging: '正在合并分片',
   paused: '网络已断开，已暂停',
@@ -95,6 +102,7 @@ const STATUS_COLOR: Record<UploadQueueStatus, string> = {
   initializing: 'processing',
   identified: 'success',
   ready: 'processing',
+  resume_confirm: 'warning',
   uploading: 'processing',
   merging: 'processing',
   paused: 'warning',
@@ -420,9 +428,14 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
             item.chunkSize ?? 0,
             result.uploadedChunkIndexes,
           );
+          const resumedPercent = Math.min(
+            99,
+            Math.round((resumedBytes / Math.max(1, item.size)) * 100),
+          );
+          const expiry = formatExpiryTime(result.expiresAt);
           patchItem(item.id, {
-            status: 'ready',
-            percent: Math.min(99, Math.round((resumedBytes / Math.max(1, item.size)) * 100)),
+            status: uploaded > 0 ? 'resume_confirm' : 'ready',
+            percent: resumedPercent,
             uploadId: result.uploadId,
             uploadedChunkIndexes: result.uploadedChunkIndexes,
             pendingChunkIndexes: pending,
@@ -432,7 +445,7 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
             expiresAt: result.expiresAt,
             message:
               uploaded > 0
-                ? `已找到未完成任务，已上传 ${uploaded} 片、待传 ${pending.length} 片`
+                ? `发现未完成任务，已上传 ${resumedPercent}%${expiry ? `，任务将于 ${expiry} 过期` : ''}；是否继续？`
                 : `上传任务已创建（共 ${item.totalChunks ?? 0} 片）`,
           });
         })
@@ -762,6 +775,27 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
     );
   }
 
+  /** 用户确认续传命中的未完成任务：仅补传剩余分片（T-6.9 / §5.1） */
+  function acceptResume(id: string): void {
+    progressSamplesRef.current.delete(id);
+    setItems((prev) =>
+      prev.map((item) =>
+        item.id === id && item.status === 'resume_confirm'
+          ? {
+              ...item,
+              status: 'ready',
+              speedBytesPerSec: 0,
+              remainingSeconds: null,
+              message:
+                (item.pendingChunkIndexes?.length ?? 0) > 0
+                  ? `已确认续传，继续上传剩余 ${item.pendingChunkIndexes?.length ?? 0} 片`
+                  : '已确认续传，全部分片已就位，准备合并',
+            }
+          : item,
+      ),
+    );
+  }
+
   async function cancelItem(id: string): Promise<void> {
     if (cancellingRef.current.has(id)) return;
     const item = itemsRef.current.find((entry) => entry.id === id);
@@ -978,12 +1012,13 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
                     <div style={{ marginTop: 4 }}>
                       {(item.status === 'identifying' ||
                         item.status === 'hashing' ||
-                        item.status === 'initializing') && (
+                        item.status === 'initializing' ||
+                        item.status === 'resume_confirm') && (
                         <Space size="small" style={{ width: '100%' }}>
                           <Progress
                             percent={item.percent}
                             style={{ flex: 1, minWidth: 0 }}
-                            status="active"
+                            status={item.status === 'resume_confirm' ? 'normal' : 'active'}
                           />
                           <Typography.Text type="secondary">{item.percent}%</Typography.Text>
                         </Space>
@@ -1011,7 +1046,8 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
                         </Space>
                       )}
                       {item.decision?.strategy === 'chunked' &&
-                        (item.status === 'uploading' ||
+                        (item.status === 'resume_confirm' ||
+                          item.status === 'uploading' ||
                           item.status === 'paused' ||
                           item.status === 'failed') && (
                           <Typography.Text
@@ -1044,6 +1080,24 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
                     </div>
                   </div>
                   <Space size={0}>
+                    {item.status === 'resume_confirm' && (
+                      <Button type="link" size="small" onClick={() => acceptResume(item.id)}>
+                        继续上传
+                      </Button>
+                    )}
+                    {item.status === 'resume_confirm' && item.uploadId && (
+                      <Popconfirm
+                        title="放弃后将取消服务端未完成任务并清除已上传分片，确定吗？"
+                        okText="确定放弃"
+                        cancelText="继续保留"
+                        okButtonProps={{ danger: true }}
+                        onConfirm={() => void cancelItem(item.id)}
+                      >
+                        <Button type="link" size="small" danger>
+                          放弃并取消
+                        </Button>
+                      </Popconfirm>
+                    )}
                     {item.status === 'uploading' &&
                       item.uploadId &&
                       (item.pendingChunkIndexes?.length ?? 0) > 0 && (
@@ -1082,6 +1136,7 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
                     )}
                     {item.status !== 'uploading' &&
                       item.status !== 'merging' &&
+                      item.status !== 'resume_confirm' &&
                       !(item.status === 'paused' && item.decision?.strategy === 'chunked') && (
                         <Button type="link" size="small" onClick={() => removeItem(item.id)}>
                           移除

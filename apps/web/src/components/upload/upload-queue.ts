@@ -13,6 +13,7 @@ export type UploadQueueStatus =
   | 'initializing'
   | 'identified'
   | 'ready'
+  | 'resume_confirm'
   | 'uploading'
   | 'merging'
   | 'paused'
@@ -49,6 +50,15 @@ export interface UploadQueueItem {
   pauseReason?: 'network' | 'manual';
   expiresAt?: string;
   result?: DirectUploadResult;
+}
+
+/** 将服务端下发的任务过期时刻格式化为本地中文时间（T-6.9 / §5.1 续传识别） */
+export function formatExpiryTime(iso: string | undefined): string {
+  if (!iso) return '';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
 let sequence = 0;

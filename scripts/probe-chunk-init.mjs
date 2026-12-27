@@ -307,8 +307,17 @@ try {
   Object.defineProperty(fileInput, 'files', { configurable: true, value: [uiFile] });
   fileInput.dispatchEvent(new window.Event('change', { bubbles: true }));
   await waitFor(
+    () => (document.getElementById('root').textContent ?? '').includes('发现未完成任务'),
+    'UploadPanel 命中未完成任务并提示续传',
+  );
+  const resumeButton = Array.from(document.querySelectorAll('button')).find(
+    (btn) => btn.textContent?.trim() === '继续上传',
+  );
+  assert(Boolean(resumeButton), 'UploadPanel 提供「继续上传」与「放弃并取消」入口');
+  resumeButton?.click();
+  await waitFor(
     () => (document.getElementById('root').textContent ?? '').includes('上传成功（分片合并）'),
-    'UploadPanel 命中未完成任务、补齐剩余分片并自动合并',
+    'UploadPanel 确认续传、补齐剩余分片并自动合并',
   );
   const [[chunkCount]] = await conn.query(
     'SELECT COUNT(*) AS n FROM upload_chunks WHERE upload_id = ?',
