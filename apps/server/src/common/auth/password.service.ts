@@ -1,4 +1,4 @@
-import { randomInt } from 'node:crypto';
+import { randomBytes, randomInt } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import bcrypt from 'bcryptjs';
 import { AppConfigService } from '../../config/config.service';
@@ -23,6 +23,9 @@ function pick(pool: string): string {
 @Injectable()
 export class PasswordService {
   constructor(private readonly config: AppConfigService) {}
+
+  /** 与真实哈希同成本的哑哈希缓存：账号不存在/停用时仍执行同量级 bcrypt 比较（T-3.2 / FR-01） */
+  private dummyHashPromise?: Promise<string>;
 
   get rounds(): number {
     return this.config.admin.passwordHashRounds;
@@ -55,6 +58,14 @@ export class PasswordService {
   async verify(plain: string, hash: string): Promise<boolean> {
     if (!plain || !hash) return false;
     return bcrypt.compare(plain, hash);
+  }
+
+  /** 账号不存在或停用时消耗与真实校验相同的 bcrypt 时间，避免通过响应耗时探测账号存在性 */
+  async verifyDummy(plain: string): Promise<boolean> {
+    if (!plain) return false;
+    this.dummyHashPromise ??= bcrypt.hash(randomBytes(32).toString('base64url'), this.rounds);
+    const dummyHash = await this.dummyHashPromise;
+    return bcrypt.compare(plain, dummyHash);
   }
 
   /** 生成满足强度策略的随机初始密码（供 T-3.7 创建/重置子管理员使用） */

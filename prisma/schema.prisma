@@ -81,13 +81,15 @@ model Resource {
 model AuditLog {
   id           String      @id @default(cuid()) @db.VarChar(64)
   createdAt    DateTime    @default(now()) @map("created_at")
-  userId       String      @map("user_id") @db.VarChar(64)
+  // 账号不存在时无法关联 users，保留 null 并用 actor 记录尝试登录的账号名（T-3.2）
+  userId       String?     @map("user_id") @db.VarChar(64)
+  actor        String?     @db.VarChar(64)
   action       String      @db.VarChar(64)
   resourceName String?     @map("resource_name") @db.VarChar(255)
   ip           String?     @db.VarChar(64)
   result       AuditResult
   detail       String?     @db.Text
-  user         User        @relation(fields: [userId], references: [id], onDelete: Restrict)
+  user         User?       @relation(fields: [userId], references: [id], onDelete: Restrict)
 
   @@index([createdAt])
   @@index([userId])

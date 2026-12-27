@@ -7,6 +7,7 @@ import {
   NestInterceptor,
 } from '@nestjs/common';
 import { Observable, tap } from 'rxjs';
+import { AppError } from '../errors/app-error';
 import { AppLoggerService } from '../logging/app-logger.service';
 import { safeUrl } from '../logging/safe-url';
 
@@ -55,7 +56,13 @@ export class RequestLogInterceptor implements NestInterceptor {
       tap({
         next: () => this.finish(log, response.statusCode ?? 200, startedAt),
         error: (err: unknown) => {
-          const status = err instanceof HttpException ? err.getStatus() : 500;
+          // AppError 非 HttpException，须取 httpStatus 以免业务 401/403/429 被误记为 500
+          const status =
+            err instanceof AppError
+              ? err.httpStatus
+              : err instanceof HttpException
+                ? err.getStatus()
+                : 500;
           this.finish(log, status, startedAt);
         },
       }),

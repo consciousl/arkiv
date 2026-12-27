@@ -31,6 +31,23 @@ export interface PageResult<T> {
   pageSize: number;
 }
 
+/** POST /api/auth/login 请求与响应（T-3.2 / FR-01 / 附录 D） */
+export interface LoginRequest {
+  username: string;
+  password: string;
+}
+
+export interface AuthUser {
+  id: string;
+  username: string;
+  role: 'SUPER_ADMIN' | 'SUB_ADMIN';
+  mustChangePassword: boolean;
+}
+
+export interface LoginResult {
+  user: AuthUser;
+}
+
 /** 分片初始化请求（FR-80 / §5.5） */
 export interface UploadInitRequest {
   fileKey: string;

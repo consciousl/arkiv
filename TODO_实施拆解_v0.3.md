@@ -217,9 +217,10 @@
   - 📌 实现（2026-12-26）：`common/auth/password.service.ts` + 全局 `PasswordModule` 统一 bcryptjs（`PASSWORD_HASH_ROUNDS` 默认 12、`bcrypt.compare` 恒定时间）、强度策略（`PASSWORD_MIN_LENGTH` ≥8、四类字符至少三类、不含空白与账号名）、随机初始密码生成；`database/seed.ts` 复用同一实现；`AppConfigService.fromConfig` 供独立脚本复用已加载配置。
   - ✅ 完成标准：库中只有哈希；日志中检索不到明文（已验：随机盐/恒定时间校验、弱密码与含账号名拒绝、库内仅 bcrypt 哈希、pino 日志脱敏、配置覆盖 rounds=4/minLength=12 生效、seed 幂等；`npm run verify` 全绿）。
 
-- [ ] **T-3.2 登录接口** · 映射 `FR-01 / FR-60 / §6.2 限流` · 依赖 `T-3.1, T-2.4, T-2.7` · 规模 M
+- [x] **T-3.2 登录接口** · 映射 `FR-01 / FR-60 / §6.2 限流` · 依赖 `T-3.1, T-2.4, T-2.7` · 规模 M
   - 账号 + 密码；**失败提示不泄露账号是否存在**（统一「账号或密码错误」，含账号不存在、停用、密码错）；接入登录限流；写操作日志。
-  - ✅ 完成标准：不存在的账号与错误密码返回完全相同的提示与耗时量级。
+  - 📌 实现（2026-12-27）：`modules/auth/` 落地 `POST /api/auth/login`（`@Public()`、200）与 `AuthService`；失败统一 `401 / ErrorCode.INVALID_CREDENTIALS /「账号或密码错误」`，账号不存在/停用走 `PasswordService.verifyDummy`（同成本缓存哑哈希）消除耗时侧信道；接入 T-2.7 `login` 桶 IP 限流、会话签发与签名 cookie、更新 `last_login_at`。全局 `AuditModule` 提供异步 `AuditService` 写 `audit_logs`；迁移 `20261226020000_audit_actor` 使 `audit_logs.user_id` 可空并新增 `actor` 以记录未知账号失败登录（索引不变）。顺带修复 `RequestLogInterceptor` 对 `AppError` 误记 500 的问题。
+  - ✅ 完成标准：不存在的账号与错误密码返回完全相同的提示与耗时量级（已验：`node scripts/probe-login.mjs` 全绿；三类失败响应体逐字节一致、耗时 218.6ms vs 219.1ms 比值 1.00；CSRF 403、429 限流、签名 cookie 认证、成功/失败操作日志与明文不落库均通过；`npm run verify` 与 `npm run check:indexes` 全绿）。
 
 - [ ] **T-3.3 登出与闲置超时失效** · 映射 `FR-03` · 依赖 `T-2.3` · 规模 S
   - 主动登出立即使会话失效并清 cookie；闲置超过配置时长（默认 8h）自动失效；前端收到 401 统一跳登录。
@@ -815,7 +816,7 @@
 | --- | --- |
 | `users` | id, username(唯一), password_hash, role(SUPER_ADMIN/SUB_ADMIN), status(ACTIVE/DISABLED), must_change_password, created_at, updated_at, last_login_at |
 | `resources` | id, original_name, stored_name, relative_path, size, mime, extension, file_key(唯一), content_hash, remark, uploader_id, group_id(预留, null), created_at, deleted_at 不用（本版直接删除） |
-| `audit_logs` | id, created_at, user_id, action, resource_name, ip, result(SUCCESS/FAIL), detail(可选) |
+| `audit_logs` | id, created_at, user_id(可空，T-3.2 迁移), actor(可选，未知账号尝试名), action, resource_name, ip, result(SUCCESS/FAIL), detail(可选) |
 | `upload_tasks` | id(upload_id), uploader_id, file_key, original_name, size, mime, chunk_size, total_chunks, content_hash(整体摘要), relative_target_path, temp_dir, status, lock_at/expires_at, remark, created_at, updated_at；唯一 `(uploader_id, file_key)` |
 | `upload_chunks` | id, upload_id, chunk_index, size, hash, relative_path, created_at；唯一 `(upload_id, chunk_index)` |
 
@@ -895,3 +896,4 @@
 | T-2.8 | 2026-12-26 | `StorageAdapter` + `LocalStorageAdapter` + 防穿越路径解析 + 双目录 DI；读写流/Range/8 类非法路径/分层正反例全通过 |
 | T-2.9 | 2026-12-26 | `FileSafetyService` 三重校验（白名单/MIME/magic number）+ UUID 存储名 + 禁脚本落盘；阶段 2 完成 |
 | T-3.1 | 2026-12-26 | `PasswordService` 统一 bcrypt 哈希/强度策略/初始密码生成，seed 复用；配置覆盖与日志脱敏实测通过 |
+| T-3.2 | 2026-12-27 | `POST /api/auth/login` + `AuditService` + `audit_logs` 可空 user_id/actor 迁移；Dummy 哈希消除耗时侧信道，三类失败响应体逐字节一致（耗时比值 1.00）；CSRF、429、cookie 与操作日志探针全通过；修复请求日志误记 500 |

@@ -1,13 +1,13 @@
 # AGENTS.md · 本仓库的 AI Agent 入口说明
 
 > 本文件供**所有后续读取本仓库的 AI Agent / 编码助手**使用。进入仓库先读本文，再读权威文档，不要凭常识推测项目现状或实现。
-> 最近更新：2026-12-26（对应 `需求文档_v0.3_技术基线版.md` v0.3 修订；已初始化代码目录骨架）。
+> 最近更新：2026-12-27（已实现至 T-3.2 登录接口；文档与代码同步）。
 
 ---
 
 ## 1. 仓库现状（务必先确认）
 
-- **当前处于「文档 + 目录骨架 → 阶段 0 实现中」阶段**：代码目录已建好，暂无可运行服务；已有需求文档、实施 TODO、本文件、README、`.gitignore`、目录骨架，以及 `scripts/check-layering.mjs`（分层检查）、`docs/handoff/`（功能点交接文档）。功能点进度以 `TODO_实施拆解_v0.3.md` 勾选与 `docs/handoff/HANDOFF.md` §3 为准。
+- **当前阶段：阶段 3 登录与账号管理（T-3.1～T-3.2 已完成）**：前后端与本机 MySQL 可运行，阶段 0/1/2 全部完成；功能点进度以 `TODO_实施拆解_v0.3.md` 勾选与 `docs/handoff/HANDOFF.md` §3 为准，跨会话接续先读 `HANDOFF.md` 与最近一张 `records/T-x.x.md`。
 - 已初始化 Git：分支 `main`，远端 `git@github.com:consciousl/arkiv.git`（SSH），首个提交 `22108c5 docs: 添加需求文档 v0.3`。
 - T-0.2 已落地：根 `package.json`（npm workspaces：`@arkiv/shared`、`@arkiv/server`、`@arkiv/web`）、`package-lock.json`、`.npmrc`（`engine-strict=true`、固定版本）、`scripts/dev.mjs`（零依赖并行启动前后端）、根脚本 `dev/build/start/typecheck/lint/test/migrate/seed/check:layers/verify`。子包脚本中 web 的 `dev`/`build`（T-0.5）、server 的 `dev`/`build`/`start`（T-0.6）、`migrate`/`migrate:status`（T-1.6）、`seed`（T-1.7）已换成真实命令，仅三包 `test` 仍是**标注 T-14.1 的 ASCII 占位**。
 - T-0.3 已落地：`tsconfig.base.json`（strict）、三包 `tsconfig.json`、ESLint 9 flat config、Prettier、`typecheck`/`lint`/`format`/`format:check` 脚本；`npm run verify` 为提交前统一校验。T-0.5 已把 web 的占位 `.ts` 换成真实入口，T-0.6 已把 server 的占位换成 NestJS 入口，T-0.7 已把 `packages/shared/src/index.ts` 换成真实共享导出。
@@ -19,7 +19,7 @@
 - T-1.1 已落地：`config/default.yaml`（附录 E 全量默认值）+ `apps/server/src/config/{config.types,config-loader}.ts`（`.env`/进程环境变量覆盖、存储路径绝对化、数据库连接串组装）+ `.env.example` 全量 30 键覆盖；`main.ts`、`database-probe.ts`、`check-db.mjs` 统一读配置，不再硬编码端口/前缀/连接信息。`config/` 为最底层，不得反向依赖 `database/`、`storage/`、`modules/`。
 - T-1.2 已落地：`apps/server/src/config/config.schema.ts`（zod 4）在启动阶段一次性校验类型/范围/枚举与交叉约束（分片 1～20MB、上限 > 阈值、请求体限制 ≥ 上限、存储根与分片临时目录分离不嵌套）；`main.ts` 捕获校验错误打印具体字段并退出 1。`CHANGE_ME` 占位密码仅告警不阻断本地开发启动，凭据到位后复验。
 - T-1.3 已落地：全局 `ConfigModule` + `AppConfigService`（只读、深度冻结的 `AppConfig` 与分组 getter），`AppModule` 注册；`database/database-probe.ts` 改为 `@Injectable() DatabaseProbe` 注入配置服务并经 `DatabaseModule` 提供给 `HealthModule`。后续业务模块统一注入 `AppConfigService`，不直接调用 `loadAppConfig()`；`main.ts` 仅保留启动前读取端口/前缀的底层入口。
-- T-1.4 已落地：`prisma/schema.prisma` 定义 `users`/`resources`/`audit_logs`/`upload_tasks`/`upload_chunks` 5 表（附录 C 字段 + 附录 §6.1 索引/唯一约束草案，`resources.group_id` 预留不启用，路径字段只存相对路径）；`prisma@6.19.3` / `@prisma/client@6.19.3`；根脚本 `prisma:validate` / `prisma:generate` 与 `scripts/validate-prisma.mjs`（无 `.env` 时用占位 `DATABASE_URL` 做纯 schema 校验，已纳入 `verify`）。T-1.5/T-1.6 已在本机库完成 `SHOW INDEX` 与迁移实测，依赖偏差解除。
+- T-1.4 已落地：`prisma/schema.prisma` 定义 `users`/`resources`/`audit_logs`/`upload_tasks`/`upload_chunks` 5 表（附录 C 字段 + 附录 §6.1 索引/唯一约束草案，`resources.group_id` 预留不启用，路径字段只存相对路径）；`prisma@6.19.3` / `@prisma/client@6.19.3`；根脚本 `prisma:validate` / `prisma:generate` 与 `scripts/validate-prisma.mjs`（无 `.env` 时用占位 `DATABASE_URL` 做纯 schema 校验，已纳入 `verify`）。T-1.5/T-1.6 已在本机库完成 `SHOW INDEX` 与迁移实测，依赖偏差解除；T-3.2 通过迁移 `20261226020000_audit_actor` 将 `audit_logs.user_id` 改为可空并新增 `actor`，用于记录未知账号的失败登录（索引不变）。
 - T-1.5 已落地：`scripts/check-indexes.mjs` + `check:indexes` 逐条核对 §6.1 索引（唯一性、复合列顺序、前缀长度）与 InnoDB/utf8mb4，并以隔离探针做并发重复分片/重复任务 `ER_DUP_ENTRY` 验证；不在 `verify` 中（新克隆无数据库时不阻断）。
 - T-1.6 已落地：`prisma/migrations/20261226000000_init/{migration.sql,rollback.sql}` + `migration_lock.toml` 入库；`scripts/run-prisma.mjs` 加载根 `.env` 并组装 `DATABASE_URL`；根脚本 `migrate` / `migrate:status` / `migrate:rollback`（默认 dry-run，`--confirm` 执行，`--all` 全回滚）/ `migrate:reset`（回滚全部 + 兜底清理 + 重新迁移 + `check:indexes`）。迁移版本由 `_prisma_migrations` 记录；回滚/重建会删除业务数据，仅限本地开发并需显式 `--confirm`。
 - T-1.7 已落地：`apps/server/src/database/seed.ts` 用 `bcryptjs` + `config.admin.passwordHashRounds` 创建首个 `SUPER_ADMIN`（`must_change_password=true`），幂等且明文密码不落日志。**依赖偏差**：T-3.1 尚未实现，后续密码哈希/校验须沿用 `bcryptjs` 与同一成本参数，不要引入第二套算法。
@@ -34,7 +34,8 @@
 - T-2.8 已落地：`apps/server/src/storage/` 存储适配层（`StorageAdapter` 接口 + `STORAGE_ADAPTER` / `TEMP_STORAGE_ADAPTER` 令牌 + `LocalStorageAdapter` + `resolveSafePath`）：`writeStream / readStream(含 Range) / stat / exists / delete / ensureDir / freeSpace`，只接受相对路径，拒绝 `..`、绝对路径、盘符与空字节；最终存储根与分片临时目录由两个独立适配器绑定。业务模块一律通过 `@Inject(STORAGE_ADAPTER)` / `@Inject(TEMP_STORAGE_ADAPTER)` 使用，禁止直接调用 `fs`（`check:layers` 已强制）。
 - T-2.9 已落地：`common/security/file-safety.ts` 的 `FileSafetyService` 提供三重校验（`validateMeta` 扩展名白名单 + MIME，`validateMagicBytes` 文件头 magic number）、`sanitizeOriginalName`（拒绝路径分隔符）、`generateStoredName`（UUID + 白名单扩展名）与 `assertSafeStoredName`；原始名仅存元数据，上传目录不出现脚本扩展名且不被静态托管（T-0.8 已验 404）。**上传实现约定**：直传（T-4.3）与分片合并（T-5.x）必须先 `validateMeta`、流式读取前若干字节做 `validateMagicBytes`，再写入 `assertSafeStoredName` 生成的相对路径。
 - T-3.1 已落地：`common/auth/password.service.ts` + 全局 `PasswordModule`：统一 `bcryptjs`（`PASSWORD_HASH_ROUNDS` 配置化，默认 12；`bcrypt.compare` 恒定时间校验）、`assertStrength`（`PASSWORD_MIN_LENGTH` ≥8，四类字符至少三类，不含空白与账号名）、`generateInitialPassword`（随机合规初始密码）；`database/seed.ts` 已复用同一服务，明文密码绝不落日志。**密码约定**：T-3.2～T-3.8 一律注入 `PasswordService`，不得另写哈希实现。
-- 当前已落地阶段 0/1 与阶段 2 的 T-2.1～T-2.4；`prisma/schema.prisma`、迁移与全局横切基础设施已存在，剩余任务按 `TODO_实施拆解_v0.3.md` 顺序继续推进。
+- T-3.2 已落地：`modules/auth/`（`POST /api/auth/login`，`@Public()` + 200）+ 全局 `AuditModule`（`modules/audit/audit.service.ts`，异步写 `audit_logs`、失败只记应用日志）。账号不存在/停用/密码错统一 `401 / ErrorCode.INVALID_CREDENTIALS /「账号或密码错误」`，账号不存在或停用时走 `PasswordService.verifyDummy`（同成本缓存哑哈希）消除耗时侧信道；`PasswordService` 因此新增 `verifyDummy`。登录限流由 T-2.7 已注册的 `login` 桶按 IP 执行，成功时更新 `last_login_at`、签发会话并写 `HttpOnly`/`SameSite` 签名 cookie。审计表扩展迁移 `20261226020000_audit_actor`：`audit_logs.user_id` 改为可空并新增 `actor`，用于未知账号失败登录记录（索引不变）。**登录约定**：公开路径已在 `SessionAuthService.isPublicApiPath` 登记；新增业务埋点统一注入 `AuditService`；顺带修复 `RequestLogInterceptor` 将 `AppError` 误记为 500 的问题（现按 `httpStatus` 记录）。
+- 当前已落地阶段 0/1/2 与阶段 3 的 T-3.1～T-3.2；剩余任务按 `TODO_实施拆解_v0.3.md` 顺序继续推进。
 - `.workbuddy/` 是 WorkBuddy 的项目内部记忆目录，已被 `.gitignore` 忽略，**不属于仓库内容、不要读取其中内容作为需求依据、也不要提交**。
 
 ### 1.1 目录骨架（阶段 0 已落地的部分）

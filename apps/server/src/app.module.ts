@@ -11,6 +11,8 @@ import { RateLimitModule } from './common/rate-limit/rate-limit.module';
 import { StorageModule } from './storage/storage.module';
 import { AuthGuard } from './common/session/auth.guard';
 import { SessionModule } from './common/session/session.module';
+import { AuditModule } from './modules/audit/audit.module';
+import { AuthModule } from './modules/auth/auth.module';
 import { HealthModule } from './modules/health/health.module';
 
 /** 应用根模块：后续业务模块按任务号逐个注册进来。 */
@@ -24,6 +26,8 @@ import { HealthModule } from './modules/health/health.module';
     SessionModule,
     SecurityModule,
     RateLimitModule,
+    AuditModule,
+    AuthModule,
     HealthModule,
   ],
   providers: [
