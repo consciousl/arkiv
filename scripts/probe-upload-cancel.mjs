@@ -191,6 +191,8 @@ try {
   }
   const callCancel = (uploadId, body = {}, auth = authA) =>
     postJson(`/uploads/${encodeURIComponent(uploadId)}/cancel`, body, auth);
+  const callMerge = (uploadId, body = {}, auth = authA) =>
+    postJson(`/uploads/${encodeURIComponent(uploadId)}/merge`, body, auth);
 
   const data0 = Buffer.alloc(chunkSize, 0x41);
   const contentHash = sha256Hex(Buffer.concat([data0, Buffer.alloc(MB, 0x42)]));
@@ -246,11 +248,18 @@ try {
     [idForAuth],
   );
   assert(initTaskCount.n === 0, 'INIT 取消后任务记录已删除');
+  const afterInitProgress = await getJson(`/uploads/${idForAuth}/progress`);
+  const afterInitMerge = await callMerge(idForAuth, { fileHash: contentHash });
+  const afterInitChunk = await uploadChunk(idForAuth, 0, data0);
   assert(
-    (await getJson(`/uploads/${idForAuth}/progress`)).body.code === 403 &&
+    afterInitProgress.body.code === 403 &&
+      afterInitMerge.status === 403 &&
+      afterInitMerge.body.code === 403 &&
+      afterInitChunk.body.code === 403 &&
       (await callCancel(idForAuth)).body.code === 403,
-    'INIT 取消后进度与取消接口均拒绝',
+    'INIT 取消后进度/合并/分片/取消接口均拒绝（403）',
   );
+  assert(!existsSync(join(tempRoot, idForAuth)), 'INIT 取消后再次请求不重建临时目录');
 
   // 4. UPLOADING 状态取消（含已上传分片）
   const uploadingId = await initTask('probe-uploading.pdf', contentHash);
@@ -274,10 +283,19 @@ try {
     uploadingTaskCount.n === 0 && chunkCount.n === 0,
     'UPLOADING 取消后任务与分片登记级联删除',
   );
+  const afterUploadProgress = await getJson(`/uploads/${uploadingId}/progress`);
+  const afterUploadMerge = await callMerge(uploadingId, { fileHash: contentHash });
+  const afterUploadChunk = await uploadChunk(uploadingId, 1, data0);
   assert(
-    (await getJson(`/uploads/${uploadingId}/progress`)).body.code === 403 &&
-      (await callCancel(uploadingId, { fileHash: contentHash })).body.code === 403,
-    'UPLOADING 取消后进度与合并接口均拒绝',
+    afterUploadProgress.body.code === 403 &&
+      afterUploadMerge.status === 403 &&
+      afterUploadMerge.body.code === 403 &&
+      afterUploadChunk.body.code === 403,
+    'UPLOADING 取消后进度/合并/分片接口均拒绝（403）',
+  );
+  assert(
+    !existsSync(join(tempRoot, uploadingId)),
+    'UPLOADING 取消后再次请求不重建临时目录或产生分片',
   );
   const [[resourcesCount]] = await conn.query(
     'SELECT COUNT(*) AS n FROM resources WHERE uploader_id = ?',
