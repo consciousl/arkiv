@@ -199,9 +199,10 @@
   - 📌 实现（2026-12-26）：`apps/server/src/storage/` 落地 `StorageAdapter` 接口、`LocalStorageAdapter`、`resolveSafePath` 与全局 `StorageModule`（`STORAGE_ADAPTER` 绑 `storage.root`、`TEMP_STORAGE_ADAPTER` 绑 `storage.tempDir`）；默认 `wx` 不覆盖、Range 读流、幂等删除、`statfs` 可用空间。
   - ✅ 完成标准：业务模块不出现 `fs` 直接调用；传入 `../` 类路径被拒（已验：8 类穿越/绝对路径/空字节全部拒绝、读写流与 Range 字节一致、两目录物理隔离、分层脚本正向通过且 `modules/` 引入 `node:fs` 反向探针命中 3 处违规；`npm run verify` 全绿）。
 
-- [ ] **T-2.9 文件安全校验工具** · 映射 `FR-14 / §6.2` · 依赖 `T-1.3, T-2.8` · 规模 M
+- [x] **T-2.9 文件安全校验工具** · 映射 `FR-14 / §6.2` · 依赖 `T-1.3, T-2.8` · 规模 M
   - 扩展名白名单 + MIME + **文件头（magic number）** 三重校验；内部存储名由服务端生成唯一名（如随机 ID + 安全扩展名），原始名仅存元数据；上传目录禁脚本执行。
-  - ✅ 完成标准：把 `.exe` 改名成 `.png`、伪造 MIME 均被拒；同名文件上传两次互不覆盖。
+  - 📌 实现（2026-12-26）：`common/security/file-safety.ts` 落地 `FileSafetyService`（`validateMeta` 扩展名白名单+MIME、`validateMagicBytes` 12 类 magic number + 文本 UTF-8/无 NUL/无 shebang 校验、`sanitizeOriginalName` 拒绝路径分隔符、`generateStoredName` UUID+白名单扩展名、`assertSafeStoredName` 写入前兜底），并入 `SecurityModule`。
+  - ✅ 完成标准：把 `.exe` 改名成 `.png`、伪造 MIME 均被拒；同名文件上传两次互不覆盖（已验：21 个白名单扩展全覆盖、`.exe`→`.png` 伪造 MIME 被文件头拒绝、伪造 MIME 被拒、合法 PDF/Office/图片/视频/压缩/文本 magic 通过、文本脚本/NUL 拒绝、UUID 存储名唯一且脚本扩展名不可落盘；`npm run verify` 全绿）。
 
 ---
 
@@ -891,3 +892,4 @@
 | T-2.6 | 2026-12-26 | 同源 + 双重提交 CSRF、安全响应头、JSON/表单限额与流式上传豁免；前端 DOMPurify 消毒与自动 CSRF 刷新探针通过 |
 | T-2.7 | 2026-12-26 | 登录/上传/分片三维限流与 `Retry-After`，用户/IP 隔离与两组阈值配置生效探针通过 |
 | T-2.8 | 2026-12-26 | `StorageAdapter` + `LocalStorageAdapter` + 防穿越路径解析 + 双目录 DI；读写流/Range/8 类非法路径/分层正反例全通过 |
+| T-2.9 | 2026-12-26 | `FileSafetyService` 三重校验（白名单/MIME/magic number）+ UUID 存储名 + 禁脚本落盘；阶段 2 完成 |
