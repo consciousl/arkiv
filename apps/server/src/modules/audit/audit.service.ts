@@ -12,6 +12,7 @@ export const AUDIT_ACTIONS = {
   USER_CREATE: 'USER_CREATE',
   USER_STATUS_UPDATE: 'USER_STATUS_UPDATE',
   USER_PASSWORD_RESET: 'USER_PASSWORD_RESET',
+  UPLOAD_COMPLETE: 'UPLOAD_COMPLETE',
 } as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[keyof typeof AUDIT_ACTIONS] | (string & {});
