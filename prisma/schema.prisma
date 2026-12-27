@@ -27,11 +27,12 @@ enum AuditResult {
   FAIL
 }
 
+// 上传任务状态（T-5.1 / §5.4）：状态图与流转规则见 apps/server/src/modules/uploads/upload-task-state.ts
 enum UploadTaskStatus {
-  PENDING
+  INIT
   UPLOADING
   MERGING
-  DONE
+  COMPLETED
   CANCELLED
   EXPIRED
 }
@@ -111,7 +112,7 @@ model UploadTask {
   relativeTargetPath String           @map("relative_target_path") @db.VarChar(512)
   // 相对配置的分片临时目录；不接受客户端路径（§5.4）
   tempDir            String           @map("temp_dir") @db.VarChar(512)
-  status             UploadTaskStatus @default(PENDING)
+  status             UploadTaskStatus @default(INIT)
   lockAt             DateTime?        @map("lock_at")
   expiresAt          DateTime         @map("expires_at")
   remark             String?          @db.VarChar(500)

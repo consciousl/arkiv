@@ -126,7 +126,7 @@
 - [x] **T-1.4 Prisma schema：5 张表** · 映射 `§0.3 数据模型 / §6.1` · 依赖 `T-0.4` · 规模 L
   - `users`、`resources`、`audit_logs`、`upload_tasks`、`upload_chunks`，字段草案见附录 C；`resources` 预留 `group_id`（Q2 模型预留，本版不启用）；数据库只存**相对路径**。
   - 关键字段：`upload_tasks` 含 uploader_id、file_key、状态、目标相对路径、总分片数、chunk_size、整体摘要、expires_at；`upload_chunks` 含 upload_id、chunk_index、size、hash、相对路径、created_at。
-  - 📌 实现（2026-12-26）：`prisma/schema.prisma` 落地 5 张表 + 4 个枚举（UserRole / UserStatus / AuditResult / UploadTaskStatus），字段按附录 C 并附 §6.1 索引与唯一约束草案；所有路径字段存相对路径；安装 `prisma@6.19.3` / `@prisma/client@6.19.3`；新增根脚本 `prisma:validate`、`prisma:generate` 与跨环境 `scripts/validate-prisma.mjs`（纳入 `verify`）。
+  - 📌 实现（2026-12-26）：`prisma/schema.prisma` 落地 5 张表 + 4 个枚举（UserRole / UserStatus / AuditResult / UploadTaskStatus），字段按附录 C 并附 §6.1 索引与唯一约束草案；所有路径字段存相对路径；安装 `prisma@6.19.3` / `@prisma/client@6.19.3`；新增根脚本 `prisma:validate`、`prisma:generate` 与跨环境 `scripts/validate-prisma.mjs`（纳入 `verify`）。2026-12-27（T-5.1）将 `UploadTaskStatus` 由初版自选的 `PENDING/DONE` 统一为 `INIT/COMPLETED`，见迁移 `20261227000000_upload_task_status_enum`。
   - ⚠️ **依赖偏差（已记录）**：T-1.4 标注依赖 T-0.4；缺 MySQL 凭据不影响 schema 定义与校验，本任务先落地并验证 `prisma validate` / `prisma generate`，实际迁移与 `SHOW INDEX` 核对留待凭据到位后（T-1.5/T-1.6）。
   - ✅ 完成标准：`prisma validate` 通过，字段能支撑 §5.5 五个接口与 §5.3 全部异常场景（已验：附录 C 全字段与索引约束核对通过、`prisma validate` 与 `prisma generate` 成功、生成客户端含 5 个模型、`npm run verify` 全绿）。
 
@@ -309,9 +309,10 @@
 **前置**：阶段 4（复用校验、存储、摘要、元信息落库能力）。
 **完成标志**：不依赖前端页面，用脚本/curl 能完成「初始化 → 传分片 → 查进度 → 合并 → 取消」，2GB 合并内存稳定。
 
-- [ ] **T-5.1 上传任务状态机与数据约定** · 映射 `§5.4 / §2 上传任务` · 依赖 `T-1.4` · 规模 M
+- [x] **T-5.1 上传任务状态机与数据约定** · 映射 `§5.4 / §2 上传任务` · 依赖 `T-1.4` · 规模 M
   - 定义状态：`INIT / UPLOADING / MERGING / COMPLETED / CANCELLED / EXPIRED`；状态流转规则、任务锁字段、expires_at 计算；约定临时分片文件名为 `upload_id + index`（不接受客户端路径）。
-  - ✅ 完成标准：状态图写进代码常量与注释，非法状态流转一律拒绝。
+  - 📌 实现（2026-12-27）：`apps/server/src/modules/uploads/upload-task-state.ts` 固化状态常量、状态图 `UPLOAD_TASK_TRANSITIONS`（10 条允许边、26 条非法流转一律拒绝）、`lock_at` 合并锁约定、`expires_at` 计算与逻辑过期判定、`buildChunkRelativePath` 的 `<upload_id>/<index>` 命名与路径参数防护；同步将 Prisma `UploadTaskStatus` 与 MySQL 枚举由 T-1.4 自选的 `PENDING/DONE` 统一为 `INIT/COMPLETED`，新增可回滚迁移 `20261227000000_upload_task_status_enum`。
+  - ✅ 完成标准：状态图写进代码常量与注释，非法状态流转一律拒绝。（已验：`scripts/probe-upload-task-state.mjs` 全绿——常量/Prisma/MySQL ENUM 三者一致、6×6 全组合流转判定、过期时刻与锁字段、10 类非法 upload_id 与 11 类非法索引/总数被拒、迁移回滚与重放、`npm run verify` 与 `npm run build -w @arkiv/server` 全绿）
 
 - [ ] **T-5.2 FR-80 初始化 / 续传查询接口** · 映射 `FR-80 / §5.2 步骤 1-2 / §5.5` · 依赖 `T-5.1, T-2.5, T-2.9` · 规模 L
   - 入参：file_key、name、size、mime、chunk_size、total_chunks、每片摘要；服务端校验登录态、白名单、总大小上限、**磁盘可用空间**；按 `uploader_id + file_key` 查未过期任务：存在→返回同一 upload_id 与**已上传分片索引列表**（续传入口 FR-82），不存在→创建任务与临时目录。
@@ -923,3 +924,4 @@
 | T-4.7 | 2026-12-27 | 直传改用 XHR 获取真实上传进度；`upload-errors.ts` 按错误码生成可操作中文提示；`FileSafetyService` 补充 MIME/伪装格式建议；仅可恢复失败显示「重试」；14 项专项探针全绿 |
 | T-4.8 | 2026-12-27 | 直传完成写 `UPLOAD_COMPLETE` 操作日志（含「上传完成」详情）；`ResourcesPage` 最近上传列表随 `onUploaded` 自动刷新并展示备注；18 项端到端探针全绿 |
 | T-4.9 | 2026-12-27 | 直传链路全程兜底清理（`.part`→最终名异常删最终文件、落库/审计异常删已落盘文件）；清理失败记 `upload.cleanup_failed` 结构化日志；13 项落库失败模拟探针全绿，阶段 4 完成 |
+| T-5.1 | 2026-12-27 | `upload-task-state.ts` 固化 6 状态图与 10/26 合法非法流转、合并锁与过期时刻约定、`<upload_id>/<index>` 分片命名和路径参数防护；同步 Prisma/MySQL 枚举为 `INIT/COMPLETED` 并补可回滚迁移；状态机探针全绿 |
