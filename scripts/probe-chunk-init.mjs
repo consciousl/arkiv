@@ -307,31 +307,16 @@ try {
   Object.defineProperty(fileInput, 'files', { configurable: true, value: [uiFile] });
   fileInput.dispatchEvent(new window.Event('change', { bubbles: true }));
   await waitFor(
-    () => (document.getElementById('root').textContent ?? '').includes('已上传 2 片、待传 3 片'),
-    'UploadPanel 命中未完成任务并显示待传片数',
+    () => (document.getElementById('root').textContent ?? '').includes('全部分片已上传，等待合并'),
+    'UploadPanel 命中未完成任务并补齐剩余分片',
   );
-  const text = document.getElementById('root').textContent ?? '';
-  assert(text.includes('续传就绪'), 'UploadPanel 显示续传就绪状态');
-  assert(
-    text.includes('已找到未完成任务，已上传 2 片、待传 3 片'),
-    'UploadPanel 正确剔除已上传分片',
+  const [[chunkCount]] = await conn.query(
+    'SELECT COUNT(*) AS n FROM upload_chunks WHERE upload_id = ?',
+    [first.uploadId],
   );
+  assert(Number(chunkCount.n) === TOTAL_CHUNKS, 'UploadPanel 仅补传缺失的 3 片，合计 5 片就位');
 
-  // 补齐剩余分片并合并，随后再次初始化应命中秒传
-  for (const index of [1, 3, 4]) {
-    await realFetch(
-      `${base}/${apiPrefix}/uploads/${first.uploadId}/chunks?index=${index}&hash=${chunkHashes[index]}`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/octet-stream',
-          Cookie: `${sessionCookieHeader}; ${csrfCookieHeader}`,
-          'X-CSRF-Token': csrfToken,
-        },
-        body: content.subarray(index * CHUNK_SIZE, Math.min((index + 1) * CHUNK_SIZE, FILE_SIZE)),
-      },
-    );
-  }
+  // 合并后再次初始化应命中秒传
   const mergeRes = await realFetch(`${base}/${apiPrefix}/uploads/${first.uploadId}/merge`, {
     method: 'POST',
     headers: {

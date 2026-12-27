@@ -4,14 +4,16 @@
  * - 备注填写入口（随直传请求提交）
  * - 队列管理（状态、进度槽位、移除、清空已完成）
  * - 按 T-4.2 同源判定分流直传/分片；分片文件在 Web Worker 分块识别 file_key（T-6.1）、
- *   计算每片摘要（T-6.2）、初始化/续传判定（T-6.3），全过程显示进度
+ *   计算每片摘要（T-6.2）、初始化/续传判定（T-6.3）并按配置并发上传分片（T-6.4）
  * 详细进度、失败重试与精细化提示由 T-4.7 补齐。
  */
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import { Alert, Button, Card, Input, Progress, Skeleton, Space, Tag, Typography } from 'antd';
 import { formatBytes, type DirectUploadResult } from '@arkiv/shared';
 import { uploadDirectFile } from '../../api/direct-upload';
-import { initChunkUpload, pendingChunkIndexes } from '../../api/chunk-upload';
+import { initChunkUpload, pendingChunkIndexes, uploadChunk } from '../../api/chunk-upload';
+import { runChunkPool } from '../../utils/chunk-pool';
+import { buildChunkPlan, chunkRangeOf } from '../../utils/chunk-plan';
 import { useUploadConfig } from '../../context/UploadConfigContext';
 import UploadFormatHint from './UploadFormatHint';
 import UploadStrategyHint from './UploadStrategyHint';
@@ -24,6 +26,22 @@ import { computeChunkHashes } from '../../utils/chunk-hashes';
 const UPLOAD_FILE_CONCURRENCY = 4;
 /** 同时识别大文件的 Worker 数，避免多文件同时占满 CPU */
 const IDENTIFY_CONCURRENCY = 2;
+
+function bytesOfUploadedChunks(
+  size: number,
+  chunkSize: number,
+  indexes: readonly number[],
+): number {
+  if (chunkSize <= 0) return 0;
+  const plan = buildChunkPlan(size, chunkSize);
+  return indexes.reduce((sum, index) => {
+    try {
+      return sum + chunkRangeOf(plan, index).size;
+    } catch {
+      return sum;
+    }
+  }, 0);
+}
 
 const STATUS_LABEL: Record<UploadQueueStatus, string> = {
   queued: '等待中',
@@ -64,6 +82,7 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
   const identifyControllersRef = useRef(new Map<string, AbortController>());
   const hashControllersRef = useRef(new Map<string, AbortController>());
   const initControllersRef = useRef(new Map<string, AbortController>());
+  const poolControllersRef = useRef(new Map<string, AbortController>());
   const remarkRef = useRef(remark);
   remarkRef.current = remark;
 
@@ -233,11 +252,16 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
             uploadId: result.uploadId,
             uploadedChunkIndexes: result.uploadedChunkIndexes,
             pendingChunkIndexes: pending,
+            uploadedBytes: bytesOfUploadedChunks(
+              item.size,
+              item.chunkSize ?? 0,
+              result.uploadedChunkIndexes,
+            ),
             expiresAt: result.expiresAt,
             message:
               uploaded > 0
-                ? `已找到未完成任务，已上传 ${uploaded} 片、待传 ${pending.length} 片，分片上传将在后续任务接入`
-                : `上传任务已创建（共 ${item.totalChunks ?? 0} 片），分片上传将在后续任务接入`,
+                ? `已找到未完成任务，已上传 ${uploaded} 片、待传 ${pending.length} 片`
+                : `上传任务已创建（共 ${item.totalChunks ?? 0} 片）`,
           });
         })
         .catch((err: unknown) => {
@@ -253,6 +277,100 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
         });
     }
   }, [items, config, patchItem, onUploaded]);
+
+  useEffect(() => {
+    if (!config) return;
+    const candidates = items.filter(
+      (item) =>
+        item.status === 'ready' &&
+        item.uploadId &&
+        item.chunkHashes &&
+        item.chunkSize &&
+        item.pendingChunkIndexes &&
+        !poolControllersRef.current.has(item.id),
+    );
+    for (const item of candidates) {
+      const pending = item.pendingChunkIndexes ?? [];
+      const plan = buildChunkPlan(item.size, item.chunkSize ?? 0);
+      let uploadedBytes = item.uploadedBytes ?? 0;
+      if (pending.length === 0) {
+        patchItem(item.id, {
+          status: 'uploading',
+          percent: 100,
+          message: '全部分片已上传，等待合并',
+        });
+        continue;
+      }
+      const controller = new AbortController();
+      poolControllersRef.current.set(item.id, controller);
+      patchItem(item.id, {
+        status: 'uploading',
+        percent: Math.round((uploadedBytes / item.size) * 100),
+        message: `正在上传分片（0/${pending.length}）`,
+      });
+      let completed = 0;
+      void runChunkPool(
+        pending,
+        config.chunkConcurrency,
+        async (index) => {
+          const range = chunkRangeOf(plan, index);
+          await uploadChunk({
+            uploadId: item.uploadId ?? '',
+            index,
+            hash: item.chunkHashes?.[index] ?? '',
+            blob: item.file.slice(range.start, range.end),
+            signal: controller.signal,
+          });
+          uploadedBytes += range.size;
+          completed += 1;
+          patchItem(item.id, {
+            percent: Math.min(99, Math.round((uploadedBytes / item.size) * 100)),
+            uploadedBytes,
+            message: `正在上传分片（${completed}/${pending.length}）`,
+          });
+        },
+        { signal: controller.signal },
+      )
+        .then((result) => {
+          if (controller.signal.aborted) return;
+          if (result.failed.length > 0) {
+            const remaining = pending.filter((index) => !result.succeeded.includes(index));
+            patchItem(item.id, {
+              status: 'failed',
+              pendingChunkIndexes: remaining,
+              message: `分片上传失败：${describeUploadError(
+                result.failed[0].error,
+                config,
+                item.name,
+              )}`,
+              retryable: true,
+            });
+            return;
+          }
+          patchItem(item.id, {
+            status: 'uploading',
+            percent: 100,
+            uploadedBytes,
+            pendingChunkIndexes: [],
+            uploadedChunkIndexes: [...(item.uploadedChunkIndexes ?? []), ...result.succeeded].sort(
+              (a, b) => a - b,
+            ),
+            message: '全部分片已上传，等待合并',
+          });
+        })
+        .catch((err: unknown) => {
+          if (controller.signal.aborted) return;
+          patchItem(item.id, {
+            status: 'failed',
+            message: `分片上传异常：${describeUploadError(err, config, item.name)}`,
+            retryable: true,
+          });
+        })
+        .finally(() => {
+          poolControllersRef.current.delete(item.id);
+        });
+    }
+  }, [items, config, patchItem]);
 
   useEffect(() => {
     const slots = UPLOAD_FILE_CONCURRENCY - runningRef.current.size;
@@ -298,6 +416,7 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
     identifyControllersRef.current.get(id)?.abort();
     hashControllersRef.current.get(id)?.abort();
     initControllersRef.current.get(id)?.abort();
+    poolControllersRef.current.get(id)?.abort();
     setItems((prev) => prev.filter((item) => item.id !== id));
   }
 
@@ -307,6 +426,14 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
       prev.map((item) => {
         if (item.id !== id || item.status !== 'failed' || !item.retryable) return item;
         if (item.decision?.strategy === 'chunked') {
+          if (item.uploadId && item.pendingChunkIndexes?.length) {
+            return {
+              ...item,
+              status: 'ready',
+              percent: Math.round(((item.uploadedBytes ?? 0) / item.size) * 100),
+              message: '',
+            };
+          }
           return { ...item, status: 'identifying', percent: 0, message: '' };
         }
         return { ...item, status: 'queued', percent: 0, message: '' };

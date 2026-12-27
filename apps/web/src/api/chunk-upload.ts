@@ -4,8 +4,31 @@
  * 统一构造 `POST /api/uploads/init` 请求，返回新任务、未完成任务（含已上传分片索引）
  * 或可秒传三类响应；已上传索引由 `pendingChunkIndexes` 从待传队列剔除。
  */
-import type { UploadInitRequest, UploadInitResult } from '@arkiv/shared';
+import type { UploadChunkResult, UploadInitRequest, UploadInitResult } from '@arkiv/shared';
 import { ApiError, request } from './client';
+
+export interface UploadChunkOptions {
+  uploadId: string;
+  index: number;
+  hash: string;
+  /** 单片字节（由 Blob.slice 按需切出，单片 ≤20MB） */
+  blob: Blob;
+  signal?: AbortSignal;
+}
+
+/** POST /api/uploads/:upload_id/chunks：原始二进制流上传单片 */
+export async function uploadChunk(options: UploadChunkOptions): Promise<UploadChunkResult> {
+  const { uploadId, index, hash, blob, signal } = options;
+  const path = `/api/uploads/${encodeURIComponent(uploadId)}/chunks?index=${index}&hash=${encodeURIComponent(hash)}`;
+  // 单片 ≤20MB，读取为 ArrayBuffer 后以原始二进制流提交（避免浏览器 Blob 跨环境兼容问题）
+  const body = await blob.arrayBuffer();
+  return request<UploadChunkResult>(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/octet-stream' },
+    body,
+    signal,
+  });
+}
 import { ERROR_MESSAGES, ErrorCode } from '@arkiv/shared';
 
 export async function initChunkUpload(input: UploadInitRequest): Promise<UploadInitResult> {

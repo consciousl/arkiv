@@ -336,13 +336,13 @@ try {
   Object.defineProperty(fileInput, 'files', { configurable: true, value: [badFile, bigFile] });
   fileInput.dispatchEvent(new window.Event('change', { bubbles: true }));
   await waitFor(
-    () => document.getElementById('root').textContent.includes('上传任务已创建（共 5 片）'),
-    '分片文件上传初始化完成',
+    () => document.getElementById('root').textContent.includes('全部分片已上传，等待合并'),
+    '分片文件并发上传完成',
   );
   const text2 = document.getElementById('root').textContent ?? '';
   assert(text2.includes('不支持的文件类型「.exe」'), '点选非法扩展名给出具体白名单提示');
-  assert(text2.includes('续传就绪'), '超过直传阈值按 T-4.2 分流并显示续传就绪状态');
-  assert(text2.includes('上传任务已创建（共 5 片）'), '大文件切割为 5 片并完成初始化');
+  assert(text2.includes('上传中'), '超过直传阈值按 T-4.2 分流并进入分片上传状态');
+  assert(text2.includes('全部分片已上传，等待合并'), '大文件 5 片并发上传全部完成');
   assert(text2.includes('成功 3 · 失败 1'), '队列管理正确统计成功与失败条目');
 
   if (failures.length) {

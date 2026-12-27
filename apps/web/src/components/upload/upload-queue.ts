@@ -38,6 +38,8 @@ export interface UploadQueueItem {
   uploadId?: string;
   uploadedChunkIndexes?: number[];
   pendingChunkIndexes?: number[];
+  /** 已成功分片字节数（T-6.4 / T-6.6 进度按字节计算） */
+  uploadedBytes?: number;
   expiresAt?: string;
   result?: DirectUploadResult;
 }
