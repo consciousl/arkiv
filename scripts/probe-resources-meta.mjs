@@ -84,7 +84,8 @@ function expectedFileKey(name, size, lastModified, contentHash) {
 
 const child = spawn(process.execPath, [join(ROOT, 'apps', 'server', 'dist', 'main.js')], {
   cwd: ROOT,
-  env: { ...process.env, SERVER_PORT: String(port) },
+  // T-4.4 验收重复上传 409；T-4.5 秒传开关默认开启，此处显式关闭保持稳定语义
+  env: { ...process.env, SERVER_PORT: String(port), INSTANT_UPLOAD_ENABLED: 'false' },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 child.stdout.on('data', () => {});

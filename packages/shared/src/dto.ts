@@ -117,6 +117,8 @@ export interface DirectUploadResult {
   remark: string;
   uploaderId: string;
   createdAt: string;
+  /** 命中同一上传者已有 file_key 时秒传返回已有资源，不重复落库（FR-18） */
+  instantUpload: boolean;
 }
 
 /** GET /api/uploads/config 响应（T-4.1 / FR-10 / FR-70）：前后端上传限制同源 */

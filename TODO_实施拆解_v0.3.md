@@ -280,9 +280,10 @@
   - 📌 实现（2026-12-27）：`@arkiv/shared/src/file-identity.ts` 固化 `file_key` 输入串（规范化文件名 + 大小 + lastModified + SHA-256 内容摘要）；服务端 `FileIdentityService` 生成 `contentHash` 与 `fileKey`；`ResourcesService.createFromDirectUpload` 在直传成功后写 `resources`（只存相对路径、`group_id` 不启用），落库失败或 `file_key` 唯一冲突时删除已落盘文件，冲突返回 409（秒传开关留待 T-4.5）；直传表单新增 `lastModified` 字段，`DirectUploadResult` 返回 `id/fileKey/createdAt/uploaderId` 等。
   - ✅ 完成标准：连续上传两个同名文件产生两条记录、两个不同存储文件，下载各自内容正确。（已验：`scripts/probe-resources-meta.mjs` 8 项全绿，含同名不同内容两条记录与两个文件内容校验、元信息完整、lastModified 参与、冲突清理；T-4.3 探针回归通过。）
 
-- [ ] **T-4.5 整体摘要与 file_key 生成（服务端）** · 映射 `§2 文件标识 / FR-18 / §5.2` · 依赖 `T-4.3` · 规模 M
+- [x] **T-4.5 整体摘要与 file_key 生成（服务端）** · 映射 `§2 文件标识 / FR-18 / §5.2` · 依赖 `T-4.3` · 规模 M
   - 定义并固化 `file_key` 算法（文件名 + 大小 + lastModified + 内容摘要）与整体摘要算法，前后端一致；写入 `resources.file_key`（唯一索引，秒传用）。
-  - ✅ 完成标准：同一文件前后端算出的 file_key 完全一致；不同内容必不同。
+  - 📌 实现（2026-12-27）：前端 `apps/web/src/utils/file-identity.ts` 用 Web Crypto SHA-256 实现 `sha256HexAsync` / `sha256BlobAsync` / `computeFileKeyAsync` / `computeIdentityForFile`，与服务端 `FileIdentityService` 共用 `@arkiv/shared` 的 `buildFileKeyInput`；`ResourcesService` 按 `INSTANT_UPLOAD_ENABLED` 接入秒传（仅命中同一上传者 + 同一 `file_key`，返回 `instantUpload: true` 并删除新文件，关闭时返回 409；跨用户不泄露他人资源）；`DirectUploadResult` 增加 `instantUpload`。T-4.4 探针显式关闭秒传以保持 409 语义。
+  - ✅ 完成标准：同一文件前后端算出的 file_key 完全一致；不同内容必不同。（已验：`scripts/probe-file-identity.mjs` 8 项全绿，含真实前端模块 Web Crypto 与服务端 node:crypto 逐字比对、三类字段变化、秒传开关开/关、跨用户隔离；T-4.3/T-4.4 回归通过。）
 
 - [ ] **T-4.6 上传组件：点选 + 拖拽 + 多文件** · 映射 `FR-11` · 依赖 `T-0.5, T-4.2` · 规模 M
   - AntD Upload 或自研拖拽区，支持一次多文件、队列管理、备注填写入口；按 T-4.2 分流到直传/分片两条链路。
@@ -917,3 +918,4 @@
 | T-4.2 | 2026-12-27 | 共享 `resolveUploadStrategy` + 服务端 `UploadConfigService.resolveStrategy` + 前端 `useUploadConfig().decide` 统一判定；19MB/20MB 直传、21MB/2GB 分片、2GB+1 拒收并提示上限；覆盖配置前后端逐项一致 |
 | T-4.3 | 2026-12-27 | `POST /api/uploads/direct` busboy 流式解析 + 边收边算 SHA-256 + `.part` 临时文件 + 三重校验后 `StorageAdapter.rename` 原子落盘；修复中文文件名乱码与 remark 竞态；20MB 内存与中断清理探针全绿 |
 | T-4.4 | 2026-12-27 | `FileIdentityService` + `ResourcesService` 落库 `resources` 完整元信息；`file_key` 共享算法固化；同名共存、唯一存储名、冲突清理全绿；统一探针外键清理顺序并清理历史 __probe_ 遗留 |
+| T-4.5 | 2026-12-27 | 前端 Web Crypto `computeIdentityForFile` 与服务端 `FileIdentityService` 逐字一致；`INSTANT_UPLOAD_ENABLED` 秒传开关与本人归属隔离；8 项前后端一致性探针全绿 |

@@ -1,7 +1,7 @@
 # AGENTS.md · 本仓库的 AI Agent 入口说明
 
 > 本文件供**所有后续读取本仓库的 AI Agent / 编码助手**使用。进入仓库先读本文，再读权威文档，不要凭常识推测项目现状或实现。
-> 最近更新：2026-12-27（已实现至 T-4.4 元信息落库与唯一存储名，阶段 4 进行中；文档与代码同步）。
+> 最近更新：2026-12-27（已实现至 T-4.5 整体摘要与 file_key 前后端一致性，阶段 4 进行中；文档与代码同步）。
 
 ---
 
@@ -45,7 +45,8 @@
 - T-4.2 已落地：`@arkiv/shared/src/upload-policy.ts` 的 `resolveUploadStrategy(size, policy)` 与 `formatBytes` 是前后端唯一判定入口；服务端 `UploadConfigService.resolveStrategy` 读配置中心阈值，前端 `useUploadConfig().decide` 读 `/api/uploads/config` 下发阈值，`UploadStrategyHint` 展示当前规则。**上传路径约定**：后续 T-4.3 直传接口、T-4.6 上传组件、T-5.2 分片初始化一律调用 `resolveUploadStrategy` 或 `UploadConfigService.resolveStrategy`，不得各自另写阈值判断；超限拒绝提示必须包含具体上限（可读值 + 精确字节数）。
 - T-4.3 已落地：`POST /api/uploads/direct` 使用 `busboy@1.6.0`（显式声明在 `@arkiv/server` 依赖）+ `stream.pipeline` 流式处理；`StorageAdapter` 新增同根 `rename`；直传先写 `direct/<uuid>.part`，边收边算 SHA-256，等 busboy 全部字段与写管线结束后再做三重校验，通过后原子 rename 为 `<uuid>.<ext>`，失败/中断清理 `.part`。**流式上传约定**：`Busboy` 必须带 `defParamCharset: 'utf8'`（中文文件名），必须等 `finish` 与 `pipeline` 双完成（remark 字段可能在 file 之后）；直传接口仅接受 `resolveStrategy` 判为 `direct` 的文件，超限/超阈值提示走分片；本任务尚未写 `resources`，由 T-4.4 补齐。
 - T-4.4 已落地：`@arkiv/shared/src/file-identity.ts` 固化 `file_key` 输入串（`sha256(normalizedName|size|lastModified|contentHash)`，规范化名 = trim + toLowerCase，lastModified 缺失记 0）；服务端 `FileIdentityService` + `ResourcesService.createFromDirectUpload` 在直传成功后写 `resources`（只存相对路径、`group_id` 不启用），`file_key` 唯一冲突或落库失败时删除已落盘文件，冲突返回 409；直传表单带 `lastModified` 字段。**资源落库约定**：所有上传链路（直传、后续分片合并）统一用 `FileIdentityService.computeFileKey` 生成 `file_key` 与 `resourcesService` 落库，禁止另写摘要算法或直接写相对路径；探针清理顺序固定为 `resources → audit_logs → sessions → users`（外键约束）。
-- 当前已落地阶段 0/1/2/3 与阶段 4 的 T-4.1～T-4.4；剩余任务按 `TODO_实施拆解_v0.3.md` 顺序继续推进（下一任务：T-4.5 整体摘要与 file_key 生成的前后端一致性/秒传开关）。
+- T-4.5 已落地：前端 `apps/web/src/utils/file-identity.ts` 用 Web Crypto 实现 `sha256HexAsync` / `sha256BlobAsync` / `computeFileKeyAsync` / `computeIdentityForFile`，与 `FileIdentityService` 共用 `@arkiv/shared` 的 `buildFileKeyInput`（直传范围使用，大文件由 T-5.2 分片摘要链路处理）；`ResourcesService` 按 `INSTANT_UPLOAD_ENABLED` 支持秒传，**仅命中同一上传者 + 同一 file_key**（返回 `instantUpload: true` 并删除新落盘文件），关闭或跨用户命中返回 409，不泄露他人资源。**标识约定**：前后端 file_key 算法已固化，不得改动拼接顺序或分隔符；大文件分片合并时必须用同一 `FileIdentityService.computeFileKey`。
+- 当前已落地阶段 0/1/2/3 与阶段 4 的 T-4.1～T-4.5；剩余任务按 `TODO_实施拆解_v0.3.md` 顺序继续推进（下一任务：T-4.6 上传组件：点选 + 拖拽 + 多文件）。
 - `.workbuddy/` 是 WorkBuddy 的项目内部记忆目录，已被 `.gitignore` 忽略，**不属于仓库内容、不要读取其中内容作为需求依据、也不要提交**。
 
 ### 1.1 目录骨架（阶段 0 已落地的部分）
