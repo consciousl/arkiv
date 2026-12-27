@@ -1,19 +1,24 @@
 import { createHash } from 'node:crypto';
+import { extname } from 'node:path';
 import { Readable, Transform, type TransformCallback } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { Injectable } from '@nestjs/common';
 import {
   ErrorCode,
   formatBytes,
+  type DirectUploadResult,
   type UploadMergeRequest,
   type UploadMergeResult,
 } from '@arkiv/shared';
-import type { UploadTask } from '@prisma/client';
+import { Prisma, type UploadTask } from '@prisma/client';
 import { assertUploadTaskOwner, type OwnershipActor } from '../../common/auth/ownership';
 import { AppError } from '../../common/errors/app-error';
 import { AppLoggerService } from '../../common/logging/app-logger.service';
 import { DatabaseService } from '../../database/database.service';
 import { TransactionRunner } from '../../database/transaction.util';
+import { AUDIT_ACTIONS, AuditService } from '../audit/audit.service';
+import { FileIdentityService } from './file-identity.service';
+import { ResourcesService } from './resources.service';
 import { UploadTempPaths } from './upload-temp-paths';
 import { UPLOAD_TASK_STATUS, assertMergeAllowed, assertValidUploadId } from './upload-task-state';
 
@@ -25,15 +30,15 @@ function formatMissingIndexes(indexes: number[]): string {
 }
 
 /**
- * FR-83 合并接口（T-5.7 / §5.2 步骤 6 / §5.4 合并约束）：
+ * FR-83 合并接口（T-5.7 / T-5.8 / §5.2 步骤 6 / §5.4 合并约束）：
  * - 校验归属、状态与过期时间；他人与不存在统一 403，不泄露任务是否存在
  * - 检查 0..totalChunks-1 全部到齐（DB 登记 + 磁盘文件存在且大小匹配），缺失时返回精确索引列表
  * - 通过 `UPLOADING -> MERGING` + `lock_at` 条件更新抢合并锁，并发重复合并仅一次生效
  * - 按索引顺序用 `stream.pipeline` 串行拼接，单流背压，常驻内存与文件大小无关
- * - 合并失败删除半截最终文件并释放锁回退 UPLOADING，任务保持可重试
- *
- * 边界：本任务只负责流式拼接与状态锁；整体摘要比对、事务落 resources、清理分片与审计由 T-5.8 完成，
- * 因此本任务成功后任务停留在 MERGING（锁仍持有），不写 resources。
+ * - 校验拼接字节数、整体摘要与 file_key 一致；不符时不产生资源记录与最终文件
+ * - 同一 MySQL 事务内写 `resources`、删 `upload_chunks`、置 `COMPLETED` 并清 `lock_at`；
+ *   事务提交成功后清理临时分片目录并写 UPLOAD_COMPLETE 操作日志
+ * - 任一失败删除半截最终文件并释放锁回退 UPLOADING，任务保持可重试
  */
 @Injectable()
 export class UploadMergeService {
@@ -41,6 +46,8 @@ export class UploadMergeService {
     private readonly database: DatabaseService,
     private readonly transactions: TransactionRunner,
     private readonly paths: UploadTempPaths,
+    private readonly identity: FileIdentityService,
+    private readonly audit: AuditService,
     private readonly logger: AppLoggerService,
   ) {}
 
@@ -48,6 +55,7 @@ export class UploadMergeService {
     uploadIdRaw: unknown,
     rawBody: unknown,
     actor: OwnershipActor,
+    ip?: string,
   ): Promise<UploadMergeResult> {
     const uploadId = assertValidUploadId(uploadIdRaw);
     UploadTempPaths.assertNoClientPathFields(rawBody);
@@ -113,18 +121,30 @@ export class UploadMergeService {
     const startedAt = Date.now();
     try {
       const streamed = await this.concatenateChunks(task);
+      this.assertContentMatchesFileKey(task, fileHash, streamed);
+
+      const resource = await this.commitTask(task, streamed, remark);
+      await this.cleanupTaskDir(task.id);
+      await this.audit.record({
+        action: AUDIT_ACTIONS.UPLOAD_COMPLETE,
+        userId: task.uploaderId,
+        resourceName: resource.originalName,
+        ip,
+        result: 'SUCCESS',
+        detail: `上传完成（${formatBytes(resource.size)}，分片合并）`,
+      });
       this.logger.info(
         {
-          event: 'upload.merge_streamed',
+          event: 'upload.merge_completed',
           uploadId: task.id,
+          resourceId: resource.id,
           size: streamed.size,
           sha256: streamed.sha256,
-          totalChunks: task.totalChunks,
           durationMs: Date.now() - startedAt,
         },
-        'upload.merge_streamed',
+        'upload.merge_completed',
       );
-      return { uploadId: task.id, size: streamed.size, sha256: streamed.sha256 };
+      return { uploadId: task.id, size: streamed.size, sha256: streamed.sha256, resource };
     } catch (err) {
       await this.cleanupFailedMerge(task, err);
       throw err;
@@ -228,6 +248,94 @@ export class UploadMergeService {
     const writable = await this.paths.openFinalForWrite(task.relativeTargetPath);
     await pipeline(source, counter, writable);
     return { size: written, sha256: digest.digest('hex') };
+  }
+
+  /** 校验流式计算的整体摘要与 file_key（§2 算法）完全吻合，不符则拒绝落库并删除最终文件 */
+  private assertContentMatchesFileKey(
+    task: UploadTask,
+    fileHash: string,
+    streamed: { size: number; sha256: string },
+  ): void {
+    if (streamed.size !== Number(task.size) || streamed.sha256 !== fileHash) {
+      throw AppError.chunkHashMismatch('合并文件整体摘要与提交摘要不符，请重新上传');
+    }
+    const expectedFileKey = this.identity.computeFileKey({
+      name: task.originalName,
+      size: Number(task.size),
+      lastModified: Number(task.lastModified),
+      contentHash: streamed.sha256,
+    });
+    if (expectedFileKey !== task.fileKey) {
+      this.logger.warn(
+        { event: 'upload.merge_file_key_mismatch', uploadId: task.id },
+        'upload.merge_file_key_mismatch',
+      );
+      throw AppError.chunkHashMismatch('合并文件内容与上传标识不符，请重新上传');
+    }
+  }
+
+  /** 同一事务内写 resources、删 upload_chunks、置 COMPLETED 并清锁 */
+  private async commitTask(
+    task: UploadTask,
+    streamed: { size: number; sha256: string },
+    remark: string,
+  ): Promise<DirectUploadResult> {
+    const storedName = task.relativeTargetPath;
+    const extension = extname(storedName).toLowerCase();
+    try {
+      return await this.transactions.run(async (tx) => {
+        const created = await tx.resource.create({
+          data: {
+            originalName: task.originalName,
+            storedName,
+            relativePath: storedName,
+            size: BigInt(streamed.size),
+            mime: task.mime,
+            extension,
+            fileKey: task.fileKey,
+            contentHash: streamed.sha256,
+            remark: remark || null,
+            uploaderId: task.uploaderId,
+          },
+        });
+        await tx.uploadChunk.deleteMany({ where: { uploadId: task.id } });
+        const released = await tx.uploadTask.updateMany({
+          where: {
+            id: task.id,
+            uploaderId: task.uploaderId,
+            status: UPLOAD_TASK_STATUS.MERGING,
+            lockAt: { not: null },
+          },
+          data: { status: UPLOAD_TASK_STATUS.COMPLETED, lockAt: null },
+        });
+        if (released.count !== 1) {
+          throw AppError.taskConflict('上传任务状态发生变化，请重新发起合并');
+        }
+        return ResourcesService.toDirectUploadResult(created, false);
+      });
+    } catch (err) {
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+        throw AppError.conflict('相同文件已存在，无需重复合并');
+      }
+      throw err;
+    }
+  }
+
+  /** 事务提交成功后清理临时分片目录；清理失败记日志，不影响已提交的资源 */
+  private async cleanupTaskDir(uploadId: string): Promise<void> {
+    try {
+      await this.paths.removeTaskDir(uploadId);
+    } catch (err) {
+      this.logger.error(
+        {
+          event: 'upload.cleanup_failed',
+          uploadId,
+          relativePath: this.paths.taskDir(uploadId),
+          reason: err instanceof Error ? err.message : String(err),
+        },
+        'upload.cleanup_failed',
+      );
+    }
   }
 
   /** 合并失败：删除半截最终文件，释放锁并回退 UPLOADING 保持任务可重试 */

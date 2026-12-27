@@ -169,6 +169,8 @@ export interface UploadInitRequest {
   name: string;
   size: number;
   mime: string;
+  /** 文件最后修改时间（毫秒，参与 file_key 计算；省略记 0） */
+  lastModified?: number;
   chunkSize: number;
   totalChunks: number;
   chunkHashes: string[];
@@ -213,13 +215,15 @@ export interface ChunkMissingDetail {
   missingChunkIndexes: number[];
 }
 
-/** POST /api/uploads/:upload_id/merge 响应（T-5.7 / FR-83；T-5.8 起附资源信息） */
+/** POST /api/uploads/:upload_id/merge 响应（T-5.7 / T-5.8 / FR-83） */
 export interface UploadMergeResult {
   uploadId: string;
   /** 按序流式拼接写入的最终文件字节数 */
   size: number;
-  /** 拼接过程实时计算的整文件 SHA-256（T-5.8 与 file_key 比对） */
+  /** 拼接过程实时计算的整文件 SHA-256（已与 file_key 比对） */
   sha256: string;
+  /** 事务落库生成的资源记录（T-5.8 起提供） */
+  resource: DirectUploadResult;
 }
 
 export interface UploadCancelResult {

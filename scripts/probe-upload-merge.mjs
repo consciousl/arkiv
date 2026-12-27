@@ -1,17 +1,16 @@
 #!/usr/bin/env node
 /**
- * T-5.7 FR-83 合并接口端到端探针（§5.2 步骤 6 / §5.4 合并约束）
+ * T-5.8 合并校验、事务落库与清理端到端探针（§5.2 步骤 6 / §6.1 事务）
  *
  * 启动真实后端（3119）与独立临时目录，覆盖：
- * - 未登录 401、缺 CSRF 403、他人/不存在 upload_id 统一 403
- * - 非法 upload_id、路径字段、摘要格式、uploadId 不一致、超长备注拒绝
- * - 分片缺失时返回 1005 + 精确 missingChunkIndexes，不落最终文件、不改状态
- * - 状态冲突（INIT/COMPLETED 1010）、过期任务 410
- * - 全部分片到齐后按序流式拼接：字节一致、整体摘要正确、任务 MERGING 且持有 lock_at、
- *   不写 resources（T-5.8 边界）
- * - 并发两次合并请求仅一次生效（1 × 200 + 1 × 1010）
- * - 合并中途流失败：删除半截最终文件、释放锁回退 UPLOADING、后续重试成功
- * - 2GB 真实合并全程服务端 RSS 峰值增长 < 100MB
+ * - 未登录 401、缺 CSRF 403、他人/不存在 upload_id 统一 403、参数与状态冲突
+ * - 分片缺失返回 1005 + 精确 missingChunkIndexes
+ * - 摘要 / file_key 不符：1006，无 resources、无最终文件、释放锁回退 UPLOADING，改正后可重试
+ * - 事务失败（可逆列约束模拟）：回滚 resources、删最终文件、释放锁，恢复后可重试成功
+ * - 成功合并：流式 SHA-256 与 file_key 一致、单事务写 resources/删 upload_chunks/置 COMPLETED 清锁、
+ *   临时目录清空、UPLOAD_COMPLETE 审计落库、返回资源信息、最终文件字节一致
+ * - 并发两次合并仅一次生效；中途流失败删除半截最终文件并可重试
+ * - 2GB 真实合并全程服务端 RSS 峰值增长 < 100MB，资源落库正确
  *
  * 用法：`node scripts/probe-upload-merge.mjs`（先 `npm run build -w @arkiv/server`）
  */
@@ -20,8 +19,7 @@ import { createHash } from 'node:crypto';
 import { createWriteStream, existsSync, readFileSync, rmSync } from 'node:fs';
 import { open, stat } from 'node:fs/promises';
 import { join, resolve, dirname } from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { config as loadDotenv } from 'dotenv';
 import bcrypt from 'bcryptjs';
@@ -61,6 +59,7 @@ const BIG_SIZE = 2 * GB;
 const BIG_CHUNK_SIZE = 20 * MB;
 const BIG_TOTAL_CHUNKS = Math.ceil(BIG_SIZE / BIG_CHUNK_SIZE); // 103（末片 8 字节）
 const PATTERN_LEN = 64 * 1024;
+const lastModified = 1760000000000;
 
 const failures = [];
 function assert(cond, label) {
@@ -90,10 +89,12 @@ function patternFor(index, fillByte) {
 function sha256Hex(buffer) {
   return createHash('sha256').update(buffer).digest('hex');
 }
+function computeFileKey(name, size, contentHash, lm = lastModified) {
+  return sha256Hex(`${name.trim().toLowerCase()}|${size}|${lm}|${contentHash}`);
+}
 function expectedChunkSize(totalSize, index, sizeOfChunk) {
-  return index === Math.ceil(totalSize / sizeOfChunk) - 1
-    ? totalSize - (Math.ceil(totalSize / sizeOfChunk) - 1) * sizeOfChunk
-    : sizeOfChunk;
+  const total = Math.ceil(totalSize / sizeOfChunk);
+  return index === total - 1 ? totalSize - (total - 1) * sizeOfChunk : sizeOfChunk;
 }
 function buildPatternData(totalSize, index, sizeOfChunk, fillByte) {
   const len = expectedChunkSize(totalSize, index, sizeOfChunk);
@@ -130,7 +131,8 @@ child.stderr.on('data', (chunk) => {
 
 let conn;
 let prisma;
-let createdFinalPaths = [];
+let remarkColumnRestored = true;
+const createdFinalPaths = [];
 try {
   conn = await mysql.createConnection(db);
   prisma = new PrismaClient();
@@ -186,14 +188,24 @@ try {
     });
     return { status: res.status, body: await res.json() };
   }
-  async function initTask({ name, size, totalChunks, fileKey, chunkHashes, auth = authA }) {
+  async function initTask({
+    name,
+    size,
+    totalChunks,
+    contentHash,
+    fileKey,
+    lm = lastModified,
+    chunkHashes,
+    auth = authA,
+  }) {
     const res = await postJson(
       '/uploads/init',
       {
-        fileKey,
+        fileKey: fileKey ?? computeFileKey(name, size, contentHash, lm),
         name,
         size,
         mime: name.endsWith('.zip') ? 'application/zip' : 'application/pdf',
+        lastModified: lm,
         chunkSize,
         totalChunks,
         chunkHashes: chunkHashes.slice(0, totalChunks),
@@ -230,15 +242,15 @@ try {
     .update(smallData[0])
     .update(smallData[1])
     .digest('hex');
+  const smallFileKey = computeFileKey('probe-auth.pdf', smallSize, smallOverallHash);
   const dummyHashes = Array.from({ length: 10 }, (_, i) => sha256Hex(Buffer.from(`hash-${i}`)));
 
   // 1. 认证、CSRF 与归属校验
-  const smallFileKey = sha256Hex(Buffer.from('probe-merge-small'));
   const idForAuth = await initTask({
     name: 'probe-auth.pdf',
     size: smallSize,
     totalChunks: smallTotalChunks,
-    fileKey: smallFileKey,
+    contentHash: smallOverallHash,
     chunkHashes: dummyHashes,
   });
   const anon = await callMerge(
@@ -271,19 +283,19 @@ try {
   }
   const initStatus = await prisma.uploadTask.findUnique({ where: { id: idForAuth } });
   assert(
-    initStatus.status === 'INIT' && initStatus.lockAt === null,
-    '参数校验失败未推进状态或加锁',
+    initStatus.status === 'INIT' &&
+      initStatus.lockAt === null &&
+      initStatus.lastModified === BigInt(lastModified),
+    '参数校验失败未推进状态或加锁，lastModified 正确落库',
   );
 
   // 3. 分片缺失时拒绝并返回精确缺失索引
   const initMerge = await callMerge(idForAuth, { fileHash: smallOverallHash });
   assert(initMerge.body.code === 1010, 'INIT 状态尚不可合并，返回 1010');
-
   assert(
     (await uploadChunkRaw(idForAuth, 0, smallData[0])).body.code === 0,
     '上传小文件第 0 片成功',
   );
-  // 移除第 0 片的文件与登记，模拟全部缺失（任务已推进至 UPLOADING）
   rmSync(join(tempRoot, idForAuth, '0'), { force: true });
   await prisma.uploadChunk.delete({
     where: { uploadId_chunkIndex: { uploadId: idForAuth, chunkIndex: 0 } },
@@ -304,8 +316,6 @@ try {
     taskRowForMissing.status === 'UPLOADING' && taskRowForMissing.lock_at === null,
     '缺失分片被拒后任务状态与锁未变化',
   );
-
-  // 只上传第 0 片，再合并应仅报 [1]
   assert((await uploadChunkRaw(idForAuth, 0, smallData[0])).body.code === 0, '重新上传第 0 片成功');
   const missingOne = await callMerge(idForAuth, { fileHash: smallOverallHash });
   assert(
@@ -314,7 +324,7 @@ try {
     '仅缺第 1 片时返回精确索引 [1]',
   );
 
-  // 4. 全部分片到齐后合并：流式拼接、字节一致、状态锁生效、不写 resources
+  // 4. 全部分片到齐后合并：摘要比对 + 事务落库 + 清理 + 审计
   assert(
     (await uploadChunkRaw(idForAuth, 1, smallData[1])).body.code === 0,
     '上传小文件第 1 片成功',
@@ -325,20 +335,22 @@ try {
   });
   assert(merged.status === 200 && merged.body.code === 0, '全部分片到齐后合并成功');
   assert(
-    merged.body.data.size === smallSize && merged.body.data.sha256 === smallOverallHash,
-    '合并响应大小与流式计算的整文件 SHA-256 一致',
+    merged.body.data.size === smallSize &&
+      merged.body.data.sha256 === smallOverallHash &&
+      merged.body.data.resource?.size === smallSize &&
+      merged.body.data.resource?.sha256 === smallOverallHash &&
+      merged.body.data.resource?.fileKey === smallFileKey &&
+      merged.body.data.resource?.remark === '探针备注' &&
+      merged.body.data.resource?.instantUpload === false,
+    '响应含流式摘要与正确资源信息',
   );
   const [[taskRowAfterMerge]] = await conn.query(
     'SELECT status, lock_at, content_hash, remark, relative_target_path FROM upload_tasks WHERE id = ?',
     [idForAuth],
   );
   assert(
-    taskRowAfterMerge.status === 'MERGING' && taskRowAfterMerge.lock_at !== null,
-    '合并成功后任务处于 MERGING 且持有 lock_at（T-5.8 收尾）',
-  );
-  assert(
-    taskRowAfterMerge.content_hash === smallOverallHash && taskRowAfterMerge.remark === '探针备注',
-    '合并请求的整体摘要与备注已落库供 T-5.8 使用',
+    taskRowAfterMerge.status === 'COMPLETED' && taskRowAfterMerge.lock_at === null,
+    '合并成功后任务置 COMPLETED 且锁已释放',
   );
   const finalPath = join(storageRoot, taskRowAfterMerge.relative_target_path);
   createdFinalPaths.push(finalPath);
@@ -347,24 +359,42 @@ try {
     readFileSync(finalPath).equals(Buffer.concat(smallData)),
     '合并后最终文件字节与源文件完全一致',
   );
-  const [[resourcesCount]] = await conn.query(
-    'SELECT COUNT(*) AS n FROM resources WHERE uploader_id = ?',
-    [userA],
-  );
-  assert(resourcesCount.n === 0, 'T-5.7 阶段不写 resources（T-5.8 边界）');
+  assert(!existsSync(join(tempRoot, idForAuth)), '临时分片目录已清理');
   const [[chunksCount]] = await conn.query(
     'SELECT COUNT(*) AS n FROM upload_chunks WHERE upload_id = ?',
     [idForAuth],
   );
-  assert(chunksCount.n === 2, 'T-5.7 阶段保留 upload_chunks 登记（T-5.8 清理）');
+  assert(chunksCount.n === 0, 'upload_chunks 登记已在事务内删除');
+  const [[resRow]] = await conn.query('SELECT * FROM resources WHERE id = ?', [
+    merged.body.data.resource.id,
+  ]);
+  assert(
+    resRow?.original_name === 'probe-auth.pdf' &&
+      resRow?.relative_path === taskRowAfterMerge.relative_target_path &&
+      resRow?.content_hash === smallOverallHash &&
+      resRow?.file_key === smallFileKey &&
+      resRow?.remark === '探针备注' &&
+      resRow?.uploader_id === userA,
+    'resources 元信息（相对路径、摘要、file_key、备注、归属）准确',
+  );
+  const [[auditRow]] = await conn.query(
+    "SELECT action, result, resource_name, detail FROM audit_logs WHERE user_id = ? AND action = 'UPLOAD_COMPLETE' ORDER BY id DESC LIMIT 1",
+    [userA],
+  );
+  assert(
+    auditRow?.action === 'UPLOAD_COMPLETE' &&
+      auditRow.result === 'SUCCESS' &&
+      auditRow.resource_name === 'probe-auth.pdf' &&
+      auditRow.detail.includes('分片合并'),
+    'UPLOAD_COMPLETE 操作日志已写入',
+  );
 
-  // 5. 并发两次合并请求仅一次生效
-  const concurrentFileKey = sha256Hex(Buffer.from('probe-merge-concurrent'));
+  // 5. 并发两次合并仅一次生效
   const concurrentId = await initTask({
     name: 'probe-concurrent.pdf',
     size: smallSize,
     totalChunks: smallTotalChunks,
-    fileKey: concurrentFileKey,
+    contentHash: smallOverallHash,
     chunkHashes: dummyHashes,
   });
   await uploadChunkRaw(concurrentId, 0, smallData[0]);
@@ -373,11 +403,9 @@ try {
     callMerge(concurrentId, { fileHash: smallOverallHash }),
     callMerge(concurrentId, { fileHash: smallOverallHash }),
   ]);
-  const statuses = [c1, c2].map((r) => r.status).sort();
-  const codes = [c1, c2].map((r) => r.body.code).sort();
   assert(
-    JSON.stringify(statuses) === JSON.stringify([200, 409]) &&
-      JSON.stringify(codes) === JSON.stringify([0, 1010]),
+    JSON.stringify([c1, c2].map((r) => r.status).sort()) === JSON.stringify([200, 409]) &&
+      JSON.stringify([c1, c2].map((r) => r.body.code).sort()) === JSON.stringify([0, 1010]),
     '并发两次合并请求仅一次生效（1 × 200 + 1 × 1010）',
   );
   const [[concurrentRow]] = await conn.query(
@@ -388,16 +416,89 @@ try {
   createdFinalPaths.push(concurrentFinal);
   assert(
     readFileSync(concurrentFinal).equals(Buffer.concat(smallData)),
-    '并发合并胜出者的最终文件字节一致',
+    '并发合并胜出者最终文件字节一致',
   );
 
-  // 6. 合并中途流失败：删除半截最终文件、释放锁回退 UPLOADING、可重试
-  const failFileKey = sha256Hex(Buffer.from('probe-merge-fail'));
+  // 6. 摘要 / file_key 不符：不产生资源记录与最终文件，释放锁后可纠正重试
+  const badHashId = await initTask({
+    name: 'probe-badhash.pdf',
+    size: smallSize,
+    totalChunks: smallTotalChunks,
+    contentHash: smallOverallHash,
+    chunkHashes: dummyHashes,
+  });
+  await uploadChunkRaw(badHashId, 0, smallData[0]);
+  await uploadChunkRaw(badHashId, 1, smallData[1]);
+  const [[badHashTask]] = await conn.query(
+    'SELECT relative_target_path FROM upload_tasks WHERE id = ?',
+    [badHashId],
+  );
+  const badHashFinal = join(storageRoot, badHashTask.relative_target_path);
+  const badHashRes = await callMerge(badHashId, { fileHash: 'b'.repeat(64) });
+  assert(badHashRes.body.code === 1006, '提交整体摘要与合并字节不符时返回 1006');
+  assert(!existsSync(badHashFinal), '摘要不符时不产生最终文件');
+  const [[badHashResources]] = await conn.query(
+    'SELECT COUNT(*) AS n FROM resources WHERE file_key = ?',
+    [computeFileKey('probe-badhash.pdf', smallSize, smallOverallHash)],
+  );
+  assert(badHashResources.n === 0, '摘要不符时不产生资源记录');
+  const [[badHashRow]] = await conn.query('SELECT status, lock_at FROM upload_tasks WHERE id = ?', [
+    badHashId,
+  ]);
+  assert(
+    badHashRow.status === 'UPLOADING' && badHashRow.lock_at === null,
+    '摘要不符后释放锁回退 UPLOADING',
+  );
+  const correctedHash = await callMerge(badHashId, { fileHash: smallOverallHash });
+  assert(
+    correctedHash.body.code === 0 && correctedHash.body.data.resource.sha256 === smallOverallHash,
+    '整体摘要改正后可重新合并成功',
+  );
+  createdFinalPaths.push(badHashFinal);
+
+  const badKeyName = 'probe-badkey.pdf';
+  const badKeyId = await initTask({
+    name: badKeyName,
+    size: smallSize,
+    totalChunks: smallTotalChunks,
+    contentHash: smallOverallHash,
+    chunkHashes: dummyHashes,
+  });
+  await uploadChunkRaw(badKeyId, 0, smallData[0]);
+  await uploadChunkRaw(badKeyId, 1, smallData[1]);
+  const [[badKeyTask]] = await conn.query(
+    'SELECT relative_target_path FROM upload_tasks WHERE id = ?',
+    [badKeyId],
+  );
+  const badKeyFinal = join(storageRoot, badKeyTask.relative_target_path);
+  await prisma.uploadTask.update({
+    where: { id: badKeyId },
+    data: { fileKey: computeFileKey(badKeyName, smallSize, 'c'.repeat(64)) },
+  });
+  const badKeyRes = await callMerge(badKeyId, { fileHash: smallOverallHash });
+  assert(badKeyRes.body.code === 1006, '合并内容重算 file_key 与任务 file_key 不符时返回 1006');
+  assert(!existsSync(badKeyFinal), 'file_key 不符时不产生最终文件');
+  const [[badKeyResources]] = await conn.query(
+    'SELECT COUNT(*) AS n FROM resources WHERE file_key = ?',
+    [computeFileKey(badKeyName, smallSize, smallOverallHash)],
+  );
+  assert(badKeyResources.n === 0, 'file_key 不符时不产生资源记录');
+  await prisma.uploadTask.update({
+    where: { id: badKeyId },
+    data: { fileKey: computeFileKey(badKeyName, smallSize, smallOverallHash) },
+  });
+  assert(
+    (await callMerge(badKeyId, { fileHash: smallOverallHash })).body.code === 0,
+    'file_key 纠正后可重试成功',
+  );
+  createdFinalPaths.push(badKeyFinal);
+
+  // 7. 合并中途流失败与事务失败回滚（可逆列约束模拟）
   const failId = await initTask({
     name: 'probe-fail.pdf',
     size: smallSize,
     totalChunks: smallTotalChunks,
-    fileKey: failFileKey,
+    contentHash: smallOverallHash,
     chunkHashes: dummyHashes,
   });
   await uploadChunkRaw(failId, 0, smallData[0]);
@@ -406,12 +507,13 @@ try {
   const { UploadMergeService } = await import(distFile('modules/uploads/upload-merge.service.js'));
   const { UploadTempPaths } = await import(distFile('modules/uploads/upload-temp-paths.js'));
   const { FileSafetyService } = await import(distFile('common/security/file-safety.js'));
+  const { FileIdentityService } = await import(
+    distFile('modules/uploads/file-identity.service.js')
+  );
   const { LocalStorageAdapter } = await import(distFile('storage/local-storage.adapter.js'));
-  const finalStorage = new LocalStorageAdapter(storageRoot);
-  const tempStorage = new LocalStorageAdapter(tempRoot);
   const realPaths = new UploadTempPaths(
-    tempStorage,
-    finalStorage,
+    new LocalStorageAdapter(tempRoot),
+    new LocalStorageAdapter(storageRoot),
     new FileSafetyService({ upload: rawConfig.upload }),
   );
   const failingPaths = Object.create(realPaths);
@@ -431,6 +533,8 @@ try {
     { client: prisma },
     { run: (fn) => prisma.$transaction(fn) },
     failingPaths,
+    new FileIdentityService(),
+    { record: async () => {} },
     { info() {}, warn() {}, error() {} },
   );
   let failedAsExpected = false;
@@ -465,15 +569,54 @@ try {
   );
   createdFinalPaths.push(join(storageRoot, failRow.relative_target_path));
 
-  // 7. 状态冲突与过期任务
+  // 事务失败：临时新增 NOT NULL 无默认值列制造 resources 插入失败，验证事务回滚 + 删最终文件 + 可重试
+  const txId = await initTask({
+    name: 'probe-txfail.pdf',
+    size: smallSize,
+    totalChunks: smallTotalChunks,
+    contentHash: smallOverallHash,
+    chunkHashes: dummyHashes,
+  });
+  await uploadChunkRaw(txId, 0, smallData[0]);
+  await uploadChunkRaw(txId, 1, smallData[1]);
+  const [[txTask]] = await conn.query(
+    'SELECT relative_target_path FROM upload_tasks WHERE id = ?',
+    [txId],
+  );
+  const txFinal = join(storageRoot, txTask.relative_target_path);
+  await conn.query('ALTER TABLE resources ADD COLUMN probe_fail INT NOT NULL');
+  remarkColumnRestored = false;
+  const txFail = await callMerge(txId, { fileHash: smallOverallHash, remark: '事务失败探针' });
+  await conn.query('ALTER TABLE resources DROP COLUMN probe_fail');
+  remarkColumnRestored = true;
+  assert(txFail.body.code === 500, '事务写入 resources 失败时返回 500');
+  assert(!existsSync(txFinal), '事务失败后删除半截最终文件');
+  const [[txChunks]] = await conn.query(
+    'SELECT COUNT(*) AS n FROM upload_chunks WHERE upload_id = ?',
+    [txId],
+  );
+  const [[txRow]] = await conn.query('SELECT status, lock_at FROM upload_tasks WHERE id = ?', [
+    txId,
+  ]);
+  assert(
+    txChunks.n === 2 && txRow.status === 'UPLOADING' && txRow.lock_at === null,
+    '事务失败后分片登记保留且任务回退可重试',
+  );
+  const txRetry = await callMerge(txId, { fileHash: smallOverallHash, remark: '事务失败探针' });
+  assert(
+    txRetry.body.code === 0 && txRetry.body.data.resource.remark === '事务失败探针',
+    '事务失败恢复后可重新合并成功',
+  );
+  createdFinalPaths.push(txFinal);
+
+  // 8. 状态冲突与过期任务
   const later = await callMerge(concurrentId, { fileHash: smallOverallHash });
-  assert(later.body.code === 1010, 'MERGING 状态下重复合并返回 1010');
-  const expiredFileKey = sha256Hex(Buffer.from('probe-merge-expired'));
+  assert(later.body.code === 1010, 'COMPLETED 状态下重复合并返回 1010');
   const expiredId = await initTask({
     name: 'probe-expired.pdf',
     size: smallSize,
     totalChunks: smallTotalChunks,
-    fileKey: expiredFileKey,
+    contentHash: smallOverallHash,
     chunkHashes: dummyHashes,
   });
   await prisma.uploadTask.update({
@@ -483,22 +626,20 @@ try {
   const expired = await callMerge(expiredId, { fileHash: smallOverallHash });
   assert(expired.status === 410 && expired.body.code === 1009, '过期任务合并返回 410 / 1009');
 
-  // 8. 2GB 真实合并与常驻内存 < 100MB 采样
+  // 9. 2GB 真实合并与常驻内存 < 100MB 采样
   console.log(`INFO 正在生成 2GB 分片样本（${BIG_TOTAL_CHUNKS} 片，流式生成）…`);
-  const bigFileKey = sha256Hex(Buffer.from('probe-merge-2gb'));
   const bigId = await initTask({
     name: 'probe-2gb.zip',
     size: BIG_SIZE,
     totalChunks: BIG_TOTAL_CHUNKS,
-    fileKey: bigFileKey,
+    fileKey: 'a'.repeat(64),
     chunkHashes: Array.from({ length: BIG_TOTAL_CHUNKS }, () => 'a'.repeat(64)),
   });
   const bigDigest = createHash('sha256');
   for (let index = 0; index < BIG_TOTAL_CHUNKS; index += 1) {
     const chunkLen = expectedChunkSize(BIG_SIZE, index, BIG_CHUNK_SIZE);
     const pattern = patternFor(index);
-    const chunkPath = join(tempRoot, bigId, String(index));
-    const writable = createWriteStream(chunkPath, { flags: 'wx' });
+    const writable = createWriteStream(join(tempRoot, bigId, String(index)), { flags: 'wx' });
     for (let written = 0; written < chunkLen; written += PATTERN_LEN) {
       const piece = pattern.subarray(0, Math.min(PATTERN_LEN, chunkLen - written));
       await new Promise((resolveWrite, rejectWrite) => {
@@ -519,8 +660,14 @@ try {
       },
     });
   }
-  await prisma.uploadTask.update({ where: { id: bigId }, data: { status: 'UPLOADING' } });
   const bigExpectedHash = bigDigest.digest('hex');
+  await prisma.uploadTask.update({
+    where: { id: bigId },
+    data: {
+      status: 'UPLOADING',
+      fileKey: computeFileKey('probe-2gb.zip', BIG_SIZE, bigExpectedHash),
+    },
+  });
 
   const beforeRss = await rssOf(child.pid);
   let peakRss = beforeRss;
@@ -540,8 +687,9 @@ try {
     bigMerge.status === 200 &&
       bigMerge.body.code === 0 &&
       bigMerge.body.data.size === BIG_SIZE &&
-      bigMerge.body.data.sha256 === bigExpectedHash,
-    '2GB 合并成功且字节数、整体摘要准确',
+      bigMerge.body.data.sha256 === bigExpectedHash &&
+      bigMerge.body.data.resource?.size === BIG_SIZE,
+    '2GB 合并成功且字节数、整体摘要与资源记录准确',
   );
   assert(
     rssGrowthMb < 100,
@@ -553,8 +701,7 @@ try {
   );
   const bigFinal = join(storageRoot, bigRow.relative_target_path);
   createdFinalPaths.push(bigFinal);
-  const bigStat = await stat(bigFinal);
-  assert(bigStat.size === BIG_SIZE, '2GB 最终文件大小准确');
+  assert((await stat(bigFinal)).size === BIG_SIZE, '2GB 最终文件大小准确');
   const handle = await open(bigFinal, 'r');
   try {
     const head = Buffer.alloc(PATTERN_LEN);
@@ -573,11 +720,15 @@ try {
     await handle.close();
   }
   const [[bigResources]] = await conn.query(
-    'SELECT COUNT(*) AS n FROM resources WHERE uploader_id = ?',
-    [userA],
+    'SELECT COUNT(*) AS n FROM resources WHERE file_key = ?',
+    [computeFileKey('probe-2gb.zip', BIG_SIZE, bigExpectedHash)],
   );
-  assert(bigResources.n === 0, '2GB 合并后 T-5.7 阶段仍不写 resources');
+  assert(bigResources.n === 1, '2GB 合并后仅 1 条资源记录，无重复');
+  assert(!existsSync(join(tempRoot, bigId)), '2GB 合并后 103 个临时分片已清空');
 } finally {
+  if (!remarkColumnRestored && conn) {
+    await conn.query('ALTER TABLE resources DROP COLUMN probe_fail').catch(() => {});
+  }
   if (prisma) await prisma.$disconnect().catch(() => {});
   for (const path of createdFinalPaths) rmSync(path, { force: true });
   if (conn) {
@@ -600,8 +751,8 @@ try {
 
 if (failures.length) {
   console.error(
-    `\nT-5.7 探针失败 ${failures.length} 项：\n${failures.map((f) => ` - ${f}`).join('\n')}`,
+    `\nT-5.8 探针失败 ${failures.length} 项：\n${failures.map((f) => ` - ${f}`).join('\n')}`,
   );
   process.exit(1);
 }
-console.log('\nT-5.7 合并接口探针全部通过。');
+console.log('\nT-5.8 合并校验、事务落库与清理探针全部通过。');

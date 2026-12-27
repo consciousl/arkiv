@@ -105,6 +105,8 @@ model UploadTask {
   originalName       String           @map("original_name") @db.VarChar(255)
   size               BigInt
   mime               String           @db.VarChar(128)
+  // 文件最后修改时间（毫秒，参与 file_key 计算与合并整体摘要比对，T-5.8）
+  lastModified       BigInt           @default(0) @map("last_modified")
   chunkSize          Int              @map("chunk_size")
   totalChunks        Int              @map("total_chunks")
   // 整体摘要：合并请求（FR-83）提交，与 file_key 比对，初始化时可为空

@@ -26,6 +26,7 @@ interface ValidatedInitInput {
   extension: string;
   mime: string;
   size: number;
+  lastModified: number;
   chunkSize: number;
   totalChunks: number;
 }
@@ -129,6 +130,17 @@ export class UploadInitService {
     if (body.size > maxFileSizeBytes) {
       throw AppError.fileTooLarge(this.uploadConfig.resolveStrategy(maxFileSizeBytes + 1).message);
     }
+    let lastModified = 0;
+    if (body.lastModified !== undefined) {
+      if (
+        typeof body.lastModified !== 'number' ||
+        !Number.isSafeInteger(body.lastModified) ||
+        body.lastModified < 0
+      ) {
+        throw AppError.badRequest('文件修改时间不合法');
+      }
+      lastModified = body.lastModified;
+    }
     const decision = this.uploadConfig.resolveStrategy(body.size);
     if (decision.strategy !== 'chunked') {
       throw AppError.badRequest('该文件应通过普通直传上传，无需分片初始化');
@@ -161,6 +173,7 @@ export class UploadInitService {
       extension: meta.extension,
       mime: meta.mime,
       size: body.size,
+      lastModified,
       chunkSize: body.chunkSize,
       totalChunks: expectedTotalChunks,
     };
@@ -195,6 +208,7 @@ export class UploadInitService {
           originalName: input.originalName,
           size: BigInt(input.size),
           mime: input.mime,
+          lastModified: BigInt(input.lastModified),
           chunkSize: input.chunkSize,
           totalChunks: input.totalChunks,
           relativeTargetPath,
