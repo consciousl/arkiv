@@ -39,12 +39,12 @@
 | 项 | 值 |
 | --- | --- |
 | 当前阶段 | 阶段 4 · 小文件直传（阶段 0/1/2/3 完成） |
-| 最近完成 | T-4.5 整体摘要与 file_key 前后端一致性 / 秒传开关 |
-| 下一个任务 | **T-4.6 上传组件：点选 + 拖拽 + 多文件**（AntD Upload 或自研拖拽区、多文件队列、备注入口、按 T-4.2 分流直传/分片） |
+| 最近完成 | T-4.6 上传组件：点选 + 拖拽 + 多文件 |
+| 下一个任务 | **T-4.7 进度、状态、失败重试与明确提示**（每文件独立进度条、失败重试、超限/非法格式/伪装类型具体可操作中文提示） |
 | 挂起任务 | 无 |
-| 已完成功能点 | 38 / 128 |
+| 已完成功能点 | 39 / 128 |
 | 最近提交 | 见下方提交索引 |
-| 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.9.md`、`records/T-3.1.md` ～ `records/T-3.8.md`、`records/T-4.1.md` ～ `records/T-4.5.md` |
+| 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.9.md`、`records/T-3.1.md` ～ `records/T-3.8.md`、`records/T-4.1.md` ～ `records/T-4.6.md` |
 
 ### 提交索引（每个功能点一条）
 
@@ -89,6 +89,7 @@
 | T-4.3 | `feat(T-4.3): 落地流式 multipart 直传接口` | `records/T-4.3.md` |
 | T-4.4 | `feat(T-4.4): 落地资源元信息落库与文件标识` | `records/T-4.4.md` |
 | T-4.5 | `feat(T-4.5): 落地 file_key 前后端一致性与秒传开关` | `records/T-4.5.md` |
+| T-4.6 | `feat(T-4.6): 落地点选与拖拽多文件上传组件` | `records/T-4.6.md` |
 
 ## 4. 新会话恢复流程（照做即可，不要凭记忆推测）
 

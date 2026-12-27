@@ -14,7 +14,7 @@ export default function UploadFormatHint() {
       <Alert
         type="warning"
         showIcon
-        message="上传格式配置加载失败"
+        title="上传格式配置加载失败"
         description={error || '请稍后刷新页面重试'}
       />
     );

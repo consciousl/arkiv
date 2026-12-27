@@ -1,6 +1,5 @@
 import { Space, Typography } from 'antd';
-import UploadFormatHint from '../components/upload/UploadFormatHint';
-import UploadStrategyHint from '../components/upload/UploadStrategyHint';
+import UploadPanel from '../components/upload/UploadPanel';
 
 export default function ResourcesPage() {
   return (
@@ -8,9 +7,8 @@ export default function ResourcesPage() {
       <Typography.Title level={4} style={{ margin: 0 }}>
         资源列表
       </Typography.Title>
-      <UploadFormatHint />
-      <UploadStrategyHint />
-      <Typography.Text type="secondary">上传功能与资源列表将在后续任务中开放</Typography.Text>
+      <UploadPanel />
+      <Typography.Text type="secondary">资源列表与检索将在后续任务中开放</Typography.Text>
     </Space>
   );
 }

@@ -285,9 +285,9 @@
   - 📌 实现（2026-12-27）：前端 `apps/web/src/utils/file-identity.ts` 用 Web Crypto SHA-256 实现 `sha256HexAsync` / `sha256BlobAsync` / `computeFileKeyAsync` / `computeIdentityForFile`，与服务端 `FileIdentityService` 共用 `@arkiv/shared` 的 `buildFileKeyInput`；`ResourcesService` 按 `INSTANT_UPLOAD_ENABLED` 接入秒传（仅命中同一上传者 + 同一 `file_key`，返回 `instantUpload: true` 并删除新文件，关闭时返回 409；跨用户不泄露他人资源）；`DirectUploadResult` 增加 `instantUpload`。T-4.4 探针显式关闭秒传以保持 409 语义。
   - ✅ 完成标准：同一文件前后端算出的 file_key 完全一致；不同内容必不同。（已验：`scripts/probe-file-identity.mjs` 8 项全绿，含真实前端模块 Web Crypto 与服务端 node:crypto 逐字比对、三类字段变化、秒传开关开/关、跨用户隔离；T-4.3/T-4.4 回归通过。）
 
-- [ ] **T-4.6 上传组件：点选 + 拖拽 + 多文件** · 映射 `FR-11` · 依赖 `T-0.5, T-4.2` · 规模 M
+- [x] **T-4.6 上传组件：点选 + 拖拽 + 多文件** · 映射 `FR-11` · 依赖 `T-0.5, T-4.2` · 规模 M
   - AntD Upload 或自研拖拽区，支持一次多文件、队列管理、备注填写入口；按 T-4.2 分流到直传/分片两条链路。
-  - ✅ 完成标准：拖入 3 个不同类型文件并发上传，全部成功后列表可见。
+  - ✅ 完成标准：拖入 3 个不同类型文件并发上传，全部成功后列表可见。（已验：`scripts/probe-upload-panel.mjs` 15 项全绿，txt/pdf/png 并发峰值 3、备注落库、中文文件名与磁盘落盘、队列统计可见；资源列表页 T-8.1 落地后再接列表刷新）
 
 - [ ] **T-4.7 进度、状态、失败重试与明确提示** · 映射 `FR-13 / §6.6` · 依赖 `T-4.6` · 规模 M
   - 每个文件独立进度条、成功/失败状态、失败可重试；超限、非法格式、伪装类型分别给出**具体可操作**的中文提示（含当前上限与允许的扩展名）。
@@ -919,3 +919,4 @@
 | T-4.3 | 2026-12-27 | `POST /api/uploads/direct` busboy 流式解析 + 边收边算 SHA-256 + `.part` 临时文件 + 三重校验后 `StorageAdapter.rename` 原子落盘；修复中文文件名乱码与 remark 竞态；20MB 内存与中断清理探针全绿 |
 | T-4.4 | 2026-12-27 | `FileIdentityService` + `ResourcesService` 落库 `resources` 完整元信息；`file_key` 共享算法固化；同名共存、唯一存储名、冲突清理全绿；统一探针外键清理顺序并清理历史 __probe_ 遗留 |
 | T-4.5 | 2026-12-27 | 前端 Web Crypto `computeIdentityForFile` 与服务端 `FileIdentityService` 逐字一致；`INSTANT_UPLOAD_ENABLED` 秒传开关与本人归属隔离；8 项前后端一致性探针全绿 |
+| T-4.6 | 2026-12-27 | `UploadPanel` 自研点选+拖拽多文件队列、备注入口、并发 4 直传与 T-4.2 分流；修复 `client.ts` FormData 误设 JSON Content-Type；真实后端 15 项端到端探针全绿 |

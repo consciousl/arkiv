@@ -1,0 +1,289 @@
+/**
+ * 上传面板（T-4.6 / FR-11 / FR-15）：
+ * - 点选 + 拖拽，一次支持多文件与并发上传
+ * - 备注填写入口（随直传请求提交）
+ * - 队列管理（状态、进度槽位、移除、清空已完成）
+ * - 按 T-4.2 同源判定分流直传/分片；分片链路在阶段 5/6 接入
+ * 详细进度、失败重试与精细化提示由 T-4.7 补齐。
+ */
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
+import { Alert, Button, Card, Input, Progress, Skeleton, Space, Tag, Typography } from 'antd';
+import { formatBytes, type DirectUploadResult } from '@arkiv/shared';
+import { uploadDirectFile } from '../../api/direct-upload';
+import { useUploadConfig } from '../../context/UploadConfigContext';
+import UploadFormatHint from './UploadFormatHint';
+import UploadStrategyHint from './UploadStrategyHint';
+import { createQueueItems, type UploadQueueItem, type UploadQueueStatus } from './upload-queue';
+
+/** 多文件并发上传数（与分片并发独立，避免浏览器同时发起过多请求） */
+const UPLOAD_FILE_CONCURRENCY = 4;
+
+const STATUS_LABEL: Record<UploadQueueStatus, string> = {
+  queued: '等待中',
+  uploading: '上传中',
+  success: '成功',
+  failed: '失败',
+};
+
+const STATUS_COLOR: Record<UploadQueueStatus, string> = {
+  queued: 'default',
+  uploading: 'processing',
+  success: 'success',
+  failed: 'error',
+};
+
+export interface UploadPanelProps {
+  /** 上传成功后通知父组件（T-4.8 用于刷新资源列表） */
+  onUploaded?: (result: DirectUploadResult) => void;
+}
+
+export default function UploadPanel({ onUploaded }: UploadPanelProps) {
+  const { config, loading, error, decide } = useUploadConfig();
+  const [remark, setRemark] = useState('');
+  const [dragging, setDragging] = useState(false);
+  const [items, setItems] = useState<UploadQueueItem[]>([]);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const runningRef = useRef(new Set<string>());
+  const remarkRef = useRef(remark);
+  remarkRef.current = remark;
+
+  const enqueue = useCallback(
+    (files: File[]) => {
+      if (!files.length) return;
+      const created = createQueueItems(files, config, decide);
+      setItems((prev) => [...prev, ...created]);
+    },
+    [config, decide],
+  );
+
+  const patchItem = useCallback((id: string, patch: Partial<UploadQueueItem>) => {
+    setItems((prev) => prev.map((item) => (item.id === id ? { ...item, ...patch } : item)));
+  }, []);
+
+  const processItem = useCallback(
+    async (item: UploadQueueItem) => {
+      patchItem(item.id, { status: 'uploading', message: '' });
+      try {
+        const result = await uploadDirectFile(item.file, remarkRef.current);
+        patchItem(item.id, {
+          status: 'success',
+          percent: 100,
+          message: result.instantUpload ? '命中已有文件，秒传完成' : '上传成功',
+          result,
+        });
+        onUploaded?.(result);
+      } catch (err) {
+        patchItem(item.id, {
+          status: 'failed',
+          message: err instanceof Error ? err.message : '上传失败，请重试',
+        });
+      } finally {
+        runningRef.current.delete(item.id);
+      }
+    },
+    [patchItem, onUploaded],
+  );
+
+  useEffect(() => {
+    const slots = UPLOAD_FILE_CONCURRENCY - runningRef.current.size;
+    if (slots <= 0) return;
+    const candidates = items
+      .filter((item) => item.status === 'queued' && !runningRef.current.has(item.id))
+      .slice(0, slots);
+    for (const item of candidates) {
+      runningRef.current.add(item.id);
+      void processItem(item);
+    }
+  }, [items, processItem]);
+
+  function handleInputChange(event: ChangeEvent<HTMLInputElement>): void {
+    const files = Array.from(event.target.files ?? []);
+    enqueue(files);
+    // 允许重复选择同一文件重新上传
+    event.target.value = '';
+  }
+
+  function handleDrop(event: DragEvent<HTMLDivElement>): void {
+    event.preventDefault();
+    event.stopPropagation();
+    setDragging(false);
+    const files = Array.from(event.dataTransfer?.files ?? []);
+    enqueue(files);
+  }
+
+  function handleDragOver(event: DragEvent<HTMLDivElement>): void {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!dragging) setDragging(true);
+  }
+
+  function handleDragLeave(event: DragEvent<HTMLDivElement>): void {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false);
+  }
+
+  function removeItem(id: string): void {
+    if (runningRef.current.has(id)) return;
+    setItems((prev) => prev.filter((item) => item.id !== id));
+  }
+
+  function clearFinished(): void {
+    setItems((prev) =>
+      prev.filter((item) => item.status === 'queued' || item.status === 'uploading'),
+    );
+  }
+
+  const successCount = items.filter((item) => item.status === 'success').length;
+  const failedCount = items.filter((item) => item.status === 'failed').length;
+
+  return (
+    <Card title="上传文件" size="small">
+      <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
+        {loading ? (
+          <Skeleton active paragraph={false} />
+        ) : error || !config ? (
+          <Alert
+            type="warning"
+            showIcon
+            title="上传配置加载失败"
+            description={error || '请刷新页面后重试'}
+          />
+        ) : (
+          <>
+            <UploadFormatHint />
+            <UploadStrategyHint />
+            <div>
+              <Typography.Text strong>备注（可选）</Typography.Text>
+              <Input.TextArea
+                value={remark}
+                onChange={(event) => setRemark(event.target.value.slice(0, 500))}
+                maxLength={500}
+                rows={2}
+                placeholder="为本次上传的文件填写备注，将随每个文件一起保存"
+                style={{ marginTop: 6 }}
+              />
+            </div>
+            <div
+              data-testid="upload-dropzone"
+              role="button"
+              tabIndex={0}
+              onClick={() => inputRef.current?.click()}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') inputRef.current?.click();
+              }}
+              onDragEnter={handleDragOver}
+              onDragOver={handleDragOver}
+              onDragLeave={handleDragLeave}
+              onDrop={handleDrop}
+              style={{
+                border: `2px dashed ${dragging ? '#1677ff' : '#d9d9d9'}`,
+                background: dragging ? '#f0f7ff' : '#fafafa',
+                borderRadius: 8,
+                padding: '28px 16px',
+                textAlign: 'center',
+                cursor: 'pointer',
+                transition: 'border-color .15s, background .15s',
+              }}
+            >
+              <Typography.Title level={5} style={{ margin: '0 0 6px' }}>
+                点击选择文件，或将文件拖拽到此处
+              </Typography.Title>
+              <Typography.Text type="secondary">
+                支持一次选择多个文件；单文件上限 {formatBytes(config.maxFileSizeBytes)}
+              </Typography.Text>
+              <div style={{ marginTop: 12 }}>
+                <Button
+                  type="primary"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    inputRef.current?.click();
+                  }}
+                >
+                  选择文件
+                </Button>
+              </div>
+              <input
+                ref={inputRef}
+                type="file"
+                multiple
+                accept={config.accept}
+                data-testid="upload-input"
+                onChange={handleInputChange}
+                style={{ display: 'none' }}
+              />
+            </div>
+          </>
+        )}
+
+        <div>
+          <Space style={{ width: '100%', justifyContent: 'space-between' }} wrap>
+            <Typography.Text strong>
+              上传队列（{items.length}）· 成功 {successCount} · 失败 {failedCount}
+            </Typography.Text>
+            {items.length > 0 && (
+              <Button
+                size="small"
+                onClick={clearFinished}
+                disabled={successCount + failedCount === 0}
+              >
+                清空已完成
+              </Button>
+            )}
+          </Space>
+          {items.length === 0 ? (
+            <Typography.Text type="secondary">暂无上传任务</Typography.Text>
+          ) : (
+            <div>
+              {items.map((item) => (
+                <div
+                  key={item.id}
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'flex-start',
+                    gap: 12,
+                    padding: '10px 0',
+                    borderBottom: '1px solid #f0f0f0',
+                  }}
+                >
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <Space size="small" wrap>
+                      <Typography.Text strong>{item.name}</Typography.Text>
+                      <Typography.Text type="secondary">({formatBytes(item.size)})</Typography.Text>
+                      <Tag>{item.decision?.strategy === 'chunked' ? '分片' : '直传'}</Tag>
+                      <Tag color={STATUS_COLOR[item.status]}>{STATUS_LABEL[item.status]}</Tag>
+                    </Space>
+                    <div style={{ marginTop: 4 }}>
+                      {item.status === 'uploading' && (
+                        <Progress percent={item.percent} size="small" status="active" />
+                      )}
+                      {item.message && (
+                        <Typography.Text
+                          type={
+                            item.status === 'failed'
+                              ? 'danger'
+                              : item.status === 'success'
+                                ? 'success'
+                                : 'secondary'
+                          }
+                        >
+                          {item.message}
+                        </Typography.Text>
+                      )}
+                    </div>
+                  </div>
+                  {item.status !== 'uploading' && (
+                    <Button type="link" size="small" onClick={() => removeItem(item.id)}>
+                      移除
+                    </Button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </Space>
+    </Card>
+  );
+}

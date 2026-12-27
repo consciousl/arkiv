@@ -71,7 +71,10 @@ async function fetchWithAuth(path: string, init: RequestInit): Promise<Response>
   const method = init.method ?? 'GET';
   const mutation = isMutation(method);
   const headers = new Headers(init.headers);
-  if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+  // FormData 必须由浏览器自动设置含 boundary 的 multipart/form-data，不能手工指定
+  if (init.body && !(init.body instanceof FormData) && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
   const token = mutation ? await getCsrfToken() : '';
   if (mutation && token) headers.set('X-CSRF-Token', token);
 
