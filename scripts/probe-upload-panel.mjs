@@ -336,13 +336,13 @@ try {
   Object.defineProperty(fileInput, 'files', { configurable: true, value: [badFile, bigFile] });
   fileInput.dispatchEvent(new window.Event('change', { bubbles: true }));
   await waitFor(
-    () => document.getElementById('root').textContent.includes('已识别（共 5 片'),
-    '大文件 file_key 与每片摘要计算完成',
+    () => document.getElementById('root').textContent.includes('上传任务已创建（共 5 片）'),
+    '分片文件上传初始化完成',
   );
   const text2 = document.getElementById('root').textContent ?? '';
   assert(text2.includes('不支持的文件类型「.exe」'), '点选非法扩展名给出具体白名单提示');
-  assert(text2.includes('已识别'), '超过直传阈值按 T-4.2 分流并显示识别完成状态');
-  assert(text2.includes('已识别（共 5 片'), '大文件切割为 5 片并给出明确提示');
+  assert(text2.includes('续传就绪'), '超过直传阈值按 T-4.2 分流并显示续传就绪状态');
+  assert(text2.includes('上传任务已创建（共 5 片）'), '大文件切割为 5 片并完成初始化');
   assert(text2.includes('成功 3 · 失败 1'), '队列管理正确统计成功与失败条目');
 
   if (failures.length) {
@@ -362,6 +362,7 @@ try {
   if (connection) {
     try {
       await connection.execute('DELETE FROM resources WHERE uploader_id = ?', [username]);
+      await connection.execute('DELETE FROM upload_tasks WHERE uploader_id = ?', [username]);
       await connection.execute('DELETE FROM audit_logs WHERE user_id = ? OR actor = ?', [
         username,
         username,

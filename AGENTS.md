@@ -1,13 +1,13 @@
 # AGENTS.md · 本仓库的 AI Agent 入口说明
 
 > 本文件供**所有后续读取本仓库的 AI Agent / 编码助手**使用。进入仓库先读本文，再读权威文档，不要凭常识推测项目现状或实现。
-> 最近更新：2026-12-27（阶段 6 进行中，54 / 128；T-6.2 分片切割与每片摘要完成；文档与代码同步）。
+> 最近更新：2026-12-27（阶段 6 进行中，55 / 128；T-6.3 初始化 / 续传入口封装完成；文档与代码同步）。
 
 ---
 
 ## 1. 仓库现状（务必先确认）
 
-- **当前阶段：阶段 6 分片上传前端（阶段 0～5 完成，54 / 128）**：前后端与本机 MySQL 可运行，小文件直传、分片上传后端 5 个接口（含 2GB 流式合并）与前端 Web Worker 分块 `file_key` / 逐片摘要计算已落地；功能点进度以 `TODO_实施拆解_v0.3.md` 勾选与 `docs/handoff/HANDOFF.md` §3 为准，跨会话接续先读 `HANDOFF.md` 与最近一张 `records/T-x.x.md`。
+- **当前阶段：阶段 6 分片上传前端（阶段 0～5 完成，55 / 128）**：前后端与本机 MySQL 可运行，小文件直传、分片上传后端 5 个接口（含 2GB 流式合并）与前端 Web Worker 分块 `file_key` / 逐片摘要 / 初始化续传判定已落地；功能点进度以 `TODO_实施拆解_v0.3.md` 勾选与 `docs/handoff/HANDOFF.md` §3 为准，跨会话接续先读 `HANDOFF.md` 与最近一张 `records/T-x.x.md`。
 - 已初始化 Git：分支 `main`，远端 `git@github.com:consciousl/arkiv.git`（SSH），首个提交 `22108c5 docs: 添加需求文档 v0.3`。
 - T-0.2 已落地：根 `package.json`（npm workspaces：`@arkiv/shared`、`@arkiv/server`、`@arkiv/web`）、`package-lock.json`、`.npmrc`（`engine-strict=true`、固定版本）、`scripts/dev.mjs`（零依赖并行启动前后端）、根脚本 `dev/build/start/typecheck/lint/test/migrate/seed/check:layers/verify`。子包脚本中 web 的 `dev`/`build`（T-0.5）、server 的 `dev`/`build`/`start`（T-0.6）、`migrate`/`migrate:status`（T-1.6）、`seed`（T-1.7）已换成真实命令，仅三包 `test` 仍是**标注 T-14.1 的 ASCII 占位**。
 - T-0.3 已落地：`tsconfig.base.json`（strict）、三包 `tsconfig.json`、ESLint 9 flat config、Prettier、`typecheck`/`lint`/`format`/`format:check` 脚本；`npm run verify` 为提交前统一校验。T-0.5 已把 web 的占位 `.ts` 换成真实入口，T-0.6 已把 server 的占位换成 NestJS 入口，T-0.7 已把 `packages/shared/src/index.ts` 换成真实共享导出。

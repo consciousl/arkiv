@@ -39,12 +39,12 @@
 | 项 | 值 |
 | --- | --- |
 | 当前阶段 | 阶段 6 · 分片上传前端（阶段 0～5 完成，阶段 6 进行中） |
-| 最近完成 | T-6.2 分片切割与每片摘要 |
-| 下一个任务 | **T-6.3 初始化 / 续传入口封装**（封装 `POST /api/uploads/init`，处理新任务/未完成/秒传三类响应并剔除已上传索引） |
+| 最近完成 | T-6.3 初始化 / 续传入口封装 |
+| 下一个任务 | **T-6.4 并发分片池**（按 `chunkConcurrency` 并发上传待传分片，`application/octet-stream` + `hash`，单片成功更新进度） |
 | 挂起任务 | 无 |
-| 已完成功能点 | 54 / 128 |
+| 已完成功能点 | 55 / 128 |
 | 最近提交 | 见下方提交索引 |
-| 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.9.md`、`records/T-3.1.md` ～ `records/T-3.8.md`、`records/T-4.1.md` ～ `records/T-4.9.md`、`records/T-5.1.md` ～ `records/T-5.10.md`、`records/T-6.1.md` ～ `records/T-6.2.md` |
+| 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.9.md`、`records/T-3.1.md` ～ `records/T-3.8.md`、`records/T-4.1.md` ～ `records/T-4.9.md`、`records/T-5.1.md` ～ `records/T-5.10.md`、`records/T-6.1.md` ～ `records/T-6.3.md` |
 
 ### 提交索引（每个功能点一条）
 
@@ -105,6 +105,7 @@
 | T-5.10 | `feat(T-5.10): 分片接口统一接入鉴权、限流与全链路日志` | `records/T-5.10.md` |
 | T-6.1 | `feat(T-6.1): Web Worker 分块计算大文件 file_key 与识别进度` | `records/T-6.1.md` |
 | T-6.2 | `feat(T-6.2): 前端分片切割计划与 Web Worker 逐片摘要` | `records/T-6.2.md` |
+| T-6.3 | `feat(T-6.3): 封装分片上传初始化、续传与秒传入口` | `records/T-6.3.md` |
 
 ## 4. 新会话恢复流程（照做即可，不要凭记忆推测）
 

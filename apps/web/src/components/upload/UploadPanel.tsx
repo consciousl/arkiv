@@ -3,14 +3,15 @@
  * - 点选 + 拖拽，一次支持多文件与并发上传
  * - 备注填写入口（随直传请求提交）
  * - 队列管理（状态、进度槽位、移除、清空已完成）
- * - 按 T-4.2 同源判定分流直传/分片；分片文件在 Web Worker 分块识别 file_key（T-6.1）
- *   并计算每片摘要（T-6.2），全过程显示进度
+ * - 按 T-4.2 同源判定分流直传/分片；分片文件在 Web Worker 分块识别 file_key（T-6.1）、
+ *   计算每片摘要（T-6.2）、初始化/续传判定（T-6.3），全过程显示进度
  * 详细进度、失败重试与精细化提示由 T-4.7 补齐。
  */
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import { Alert, Button, Card, Input, Progress, Skeleton, Space, Tag, Typography } from 'antd';
 import { formatBytes, type DirectUploadResult } from '@arkiv/shared';
 import { uploadDirectFile } from '../../api/direct-upload';
+import { initChunkUpload, pendingChunkIndexes } from '../../api/chunk-upload';
 import { useUploadConfig } from '../../context/UploadConfigContext';
 import UploadFormatHint from './UploadFormatHint';
 import UploadStrategyHint from './UploadStrategyHint';
@@ -28,7 +29,9 @@ const STATUS_LABEL: Record<UploadQueueStatus, string> = {
   queued: '等待中',
   identifying: '正在识别文件',
   hashing: '正在计算分片摘要',
+  initializing: '正在检查续传',
   identified: '已识别',
+  ready: '续传就绪',
   uploading: '上传中',
   success: '成功',
   failed: '失败',
@@ -38,7 +41,9 @@ const STATUS_COLOR: Record<UploadQueueStatus, string> = {
   queued: 'default',
   identifying: 'processing',
   hashing: 'processing',
+  initializing: 'processing',
   identified: 'success',
+  ready: 'processing',
   uploading: 'processing',
   success: 'success',
   failed: 'error',
@@ -58,6 +63,7 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
   const runningRef = useRef(new Set<string>());
   const identifyControllersRef = useRef(new Map<string, AbortController>());
   const hashControllersRef = useRef(new Map<string, AbortController>());
+  const initControllersRef = useRef(new Map<string, AbortController>());
   const remarkRef = useRef(remark);
   remarkRef.current = remark;
 
@@ -167,12 +173,12 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
       )
         .then(({ plan, chunkHashes }) => {
           patchItem(item.id, {
-            status: 'identified',
-            percent: 100,
+            status: 'initializing',
+            percent: 0,
             chunkHashes,
             chunkSize: plan.chunkSize,
             totalChunks: plan.totalChunks,
-            message: `已识别（共 ${plan.totalChunks} 片，单片 ${formatBytes(plan.chunkSize)}），分片上传将在后续任务接入`,
+            message: '正在检查续传…',
           });
         })
         .catch((err: unknown) => {
@@ -188,6 +194,65 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
         });
     }
   }, [items, config, patchItem]);
+
+  useEffect(() => {
+    const candidates = items.filter(
+      (item) => item.status === 'initializing' && !initControllersRef.current.has(item.id),
+    );
+    for (const item of candidates) {
+      const controller = new AbortController();
+      initControllersRef.current.set(item.id, controller);
+      void initChunkUpload({
+        fileKey: item.fileKey ?? '',
+        name: item.name,
+        size: item.size,
+        mime: item.file.type,
+        lastModified: item.file.lastModified,
+        chunkSize: item.chunkSize ?? 0,
+        totalChunks: item.totalChunks ?? 0,
+        chunkHashes: item.chunkHashes ?? [],
+      })
+        .then((result) => {
+          if (controller.signal.aborted) return;
+          if (result.canInstantUpload) {
+            const resource = result.resource;
+            patchItem(item.id, {
+              status: 'success',
+              percent: 100,
+              message: '命中已有文件，秒传完成',
+              result: result.resource,
+            });
+            if (resource) onUploaded?.(resource);
+            return;
+          }
+          const pending = pendingChunkIndexes(item.totalChunks ?? 0, result.uploadedChunkIndexes);
+          const uploaded = result.uploadedChunkIndexes.length;
+          patchItem(item.id, {
+            status: 'ready',
+            percent: 100,
+            uploadId: result.uploadId,
+            uploadedChunkIndexes: result.uploadedChunkIndexes,
+            pendingChunkIndexes: pending,
+            expiresAt: result.expiresAt,
+            message:
+              uploaded > 0
+                ? `已找到未完成任务，已上传 ${uploaded} 片、待传 ${pending.length} 片，分片上传将在后续任务接入`
+                : `上传任务已创建（共 ${item.totalChunks ?? 0} 片），分片上传将在后续任务接入`,
+          });
+        })
+        .catch((err: unknown) => {
+          if (controller.signal.aborted) return;
+          patchItem(item.id, {
+            status: 'failed',
+            message: `初始化上传任务失败：${describeUploadError(err, config, item.name)}`,
+            retryable: true,
+          });
+        })
+        .finally(() => {
+          initControllersRef.current.delete(item.id);
+        });
+    }
+  }, [items, config, patchItem, onUploaded]);
 
   useEffect(() => {
     const slots = UPLOAD_FILE_CONCURRENCY - runningRef.current.size;
@@ -232,6 +297,7 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
     if (runningRef.current.has(id)) return;
     identifyControllersRef.current.get(id)?.abort();
     hashControllersRef.current.get(id)?.abort();
+    initControllersRef.current.get(id)?.abort();
     setItems((prev) => prev.filter((item) => item.id !== id));
   }
 
@@ -255,7 +321,9 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
           item.status === 'queued' ||
           item.status === 'identifying' ||
           item.status === 'hashing' ||
+          item.status === 'initializing' ||
           item.status === 'identified' ||
+          item.status === 'ready' ||
           item.status === 'uploading',
       ),
     );
@@ -382,7 +450,9 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
                       <Tag color={STATUS_COLOR[item.status]}>{STATUS_LABEL[item.status]}</Tag>
                     </Space>
                     <div style={{ marginTop: 4 }}>
-                      {(item.status === 'identifying' || item.status === 'hashing') && (
+                      {(item.status === 'identifying' ||
+                        item.status === 'hashing' ||
+                        item.status === 'initializing') && (
                         <Space size="small" style={{ width: '100%' }}>
                           <Progress
                             percent={item.percent}
