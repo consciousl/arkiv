@@ -1,5 +1,5 @@
 import { createReadStream, createWriteStream } from 'node:fs';
-import { mkdir, rename, stat, statfs, unlink } from 'node:fs/promises';
+import { mkdir, rename, rm, stat, statfs, unlink } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import type { Readable, Writable } from 'node:stream';
 import { AppError } from '../common/errors/app-error';
@@ -81,6 +81,11 @@ export class LocalStorageAdapter implements StorageAdapter {
     }
   }
 
+  async removeDir(relativeDir: string): Promise<void> {
+    const target = resolveSafePath(this.root, relativeDir);
+    await rm(target, { recursive: true, force: true });
+  }
+
   async rename(relativeFrom: string, relativeTo: string): Promise<void> {
     const from = resolveSafePath(this.root, relativeFrom);
     const to = resolveSafePath(this.root, relativeTo);
@@ -89,6 +94,8 @@ export class LocalStorageAdapter implements StorageAdapter {
   }
 
   async freeSpace(): Promise<number> {
+    // 首次启动时存储根/临时目录可能尚未创建，先建目录再查询所在文件系统可用空间
+    await mkdir(this.root, { recursive: true });
     const info = await statfs(this.root);
     return info.bavail * info.bsize;
   }

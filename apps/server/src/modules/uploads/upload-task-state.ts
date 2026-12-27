@@ -1,10 +1,13 @@
+import { UPLOAD_TASK_STATUS, type UploadTaskStatus } from '@arkiv/shared';
 import { AppError } from '../../common/errors/app-error';
+
+export { UPLOAD_TASK_STATUS, type UploadTaskStatus };
 
 /**
  * 上传任务状态机与数据约定（T-5.1 / §5.4 / §2 上传任务）
  *
- * 状态枚举与 Prisma `UploadTaskStatus` 一一对应，数据库枚举由迁移
- * `20261227000000_upload_task_status_enum` 同步为同名值。
+ * 状态常量由 `@arkiv/shared` 定义并在此重新导出，与 Prisma `UploadTaskStatus`
+ * 及数据库枚举（迁移 `20261227000000_upload_task_status_enum`）一一对应。
  *
  * 状态图（箭头为唯一允许的流转，未列出的流转一律拒绝）：
  *   INIT      -> UPLOADING | CANCELLED | EXPIRED
@@ -32,17 +35,6 @@ import { AppError } from '../../common/errors/app-error';
  *   - upload_id 与 index 均由服务端生成或校验，不接受客户端传入的任何路径类参数；
  *   - 所有路径拼接最终经 storage/ 适配层的 resolveSafePath 校验。
  */
-
-export const UPLOAD_TASK_STATUS = {
-  INIT: 'INIT',
-  UPLOADING: 'UPLOADING',
-  MERGING: 'MERGING',
-  COMPLETED: 'COMPLETED',
-  CANCELLED: 'CANCELLED',
-  EXPIRED: 'EXPIRED',
-} as const;
-
-export type UploadTaskStatus = (typeof UPLOAD_TASK_STATUS)[keyof typeof UPLOAD_TASK_STATUS];
 
 /** 状态图：每个状态的全部合法后继；不在列表中的流转一律拒绝 */
 export const UPLOAD_TASK_TRANSITIONS: Readonly<

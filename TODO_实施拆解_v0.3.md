@@ -314,10 +314,11 @@
   - 📌 实现（2026-12-27）：`apps/server/src/modules/uploads/upload-task-state.ts` 固化状态常量、状态图 `UPLOAD_TASK_TRANSITIONS`（10 条允许边、26 条非法流转一律拒绝）、`lock_at` 合并锁约定、`expires_at` 计算与逻辑过期判定、`buildChunkRelativePath` 的 `<upload_id>/<index>` 命名与路径参数防护；同步将 Prisma `UploadTaskStatus` 与 MySQL 枚举由 T-1.4 自选的 `PENDING/DONE` 统一为 `INIT/COMPLETED`，新增可回滚迁移 `20261227000000_upload_task_status_enum`。
   - ✅ 完成标准：状态图写进代码常量与注释，非法状态流转一律拒绝。（已验：`scripts/probe-upload-task-state.mjs` 全绿——常量/Prisma/MySQL ENUM 三者一致、6×6 全组合流转判定、过期时刻与锁字段、10 类非法 upload_id 与 11 类非法索引/总数被拒、迁移回滚与重放、`npm run verify` 与 `npm run build -w @arkiv/server` 全绿）
 
-- [ ] **T-5.2 FR-80 初始化 / 续传查询接口** · 映射 `FR-80 / §5.2 步骤 1-2 / §5.5` · 依赖 `T-5.1, T-2.5, T-2.9` · 规模 L
+- [x] **T-5.2 FR-80 初始化 / 续传查询接口** · 映射 `FR-80 / §5.2 步骤 1-2 / §5.5` · 依赖 `T-5.1, T-2.5, T-2.9` · 规模 L
   - 入参：file_key、name、size、mime、chunk_size、total_chunks、每片摘要；服务端校验登录态、白名单、总大小上限、**磁盘可用空间**；按 `uploader_id + file_key` 查未过期任务：存在→返回同一 upload_id 与**已上传分片索引列表**（续传入口 FR-82），不存在→创建任务与临时目录。
   - 输出：upload_id、已上传索引、是否可秒传、状态、过期时间；接口幂等。
-  - ✅ 完成标准：连续两次初始化同一文件返回同一 upload_id；空间不足时直接报错且无任务/目录残留。
+  - 📌 实现（2026-12-27）：新增 `POST /api/uploads/init`（`UploadInitController` + `UploadInitService`），覆盖登录态/CSRF/限流、格式白名单与 MIME、2GB 上限与 >20MB 分片分流、分片大小/总数/每片摘要格式、最终存储与临时目录的可用空间检查；命中同上传者已有 `file_key` 资源时秒传返回且不建任务；按 `uploader_id + file_key` 幂等返回同一 `upload_id`，已上传索引与磁盘实际分片核对并清理失效登记；过期/终态任务回收后重建。同步将状态常量上移到 `@arkiv/shared`（`upload-task-state.ts` 重新导出），修正 `UploadProgressResult.status` 为大写枚举，并为 `StorageAdapter` 增补 `removeDir`（修复 `freeSpace()` 目录不存在时 ENOENT）。
+  - ✅ 完成标准：连续两次初始化同一文件返回同一 upload_id；空间不足时直接报错且无任务/目录残留。（已验：`scripts/probe-upload-init.mjs` 全绿——401/403、9 类参数拒绝无残留、24h 过期与 UUID 目标路径、连续 2 次与并发 3 次幂等、续传索引与磁盘一致、过期/终态回收、秒传、归属隔离、空间不足拦截；`npm run verify` 与 T-5.1/T-4.3 回归探针全绿）
 
 - [ ] **T-5.3 查询进度接口** · 映射 `§5.5 查询进度 / FR-82` · 依赖 `T-5.2` · 规模 S
   - 入参 upload_id；校验任务归属；返回已上传索引列表、状态、过期时间、总分片数。
@@ -925,3 +926,4 @@
 | T-4.8 | 2026-12-27 | 直传完成写 `UPLOAD_COMPLETE` 操作日志（含「上传完成」详情）；`ResourcesPage` 最近上传列表随 `onUploaded` 自动刷新并展示备注；18 项端到端探针全绿 |
 | T-4.9 | 2026-12-27 | 直传链路全程兜底清理（`.part`→最终名异常删最终文件、落库/审计异常删已落盘文件）；清理失败记 `upload.cleanup_failed` 结构化日志；13 项落库失败模拟探针全绿，阶段 4 完成 |
 | T-5.1 | 2026-12-27 | `upload-task-state.ts` 固化 6 状态图与 10/26 合法非法流转、合并锁与过期时刻约定、`<upload_id>/<index>` 分片命名和路径参数防护；同步 Prisma/MySQL 枚举为 `INIT/COMPLETED` 并补可回滚迁移；状态机探针全绿 |
+| T-5.2 | 2026-12-27 | `POST /api/uploads/init` 落地 FR-80 初始化/续传与秒传判定；幂等、磁盘核对、过期回收、归属隔离与空间不足拦截全通过；状态常量上移共享包，`StorageAdapter` 补 `removeDir` 并修复 `freeSpace` 首启 ENOENT；41 项端到端探针全绿 |

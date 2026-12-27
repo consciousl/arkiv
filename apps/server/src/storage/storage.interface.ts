@@ -30,6 +30,8 @@ export interface StorageAdapter {
   stat(relativePath: string): Promise<StorageStat>;
   exists(relativePath: string): Promise<boolean>;
   delete(relativePath: string): Promise<void>;
+  /** 删除相对目录及其内容（清理上传任务临时目录，T-5.2 / T-5.9 / T-7.7）；不存在视为成功 */
+  removeDir(relativeDir: string): Promise<void>;
   /** 同一存储根内原子重命名（直传校验通过后 .part → 最终 UUID 名，T-4.3） */
   rename(relativeFrom: string, relativeTo: string): Promise<void>;
   /** 存储根目录所在文件系统的可用空间（字节） */

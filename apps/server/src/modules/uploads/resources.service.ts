@@ -51,20 +51,8 @@ export class ResourcesService {
       contentHash: payload.sha256,
     });
 
-    const toResult = (row: ResourceRow, instantUpload: boolean): DirectUploadResult => ({
-      id: row.id,
-      originalName: row.originalName,
-      extension: row.extension,
-      mime: row.mime,
-      size: Number(row.size),
-      sha256: row.contentHash,
-      fileKey: row.fileKey,
-      storedName: row.storedName,
-      remark: row.remark ?? '',
-      uploaderId: row.uploaderId,
-      createdAt: row.createdAt.toISOString(),
-      instantUpload,
-    });
+    const toResult = (row: ResourceRow, instantUpload: boolean): DirectUploadResult =>
+      ResourcesService.toDirectUploadResult(row, instantUpload);
 
     // 秒传：仅复用当前上传者自己的资源，避免跨用户泄露文件元信息
     if (this.config.upload.instantUploadEnabled) {
@@ -120,6 +108,24 @@ export class ResourcesService {
       }
       throw err;
     }
+  }
+
+  /** 资源行 → 对外 DTO（直传与分片秒传共用，不暴露磁盘相对路径） */
+  static toDirectUploadResult(row: ResourceRow, instantUpload: boolean): DirectUploadResult {
+    return {
+      id: row.id,
+      originalName: row.originalName,
+      extension: row.extension,
+      mime: row.mime,
+      size: Number(row.size),
+      sha256: row.contentHash,
+      fileKey: row.fileKey,
+      storedName: row.storedName,
+      remark: row.remark ?? '',
+      uploaderId: row.uploaderId,
+      createdAt: row.createdAt.toISOString(),
+      instantUpload,
+    };
   }
 
   /** 上传链路任一环节失败后删除已落盘文件；清理失败记结构化错误日志，便于巡检孤儿文件 */

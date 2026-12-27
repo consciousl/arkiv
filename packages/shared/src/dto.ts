@@ -151,6 +151,18 @@ export function isUploadConfigResult(value: unknown): value is UploadConfigResul
   );
 }
 
+/** 上传任务状态（T-5.1 / §5.4）：与 Prisma UploadTaskStatus 枚举同名，前后端共用 */
+export const UPLOAD_TASK_STATUS = {
+  INIT: 'INIT',
+  UPLOADING: 'UPLOADING',
+  MERGING: 'MERGING',
+  COMPLETED: 'COMPLETED',
+  CANCELLED: 'CANCELLED',
+  EXPIRED: 'EXPIRED',
+} as const;
+
+export type UploadTaskStatus = (typeof UPLOAD_TASK_STATUS)[keyof typeof UPLOAD_TASK_STATUS];
+
 /** 分片初始化请求（FR-80 / §5.5） */
 export interface UploadInitRequest {
   fileKey: string;
@@ -164,15 +176,21 @@ export interface UploadInitRequest {
 
 /** 分片初始化 / 续传查询响应（FR-80 / FR-82 / §5.5） */
 export interface UploadInitResult {
+  /** canInstantUpload 为 true 时为空字符串（未创建上传任务） */
   uploadId: string;
   uploadedChunkIndexes: number[];
   canInstantUpload: boolean;
+  /** canInstantUpload 为 true 时为空字符串 */
   expiresAt: string;
+  /** 任务当前状态；canInstantUpload 为 true 时为 INSTANT */
+  status: UploadTaskStatus | 'INSTANT';
+  /** 秒传命中的已有资源信息（仅 canInstantUpload 为 true 时提供） */
+  resource?: DirectUploadResult;
 }
 
 export interface UploadProgressResult {
   uploadId: string;
-  status: 'pending' | 'uploading' | 'merging' | 'done' | 'cancelled' | 'expired';
+  status: UploadTaskStatus;
   uploadedChunkIndexes: number[];
   expiresAt: string;
 }
