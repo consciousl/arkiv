@@ -7,6 +7,7 @@ import { ErrorCode, formatBytes, type UploadChunkResult } from '@arkiv/shared';
 import type { Request } from 'express';
 import { assertUploadTaskOwner, type OwnershipActor } from '../../common/auth/ownership';
 import { AppError } from '../../common/errors/app-error';
+import { mapDiskFullError } from '../../common/errors/disk-error';
 import { AppLoggerService } from '../../common/logging/app-logger.service';
 import { DatabaseService } from '../../database/database.service';
 import { TransactionRunner } from '../../database/transaction.util';
@@ -170,15 +171,25 @@ export class UploadChunkService {
           'upload.cleanup_failed',
         );
       }
+      const diskFull = mapDiskFullError(err, '服务器磁盘空间不足，分片写入失败，请清理磁盘后重试');
       this.logger.warn(
         {
           event: 'upload.chunk_rejected',
           uploadId: task.id,
           index,
-          reason: err instanceof AppError ? err.exposeMessage : 'chunk stream error',
+          reason:
+            diskFull?.exposeMessage ??
+            (err instanceof AppError ? err.exposeMessage : 'chunk stream error'),
         },
         'upload.chunk_rejected',
       );
+      if (diskFull) {
+        this.logger.error(
+          { event: 'upload.disk_full', stage: 'chunk', uploadId: task.id, index },
+          'upload.disk_full',
+        );
+        throw diskFull;
+      }
       throw err;
     }
   }

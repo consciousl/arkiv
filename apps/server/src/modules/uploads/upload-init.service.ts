@@ -4,6 +4,7 @@ import { Prisma } from '@prisma/client';
 import { formatBytes, type UploadInitRequest, type UploadInitResult } from '@arkiv/shared';
 import { AppConfigService } from '../../config/config.service';
 import { AppError } from '../../common/errors/app-error';
+import { mapDiskFullError } from '../../common/errors/disk-error';
 import { AppLoggerService } from '../../common/logging/app-logger.service';
 import { FileSafetyService } from '../../common/security/file-safety';
 import { DatabaseService } from '../../database/database.service';
@@ -198,7 +199,23 @@ export class UploadInitService {
     );
     const expiresAt = computeTaskExpiresAt(new Date(), this.config.upload.taskTtlHours);
 
-    await this.paths.ensureTaskDir(uploadId);
+    try {
+      await this.paths.ensureTaskDir(uploadId);
+    } catch (err) {
+      await this.cleanupTaskDir(uploadId);
+      const diskFull = mapDiskFullError(
+        err,
+        '服务器磁盘空间不足，无法创建上传临时目录，请清理磁盘后重试',
+      );
+      if (diskFull) {
+        this.logger.error(
+          { event: 'upload.disk_full', stage: 'init_dir', uploadId, uploaderId },
+          'upload.disk_full',
+        );
+        throw diskFull;
+      }
+      throw err;
+    }
     try {
       const created = await this.database.client.uploadTask.create({
         data: {
@@ -237,6 +254,17 @@ export class UploadInitService {
       };
     } catch (err) {
       await this.cleanupTaskDir(uploadId);
+      const diskFull = mapDiskFullError(
+        err,
+        '服务器磁盘空间不足，创建上传任务失败，请清理磁盘后重试',
+      );
+      if (diskFull) {
+        this.logger.error(
+          { event: 'upload.disk_full', stage: 'init_create', uploadId, uploaderId },
+          'upload.disk_full',
+        );
+        throw diskFull;
+      }
       // 并发初始化同一 uploader_id + file_key：命中唯一约束时返回胜出任务，保证幂等
       if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
         const winner = await this.database.client.uploadTask.findUnique({
