@@ -28,7 +28,7 @@ export class ApiError extends Error {
   }
 }
 
-function redirectToLogin(): void {
+export function redirectToLogin(): void {
   const location = globalThis.location;
   if (!location) return;
   // 已在登录页时不重复跳转，避免初始化 /api/auth/me 的 401 触发无限刷新

@@ -157,10 +157,10 @@ export class FileSafetyService {
     return buildAllowedExtensionsHint(this.config.upload.allowedExtensions);
   }
 
-  /** 非法格式错误提示携带当前允许扩展名，便于用户直接调整 */
+  /** 非法格式错误提示携带当前允许扩展名与可操作建议（FR-13 / §6.6） */
   unsupportedFormatError(): AppError {
     return AppError.invalidFormat(
-      `文件格式不在允许范围内；当前支持：${this.allowedExtensionsHint()}`,
+      `文件格式不在允许范围内；当前支持：${this.allowedExtensionsHint()}；请将文件另存为上述格式后重试`,
     );
   }
 
@@ -180,9 +180,18 @@ export class FileSafetyService {
     ];
     // application/octet-stream 视为「未提供具体 MIME」，由第三重文件头判定兜底
     if (mime && mime !== 'application/octet-stream' && !allowedMimes.includes(mime)) {
-      throw AppError.invalidFormat('文件 MIME 与扩展名不匹配');
+      throw AppError.invalidFormat(
+        `文件声明类型与扩展名「${extension}」不匹配；请确认真实格式后另存为 ${this.allowedExtensionsHint()} 中的格式再上传`,
+      );
     }
     return { originalName, extension, category, mime: allowedMimes[0] };
+  }
+
+  /** 伪装类型 / 文件损坏提示：说明扩展名与真实内容不符，并给出可操作步骤 */
+  private disguisedFormatError(extension: string): AppError {
+    return AppError.invalidFormat(
+      `文件内容与扩展名「${extension}」不匹配（可能是伪装格式或文件已损坏）；请按真实格式重新导出或另存为 ${this.allowedExtensionsHint()} 中的格式后再上传`,
+    );
   }
 
   /** 第三重：文件头 magic number 校验（应传入文件前若干字节，如 4KB） */
@@ -193,12 +202,12 @@ export class FileSafetyService {
     const detected = detectMagicType(firstBytes);
     if (expected.length === 0) {
       if (detected !== null || !isPlausibleText(firstBytes)) {
-        throw AppError.invalidFormat('文件内容与扩展名不匹配');
+        throw this.disguisedFormatError(extension);
       }
       return 'text';
     }
     if (!detected || !expected.includes(detected)) {
-      throw AppError.invalidFormat('文件内容与扩展名不匹配');
+      throw this.disguisedFormatError(extension);
     }
     return detected;
   }

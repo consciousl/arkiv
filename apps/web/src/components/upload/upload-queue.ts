@@ -16,6 +16,8 @@ export interface UploadQueueItem {
   status: UploadQueueStatus;
   percent: number;
   message: string;
+  /** 是否允许「重试」：仅网络/限流/服务端临时错误可重试，格式校验类失败需先改文件 */
+  retryable: boolean;
   decision: UploadStrategyDecision | null;
   result?: DirectUploadResult;
 }
@@ -47,6 +49,7 @@ export function createQueueItems(
       status: 'queued',
       percent: 0,
       message: '',
+      retryable: false,
       decision: null,
     };
     if (!config) {
@@ -84,6 +87,6 @@ export function createQueueItems(
         )}，需走分片上传；分片链路将在后续任务接入`,
       };
     }
-    return { ...base, decision };
+    return { ...base, decision, retryable: true };
   });
 }

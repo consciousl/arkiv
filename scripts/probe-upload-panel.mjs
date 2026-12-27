@@ -19,7 +19,6 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { config as loadDotenv } from 'dotenv';
 import bcrypt from 'bcryptjs';
-import { File as NodeFile } from 'node:buffer';
 import mysql from 'mysql2/promise';
 import { parse as parseYaml } from 'yaml';
 
@@ -101,6 +100,12 @@ globalThis.Node = window.Node;
 globalThis.Event = window.Event;
 globalThis.MouseEvent = window.MouseEvent;
 globalThis.getComputedStyle = window.getComputedStyle.bind(window);
+globalThis.XMLHttpRequest = window.XMLHttpRequest;
+// Vite SSR 加载的前端模块使用 jsdom FormData，才能被 jsdom XHR 正确序列化为 multipart
+globalThis.FormData = window.FormData;
+globalThis.XMLHttpRequest = window.XMLHttpRequest;
+// Vite SSR 加载的前端模块使用 jsdom FormData，才能被 jsdom XHR 正确序列化为 multipart
+globalThis.FormData = window.FormData;
 globalThis.IS_REACT_ACT_ENVIRONMENT = false;
 globalThis.ResizeObserver = class {
   observe() {}
@@ -132,18 +137,15 @@ globalThis.fetch = async (input, init = {}) => {
   if (!url.startsWith('/api/')) return realFetch(input, init);
   const headers = new Headers(init.headers);
   if (sessionCookieHeader) headers.set('Cookie', `${sessionCookieHeader}; ${csrfCookieHeader}`);
-  if (url.includes('/api/uploads/direct')) {
-    activeDirect += 1;
-    maxConcurrentDirect = Math.max(maxConcurrentDirect, activeDirect);
-  }
   try {
     const response = await realFetch(`${base}${url}`, { ...init, headers });
     if (url.includes('/api/auth/csrf')) {
       csrfCookieHeader = response.headers.get('set-cookie')?.split(';')[0] ?? csrfCookieHeader;
+      dom.cookieJar.setCookieSync(`${csrfCookieHeader}; Path=/`, base);
     }
     return response;
   } finally {
-    if (url.includes('/api/uploads/direct')) activeDirect -= 1;
+    // 无操作：并发计数由 XHR send 钩子负责
   }
 };
 
@@ -158,7 +160,7 @@ const vite = await createServer({
 
 let root;
 function makeFile(name, bytes, mime, lastModified = 1760000000000) {
-  return new NodeFile([bytes], name, { type: mime, lastModified });
+  return new window.File([bytes], name, { type: mime, lastModified });
 }
 
 const tick = (ms = 20) => new Promise((r) => setTimeout(r, ms));
@@ -206,6 +208,23 @@ try {
     cookieValue(loginRes.headers.get('set-cookie'), sessionName),
   )}`;
   assert(loginRes.ok, '探针账号登录成功并取得会话');
+  dom.cookieJar.setCookieSync(`${csrfCookieHeader}; Path=/`, base);
+  dom.cookieJar.setCookieSync(`${sessionCookieHeader}; Path=/`, base);
+  // XHR 并发计数（直传走 XHR 以获取真实上传进度）
+  const nativeSend = window.XMLHttpRequest.prototype.send;
+  window.XMLHttpRequest.prototype.send = function patchedSend(...args) {
+    // jsdom XHR 不发送 cookie；探针手工同步真实会话与 CSRF cookie
+    activeDirect += 1;
+    maxConcurrentDirect = Math.max(maxConcurrentDirect, activeDirect);
+    this.addEventListener(
+      'loadend',
+      () => {
+        activeDirect -= 1;
+      },
+      { once: true },
+    );
+    return nativeSend.apply(this, args);
+  };
 
   const React = await import('react');
   const { createRoot } = await import('react-dom/client');

@@ -14,6 +14,7 @@ import { useUploadConfig } from '../../context/UploadConfigContext';
 import UploadFormatHint from './UploadFormatHint';
 import UploadStrategyHint from './UploadStrategyHint';
 import { createQueueItems, type UploadQueueItem, type UploadQueueStatus } from './upload-queue';
+import { describeUploadError, isRetryableUploadError } from './upload-errors';
 
 /** 多文件并发上传数（与分片并发独立，避免浏览器同时发起过多请求） */
 const UPLOAD_FILE_CONCURRENCY = 4;
@@ -62,9 +63,11 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
 
   const processItem = useCallback(
     async (item: UploadQueueItem) => {
-      patchItem(item.id, { status: 'uploading', message: '' });
+      patchItem(item.id, { status: 'uploading', percent: 0, message: '' });
       try {
-        const result = await uploadDirectFile(item.file, remarkRef.current);
+        const result = await uploadDirectFile(item.file, remarkRef.current, (percent) => {
+          patchItem(item.id, { percent });
+        });
         patchItem(item.id, {
           status: 'success',
           percent: 100,
@@ -75,13 +78,14 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
       } catch (err) {
         patchItem(item.id, {
           status: 'failed',
-          message: err instanceof Error ? err.message : '上传失败，请重试',
+          message: describeUploadError(err, config, item.name),
+          retryable: isRetryableUploadError(err),
         });
       } finally {
         runningRef.current.delete(item.id);
       }
     },
-    [patchItem, onUploaded],
+    [config, patchItem, onUploaded],
   );
 
   useEffect(() => {
@@ -126,6 +130,17 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
   function removeItem(id: string): void {
     if (runningRef.current.has(id)) return;
     setItems((prev) => prev.filter((item) => item.id !== id));
+  }
+
+  function retryItem(id: string): void {
+    if (runningRef.current.has(id)) return;
+    setItems((prev) =>
+      prev.map((item) =>
+        item.id === id && item.status === 'failed' && item.retryable
+          ? { ...item, status: 'queued', percent: 0, message: '' }
+          : item,
+      ),
+    );
   }
 
   function clearFinished(): void {
@@ -255,9 +270,25 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
                       <Tag color={STATUS_COLOR[item.status]}>{STATUS_LABEL[item.status]}</Tag>
                     </Space>
                     <div style={{ marginTop: 4 }}>
-                      {item.status === 'uploading' && (
-                        <Progress percent={item.percent} size="small" status="active" />
-                      )}
+                      {item.decision?.strategy === 'direct' &&
+                        (item.status === 'uploading' ||
+                          item.status === 'success' ||
+                          item.status === 'failed') && (
+                          <Space size="small" style={{ width: '100%' }}>
+                            <Progress
+                              percent={item.percent}
+                              style={{ flex: 1, minWidth: 0 }}
+                              status={
+                                item.status === 'success'
+                                  ? 'success'
+                                  : item.status === 'failed'
+                                    ? 'exception'
+                                    : 'active'
+                              }
+                            />
+                            <Typography.Text type="secondary">{item.percent}%</Typography.Text>
+                          </Space>
+                        )}
                       {item.message && (
                         <Typography.Text
                           type={
@@ -273,11 +304,18 @@ export default function UploadPanel({ onUploaded }: UploadPanelProps) {
                       )}
                     </div>
                   </div>
-                  {item.status !== 'uploading' && (
-                    <Button type="link" size="small" onClick={() => removeItem(item.id)}>
-                      移除
-                    </Button>
-                  )}
+                  <Space size={0}>
+                    {item.status === 'failed' && item.retryable && (
+                      <Button type="link" size="small" onClick={() => retryItem(item.id)}>
+                        重试
+                      </Button>
+                    )}
+                    {item.status !== 'uploading' && (
+                      <Button type="link" size="small" onClick={() => removeItem(item.id)}>
+                        移除
+                      </Button>
+                    )}
+                  </Space>
                 </div>
               ))}
             </div>
