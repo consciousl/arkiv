@@ -104,6 +104,36 @@ export interface ResetPasswordResult {
   initialPassword: string;
 }
 
+/** GET /api/uploads/config 响应（T-4.1 / FR-10 / FR-70）：前后端上传限制同源 */
+export interface UploadConfigResult {
+  /** 配置化扩展名白名单（小写，含点号） */
+  allowedExtensions: string[];
+  /** 直接用于 input[type=file] 的 accept 属性 */
+  accept: string;
+  /** 面向用户的中文允许格式说明 */
+  allowedExtensionsHint: string;
+  maxFileSizeBytes: number;
+  chunkThresholdBytes: number;
+  chunkSizeBytes: number;
+  chunkConcurrency: number;
+}
+
+export function isUploadConfigResult(value: unknown): value is UploadConfigResult {
+  if (typeof value !== 'object' || value === null) return false;
+  const candidate = value as Partial<UploadConfigResult>;
+  return (
+    Array.isArray(candidate.allowedExtensions) &&
+    candidate.allowedExtensions.length > 0 &&
+    candidate.allowedExtensions.every((ext) => typeof ext === 'string') &&
+    typeof candidate.accept === 'string' &&
+    typeof candidate.allowedExtensionsHint === 'string' &&
+    typeof candidate.maxFileSizeBytes === 'number' &&
+    typeof candidate.chunkThresholdBytes === 'number' &&
+    typeof candidate.chunkSizeBytes === 'number' &&
+    typeof candidate.chunkConcurrency === 'number'
+  );
+}
+
 /** 分片初始化请求（FR-80 / §5.5） */
 export interface UploadInitRequest {
   fileKey: string;

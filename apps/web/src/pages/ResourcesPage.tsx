@@ -1,11 +1,14 @@
-import PagePlaceholder from '../components/PagePlaceholder';
+import { Space, Typography } from 'antd';
+import UploadFormatHint from '../components/upload/UploadFormatHint';
 
 export default function ResourcesPage() {
   return (
-    <PagePlaceholder
-      title="资源列表"
-      description="暂无资源，上传功能与列表将在后续任务中开放"
-      task="T-8.6"
-    />
+    <Space direction="vertical" size="large" style={{ width: '100%' }}>
+      <Typography.Title level={4} style={{ margin: 0 }}>
+        资源列表
+      </Typography.Title>
+      <UploadFormatHint />
+      <Typography.Text type="secondary">上传功能与资源列表将在后续任务中开放</Typography.Text>
+    </Space>
   );
 }

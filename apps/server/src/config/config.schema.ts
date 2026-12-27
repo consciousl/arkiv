@@ -1,6 +1,10 @@
 import { isAbsolute, relative } from 'node:path';
 import { z } from 'zod';
-import { MIN_CHUNK_SIZE_BYTES } from '@arkiv/shared';
+import {
+  EXTENSION_MIME_MAP,
+  MIN_CHUNK_SIZE_BYTES,
+  getFileCategoryByExtension,
+} from '@arkiv/shared';
 import type { AppConfig } from './config.types';
 
 /**
@@ -173,6 +177,18 @@ const schema = z
         code: 'custom',
         path: ['upload', 'maxChunkSizeBytes'],
         message: `分片大小范围必须在 ${MIN_CHUNK_SIZE_BYTES}～${20 * 1024 * 1024} 字节内（§5.1）`,
+      });
+    }
+    // T-4.1：白名单增减必须在共享 MIME/分类映射内有定义，
+    // 否则「配置允许」但三重校验不认，前后端会出现不一致。
+    const unsupported = u.allowedExtensions.filter(
+      (ext) => !(ext in EXTENSION_MIME_MAP) || !getFileCategoryByExtension(ext),
+    );
+    if (unsupported.length > 0) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['upload', 'allowedExtensions'],
+        message: `扩展名 ${unsupported.join('、')} 缺少 MIME/分类映射，不能加入白名单`,
       });
     }
 

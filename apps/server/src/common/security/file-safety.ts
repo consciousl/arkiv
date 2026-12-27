@@ -3,6 +3,8 @@ import { Injectable } from '@nestjs/common';
 import {
   EXTENSION_MIME_MAP,
   FileCategory,
+  buildAcceptAttribute,
+  buildAllowedExtensionsHint,
   extractExtension,
   getFileCategoryByExtension,
 } from '@arkiv/shared';
@@ -140,15 +142,37 @@ export class FileSafetyService {
     return cleaned.length > 255 ? cleaned.slice(-255) : cleaned;
   }
 
+  /** 当前生效的扩展名白名单（唯一来源：配置中心，T-4.1 / FR-10） */
+  allowedExtensions(): readonly string[] {
+    return this.config.upload.allowedExtensions;
+  }
+
+  /** 由白名单同源生成 input[type=file] 的 accept 属性 */
+  acceptAttribute(): string {
+    return buildAcceptAttribute(this.config.upload.allowedExtensions);
+  }
+
+  /** 由白名单同源生成面向用户的中文格式说明 */
+  allowedExtensionsHint(): string {
+    return buildAllowedExtensionsHint(this.config.upload.allowedExtensions);
+  }
+
+  /** 非法格式错误提示携带当前允许扩展名，便于用户直接调整 */
+  unsupportedFormatError(): AppError {
+    return AppError.invalidFormat(
+      `文件格式不在允许范围内；当前支持：${this.allowedExtensionsHint()}`,
+    );
+  }
+
   /** 第一重 + 第二重：扩展名白名单与声明 MIME 校验 */
   validateMeta(rawName: string, claimedMime?: string): ValidatedUploadMeta {
     const originalName = this.sanitizeOriginalName(rawName);
     const extension = extractExtension(originalName);
     if (!extension || !this.config.upload.allowedExtensions.includes(extension)) {
-      throw AppError.invalidFormat('文件格式不在允许范围内');
+      throw this.unsupportedFormatError();
     }
     const category = getFileCategoryByExtension(extension);
-    if (!category) throw AppError.invalidFormat('文件格式不在允许范围内');
+    if (!category) throw this.unsupportedFormatError();
 
     const mime = (claimedMime ?? '').trim().toLowerCase().split(';')[0];
     const allowedMimes = MIME_ALIASES[extension] ?? [
@@ -164,7 +188,7 @@ export class FileSafetyService {
   /** 第三重：文件头 magic number 校验（应传入文件前若干字节，如 4KB） */
   validateMagicBytes(extension: string, firstBytes: Buffer): MagicType | 'text' {
     const expected = MAGIC_BY_EXTENSION[extension];
-    if (!expected) throw AppError.invalidFormat('文件格式不在允许范围内');
+    if (!expected) throw this.unsupportedFormatError();
 
     const detected = detectMagicType(firstBytes);
     if (expected.length === 0) {
@@ -182,7 +206,7 @@ export class FileSafetyService {
   /** 服务端生成唯一存储名（仅白名单扩展名，杜绝脚本扩展名落盘） */
   generateStoredName(extension: string): string {
     if (!this.config.upload.allowedExtensions.includes(extension)) {
-      throw AppError.invalidFormat('文件格式不在允许范围内');
+      throw this.unsupportedFormatError();
     }
     return `${randomUUID()}${extension}`;
   }
@@ -198,7 +222,7 @@ export class FileSafetyService {
       throw AppError.badRequest('内部存储名不合法');
     }
     if (!this.config.upload.allowedExtensions.includes(ext)) {
-      throw AppError.invalidFormat('文件格式不在允许范围内');
+      throw this.unsupportedFormatError();
     }
   }
 }

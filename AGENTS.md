@@ -1,13 +1,13 @@
 # AGENTS.md · 本仓库的 AI Agent 入口说明
 
 > 本文件供**所有后续读取本仓库的 AI Agent / 编码助手**使用。进入仓库先读本文，再读权威文档，不要凭常识推测项目现状或实现。
-> 最近更新：2026-12-27（已实现至 T-3.8 登录页与账号管理页，阶段 3 完成；文档与代码同步）。
+> 最近更新：2026-12-27（已实现至 T-4.1 格式白名单配置与前后端提示，阶段 4 开始；文档与代码同步）。
 
 ---
 
 ## 1. 仓库现状（务必先确认）
 
-- **当前阶段：阶段 3 登录与账号管理（T-3.1～T-3.2 已完成）**：前后端与本机 MySQL 可运行，阶段 0/1/2 全部完成；功能点进度以 `TODO_实施拆解_v0.3.md` 勾选与 `docs/handoff/HANDOFF.md` §3 为准，跨会话接续先读 `HANDOFF.md` 与最近一张 `records/T-x.x.md`。
+- **当前阶段：阶段 4 小文件直传（T-4.1 已完成）**：前后端与本机 MySQL 可运行，阶段 0/1/2/3 全部完成；功能点进度以 `TODO_实施拆解_v0.3.md` 勾选与 `docs/handoff/HANDOFF.md` §3 为准，跨会话接续先读 `HANDOFF.md` 与最近一张 `records/T-x.x.md`。
 - 已初始化 Git：分支 `main`，远端 `git@github.com:consciousl/arkiv.git`（SSH），首个提交 `22108c5 docs: 添加需求文档 v0.3`。
 - T-0.2 已落地：根 `package.json`（npm workspaces：`@arkiv/shared`、`@arkiv/server`、`@arkiv/web`）、`package-lock.json`、`.npmrc`（`engine-strict=true`、固定版本）、`scripts/dev.mjs`（零依赖并行启动前后端）、根脚本 `dev/build/start/typecheck/lint/test/migrate/seed/check:layers/verify`。子包脚本中 web 的 `dev`/`build`（T-0.5）、server 的 `dev`/`build`/`start`（T-0.6）、`migrate`/`migrate:status`（T-1.6）、`seed`（T-1.7）已换成真实命令，仅三包 `test` 仍是**标注 T-14.1 的 ASCII 占位**。
 - T-0.3 已落地：`tsconfig.base.json`（strict）、三包 `tsconfig.json`、ESLint 9 flat config、Prettier、`typecheck`/`lint`/`format`/`format:check` 脚本；`npm run verify` 为提交前统一校验。T-0.5 已把 web 的占位 `.ts` 换成真实入口，T-0.6 已把 server 的占位换成 NestJS 入口，T-0.7 已把 `packages/shared/src/index.ts` 换成真实共享导出。
@@ -41,7 +41,8 @@
 - T-3.6 已落地：`POST /api/auth/change-password` + `AUDIT_ACTIONS.CHANGE_PASSWORD` + `SessionService.revokeAllForUser(userId, exceptToken)`；事务内更新密码哈希、清 `must_change_password` 并撤销其他会话。**会话续期策略**：改密后保留当前会话（当前设备不掉线），其余会话立即失效；前端 `ChangePasswordPage` 三字段表单 + Modal 二次确认，成功后 `AuthContext.refresh()` 使 T-3.5 引导消失。T-3.5 的「改完不再出现」端到端验收已闭环。
 - T-3.7 已落地：`modules/users/`（`AdminUsersController` 类级 `@SuperAdminOnly()` + `AdminUsersService`）提供 `GET/POST /admin/users`、`PATCH /admin/users/:id/status`、`POST /admin/users/:id/reset-password`。**账号约定**：创建仅产出 `SUB_ADMIN`；账号正则 `^[A-Za-z0-9_.-]{3,64}$`；初始密码由 `PasswordService.generateInitialPassword` 生成或可选自定义（须过强度策略），仅响应返回一次、不落日志；停用/重置密码均事务内撤销目标用户全部会话；禁止停用或重置当前登录超管账号。操作日志 `USER_CREATE`/`USER_STATUS_UPDATE`/`USER_PASSWORD_RESET`。
 - T-3.8 已落地：`LoginPage`（账号密码表单 + 按 redirect/改密标记跳转）、`AdminUsersPage`（分页/筛选/空状态、创建、停用启用、重置密码与受控 Modal 二次确认、初始密码仅显示一次）、`api/admin-users.ts`，`MainLayout` 按角色显示菜单并新增「修改密码」入口。**前端约定**：`client.ts` 401 保留服务端消息、仅非登录接口触发会话失效跳转；登录页已登录跳转用 `redirectedRef` 避免与提交目标跳转竞态。**阶段 3 完成**（T-3.1～T-3.8）。
-- 当前已落地阶段 0/1/2/3；剩余任务按 `TODO_实施拆解_v0.3.md` 顺序继续推进（下一阶段：阶段 4 小文件直传 T-4.1～T-4.9）。
+- T-4.1 已落地：`GET /api/uploads/config`（受认证保护）由 `modules/uploads/upload-config.*` 下发配置中心的扩展名白名单与上传阈值；`FileSafetyService` 提供 `allowedExtensions()` / `acceptAttribute()` / `allowedExtensionsHint()` / `unsupportedFormatError()`，非法格式提示携带当前允许扩展名，与 `@arkiv/shared` 的生成函数同源；`config.schema.ts` 启动交叉校验白名单扩展名须有 MIME/分类映射；前端 `api/upload-config.ts`、`context/UploadConfigContext.tsx`（登录后拉取、登出清空）、`components/upload/UploadFormatHint.tsx` 复用同一份响应。**上传白名单约定**：`config/default.yaml` / `UPLOAD_ALLOWED_EXTENSIONS` 是扩展名白名单唯一来源，前端 `accept` 与限制说明不得硬编码，一律从 `/api/uploads/config` 获取；新增扩展名须同时在 `@arkiv/shared` 的 `EXTENSION_MIME_MAP` 与分类映射中登记。
+- 当前已落地阶段 0/1/2/3 与阶段 4 的 T-4.1；剩余任务按 `TODO_实施拆解_v0.3.md` 顺序继续推进（下一任务：T-4.2 上传路径判定）。
 - `.workbuddy/` 是 WorkBuddy 的项目内部记忆目录，已被 `.gitignore` 忽略，**不属于仓库内容、不要读取其中内容作为需求依据、也不要提交**。
 
 ### 1.1 目录骨架（阶段 0 已落地的部分）

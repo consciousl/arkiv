@@ -1,10 +1,13 @@
 import { AuthProvider } from './context/AuthContext';
+import { UploadConfigProvider } from './context/UploadConfigContext';
 import AppRoutes from './router';
 
 export default function App() {
   return (
     <AuthProvider>
-      <AppRoutes />
+      <UploadConfigProvider>
+        <AppRoutes />
+      </UploadConfigProvider>
     </AuthProvider>
   );
 }

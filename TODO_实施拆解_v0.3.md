@@ -260,9 +260,10 @@
 **前置**：阶段 2、3。
 **完成标志**：点选/拖拽多文件上传成功、元信息正确、非法格式与超限被明确拒绝、失败不留孤儿文件。
 
-- [ ] **T-4.1 格式白名单配置与前后端提示** · 映射 `FR-10` · 依赖 `T-1.3, T-2.9` · 规模 M
+- [x] **T-4.1 格式白名单配置与前后端提示** · 映射 `FR-10` · 依赖 `T-1.3, T-2.9` · 规模 M
   - 配置化白名单：PDF；Word `.doc/.docx`；Excel `.xls/.xlsx/.csv`；PPT `.ppt/.pptx`；图片 `.jpg/.jpeg/.png/.gif/.webp/.bmp`；视频 `.mp4/.webm`；压缩包 `.zip/.rar/.7z`；文本 `.txt/.md`。前端 `accept` 与限制说明同源生成。
-  - ✅ 完成标准：改配置文件增减扩展名后前后端同时生效；`.mov/.avi` 等不在白名单（FR-33 不承诺可播）。
+  - 📌 实现（2026-12-27）：后端新增 `GET /api/uploads/config`（受认证保护）下发配置中心白名单与上传阈值，由 `FileSafetyService` 复用 `@arkiv/shared` 的 `buildAcceptAttribute` / `buildAllowedExtensionsHint` 同源生成 `accept` 与中文说明；非法格式错误提示携带当前允许扩展名；`config.schema.ts` 增加白名单扩展名须有 MIME/分类映射的启动交叉校验，避免「配置加白名单但三重校验不认」；前端新增 `api/upload-config.ts`、`context/UploadConfigContext.tsx`（登录后拉取、登出清空）与 `components/upload/UploadFormatHint.tsx`，在资源页展示同源格式提示。
+  - ✅ 完成标准：改配置文件增减扩展名后前后端同时生效；`.mov/.avi` 等不在白名单（FR-33 不承诺可播）。（已验：`scripts/probe-upload-config.mjs` 双端口真实服务探针 10 项、`scripts/probe-upload-config-web.mjs` 真实后端响应驱动前端渲染探针 7 项全绿；全部既有前端探针复跑通过。）
 
 - [ ] **T-4.2 上传路径判定（直传 / 分片）** · 映射 `FR-12 / §5.1 触发条件` · 依赖 `T-4.1` · 规模 M
   - 服务端与前端统一判定：`size ≤ 分片阈值(20MB)` → 直传；`> 阈值` → 分片；`> 单文件上限(2GB)` 一律拒绝；阈值与上限均配置化。
@@ -834,7 +835,7 @@
 | --- | --- | --- |
 | 认证 | `POST /auth/login`、`POST /auth/logout`、`GET /auth/me`、`POST /auth/change-password` | T-3.2～T-3.6 |
 | 账号 | `GET/POST /admin/users`、`PATCH /admin/users/:id/status`、`POST /admin/users/:id/reset-password` | T-3.7 |
-| 直传 | `POST /uploads/direct`（流式 multipart，携带 remark） | T-4.3 |
+| 直传 | `GET /uploads/config`（配置化白名单与上传约束下发）、`POST /uploads/direct`（流式 multipart，携带 remark） | T-4.1, T-4.3 |
 | 分片 | `POST /uploads/init`、`POST /uploads/:upload_id/chunks`、`GET /uploads/:upload_id/progress`、`POST /uploads/:upload_id/merge`、`POST /uploads/:upload_id/cancel` | T-5.2～T-5.9 |
 | 资源 | `GET /resources`（分页/筛选/搜索/排序）、`GET /resources/:id` | T-8.1～T-8.5 |
 | 预览/读取 | `GET /resources/:id/content`（鉴权 + Range + 按需）、`GET /resources/:id/preview-meta` | T-9.1, T-10.1, T-10.2 |
@@ -909,3 +910,4 @@
 | T-3.6 | 2026-12-27 | `POST /api/auth/change-password` + 事务内清改密标记/撤销其他会话（保留当前）+ 前端三字段表单与 Modal 二次确认；前后端探针全绿，T-3.5 端到端联动闭环 |
 | T-3.7 | 2026-12-27 | `modules/users/` 四个超管子管理员接口 + 初始密码生成/改密标记/会话撤销/操作日志；越权 403 与停用即失效等 16 项探针全绿 |
 | T-3.8 | 2026-12-27 | 登录页与子管理员管理页全流程界面；修复 401 错误提示覆盖与登录跳转竞态；前端 9 项交互探针全绿，阶段 3 完成 |
+| T-4.1 | 2026-12-27 | `GET /api/uploads/config` 下发配置白名单与共享生成的 accept/提示；配置 schema 交叉校验映射完整性；前后端同源与配置增减双探针全绿，阶段 4 开始 |
