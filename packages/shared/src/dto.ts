@@ -321,3 +321,25 @@ export interface ResourceListResult {
   /** offset 模式返回当前页码；游标模式不返回 */
   page?: number;
 }
+
+/** GET /api/audit/logs 单条操作日志（T-12.2 / T-12.3 / FR-61 / FR-62） */
+export interface AuditLogItem {
+  id: string;
+  createdAt: string;
+  userId: string | null;
+  actor: string | null;
+  action: string;
+  resourceName: string | null;
+  ip: string | null;
+  result: 'SUCCESS' | 'FAIL';
+  detail: string | null;
+}
+
+/** 仅超管只读查询的操作日志分页结果 */
+export interface AuditLogListResult {
+  items: AuditLogItem[];
+  page: number;
+  pageSize: number;
+  total: number;
+  hasMore: boolean;
+}
