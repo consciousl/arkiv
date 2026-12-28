@@ -483,7 +483,7 @@
   - 关键字 LIKE/前缀策略与索引配合，转义通配符防注入；与筛选条件可叠加。
   - ✅ 完成标准：万级数据下搜索 ≤ 500ms；输入 `%`、`_` 等字符不报错、不越权。
 
-- [ ] **T-8.5 排序：上传时间 / 文件名 / 大小** · 映射 `FR-23` · 依赖 `T-8.1` · 规模 S
+- [x] **T-8.5 排序：上传时间 / 文件名 / 大小** · 映射 `FR-23` · 依赖 `T-8.1` · 规模 S
   - 三字段升降序，与游标分页兼容；索引排序避免 filesort 全表。
   - ✅ 完成标准：三种排序结果与数据库一致且分页不重复/不漏项。
 
@@ -969,3 +969,4 @@
 | T-8.2 | 2026-12-28 | 新增 `resources_created_at_id_idx` 复合索引迁移与 `check-indexes` 期望；列表服务支持 base64url 键集游标（`nextCursor / hasMore / total`）并兼容 `page/pageSize`；新增 `probe-resources-pagination.mjs` 13 项全绿（10050 条数据、EXPLAIN 无 filesort、第 1000 页 P95 9.9ms 与首页 11.0ms 同量级、1005 页全覆盖） |
 | T-8.3 | 2026-12-28 | 新增 `category / uploaderId / from / to` 参数化组合筛选与 `GET /api/resources/uploaders`（仅 id/username），筛选与游标 `AND` 叠加且 `total` 一致；共享 `getExtensionsByCategory`；新增 `probe-resources-filters.mjs` 15 项全绿（含 EXPLAIN 时间范围索引与非法参数 400），T-8.1/T-8.2 回归全绿 |
 | T-8.4 | 2026-12-28 | 新增 `keyword` 文件名/备注模糊搜索，`escapeLike` 转义 `\`、`%`、`_` 修复 Prisma `contains` 不转义通配符问题，与筛选/游标叠加；新增 `probe-resources-search.mjs` 10 项全绿（10006 条数据、特殊字符字面量命中、EXPLAIN 无 filesort、万级搜索 P95 14.6ms ≤ 500ms） |
+| T-8.5 | 2026-12-28 | 新增 `resources_original_name_id_idx`、`resources_size_id_idx` 复合索引迁移；`sortBy/order` 三字段升降序 + id 稳定 tie-break，游标绑定排序字段与方向（兼容旧格式，跨排序复用 400）；新增 `probe-resources-sort.mjs` 17 项全绿（6 种排序与数据库一致、EXPLAIN 无 filesort） |

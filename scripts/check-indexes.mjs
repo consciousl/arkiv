@@ -43,6 +43,22 @@ const EXPECTED_INDEXES = {
       ],
     },
     { name: 'resources_original_name_idx', unique: false, columns: [['original_name', 64]] },
+    {
+      name: 'resources_original_name_id_idx',
+      unique: false,
+      columns: [
+        ['original_name', null],
+        ['id', null],
+      ],
+    },
+    {
+      name: 'resources_size_id_idx',
+      unique: false,
+      columns: [
+        ['size', null],
+        ['id', null],
+      ],
+    },
     { name: 'resources_file_key_idx', unique: false, columns: [['file_key', null]] },
     {
       name: 'resources_uploader_id_file_key_key',

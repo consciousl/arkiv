@@ -82,6 +82,9 @@ model Resource {
   // T-8.2 游标分页的稳定排序键（created_at DESC, id DESC）；MySQL 8 反向扫描升序索引
   @@index([createdAt, id], map: "resources_created_at_id_idx")
   @@index([originalName(length: 64)])
+  // T-8.5 文件名/大小排序与键集游标复合索引
+  @@index([originalName, id], map: "resources_original_name_id_idx")
+  @@index([size, id], map: "resources_size_id_idx")
   @@map("resources")
 }
 

@@ -272,7 +272,14 @@ export interface ResourceListQuery {
   to?: string;
   /** 文件名 / 备注关键字模糊搜索（FR-22） */
   keyword?: string;
+  /** 排序字段（FR-23，默认 createdAt） */
+  sortBy?: ResourceSortBy;
+  /** 排序方向（默认 desc） */
+  order?: ResourceSortOrder;
 }
+
+export type ResourceSortBy = 'createdAt' | 'originalName' | 'size';
+export type ResourceSortOrder = 'asc' | 'desc';
 
 /** GET /api/resources/uploaders 响应（T-8.3 / FR-21 上传者下拉） */
 export interface ResourceUploaderItem {
