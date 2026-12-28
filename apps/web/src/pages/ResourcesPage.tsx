@@ -11,6 +11,7 @@ import {
   DatePicker,
   Empty,
   Input,
+  Modal,
   Select,
   Space,
   Table,
@@ -34,6 +35,7 @@ import {
   type ResourceUploaderItem,
 } from '@arkiv/shared';
 import { listResourceUploaders, listResources } from '../api/resources';
+import { batchDeleteResources, deleteResource } from '../api/resources-delete';
 import { resourceDownloadUrl } from '../api/preview';
 import { ApiError } from '../api/client';
 import UploadPanel from '../components/upload/UploadPanel';
@@ -127,6 +129,10 @@ export default function ResourcesPage() {
   const [selectedRowKeys, setSelectedRowKeys] = useState<string[]>([]);
   const [selectedRowsMap, setSelectedRowsMap] = useState<Record<string, ResourceListItem>>({});
   const [recent, setRecent] = useState<DirectUploadResult[]>([]);
+  const [deleteTarget, setDeleteTarget] = useState<
+    { kind: 'single'; item: ResourceListItem } | { kind: 'batch'; items: ResourceListItem[] } | null
+  >(null);
+  const [deleting, setDeleting] = useState(false);
 
   const load = useCallback(
     async (
@@ -203,6 +209,39 @@ export default function ResourcesPage() {
     const cursors: Record<number, string | null> = { 1: null };
     setCursorByPage(cursors);
     void load(1, pageSize, filters, cursors);
+  }
+
+  async function confirmDelete(): Promise<void> {
+    if (!deleteTarget || deleting) return;
+    setDeleting(true);
+    try {
+      if (deleteTarget.kind === 'single') {
+        const result = await deleteResource(deleteTarget.item.id);
+        void message.success(`已删除「${result.originalName}」`);
+      } else {
+        const result = await batchDeleteResources(deleteTarget.items.map((item) => item.id));
+        if (result.failed === 0) {
+          void message.success(`已删除 ${result.succeeded} 项资源`);
+        } else {
+          void message.warning(
+            `成功 ${result.succeeded} 项，失败 ${result.failed} 项：${result.items
+              .filter((item) => item.status !== 'deleted')
+              .map((item) => item.message)
+              .slice(0, 3)
+              .join('；')}`,
+          );
+        }
+      }
+      setDeleteTarget(null);
+      clearSelection();
+      const cursors: Record<number, string | null> = { 1: null };
+      setCursorByPage(cursors);
+      void load(1, pageSize, filters, cursors);
+    } catch (err) {
+      void message.error(err instanceof ApiError ? err.message : '删除失败，请稍后重试');
+    } finally {
+      setDeleting(false);
+    }
   }
 
   const selectedItems = selectedRowKeys
@@ -302,7 +341,7 @@ export default function ResourcesPage() {
             size="small"
             danger
             disabled={!row.actions.delete}
-            onClick={() => void message.info('删除资源接口将在 T-11.1 开放')}
+            onClick={() => setDeleteTarget({ kind: 'single', item: row })}
           >
             删除
           </Button>
@@ -402,7 +441,7 @@ export default function ResourcesPage() {
                 size="small"
                 danger
                 disabled={!canBatchDelete}
-                onClick={() => void message.info('批量删除接口将在 T-11.3 开放')}
+                onClick={() => setDeleteTarget({ kind: 'batch', items: selectedItems })}
               >
                 批量删除
               </Button>
@@ -536,6 +575,40 @@ export default function ResourcesPage() {
           ]}
         />
       </Card>
+      <Modal
+        open={deleteTarget !== null}
+        title="确认删除"
+        okText="确认删除"
+        cancelText="取消"
+        okButtonProps={{ danger: true, loading: deleting }}
+        cancelButtonProps={{ disabled: deleting }}
+        onCancel={() => {
+          if (!deleting) setDeleteTarget(null);
+        }}
+        onOk={() => void confirmDelete()}
+        destroyOnHidden
+      >
+        {deleteTarget?.kind === 'single' ? (
+          <Typography.Paragraph>
+            确定删除「{deleteTarget.item.originalName}」吗？
+            <Typography.Text type="danger">删除后不可恢复。</Typography.Text>
+          </Typography.Paragraph>
+        ) : (
+          <Typography.Paragraph>
+            确定删除选中的 {deleteTarget?.items.length ?? 0} 项资源吗？
+            <Typography.Text type="danger">删除后不可恢复。</Typography.Text>
+            {deleteTarget && deleteTarget.items.length > 0 ? (
+              <Typography.Paragraph type="secondary" style={{ marginTop: 8, marginBottom: 0 }}>
+                {deleteTarget.items
+                  .slice(0, 5)
+                  .map((item) => item.originalName)
+                  .join('、')}
+                {deleteTarget.items.length > 5 ? ` 等 ${deleteTarget.items.length} 项` : ''}
+              </Typography.Paragraph>
+            ) : null}
+          </Typography.Paragraph>
+        )}
+      </Modal>
     </Space>
   );
 }

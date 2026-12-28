@@ -595,7 +595,7 @@
   - 一次请求多条 ID，逐条归属校验；部分成功/部分拒绝时返回明确逐条结果；上限与限流明确。
   - ✅ 完成标准：混合本人/他人 ID 的批量请求只删本人的，返回逐条原因。
 
-- [ ] **T-11.4 二次确认 UI 与「不可恢复」提示** · 映射 `FR-50 / §6.2 敏感操作二次确认` · 依赖 `T-11.1, T-8.7` · 规模 M
+- [x] **T-11.4 二次确认 UI 与「不可恢复」提示** · 映射 `FR-50 / §6.2 敏感操作二次确认` · 依赖 `T-11.1, T-8.7` · 规模 M
   - 单条与批量均弹出确认，明确提示「删除后不可恢复」并显示文件名/数量；确认后删除并刷新列表。
   - ✅ 完成标准：不确认不发起删除请求；文案含不可恢复说明。
 
@@ -991,3 +991,4 @@
 | T-11.1 | 2026-12-28 | 新增 `apps/server/src/modules/resources/resources-delete.{service,controller}.ts`（`DELETE /api/resources/:id`）：服务端 `assertResourceDeleteAccess` 归属校验（超管全删、子管理员仅删本人）、复用 `ResourcesService.removeResourceById` 的引用计数删除；`ResourcesModule` 导入 `UploadConfigModule`；新增 `probe-resource-delete.mjs` 11 项全绿（401/CSRF 403/越权 403/超管删除/本人删除/404 及秒传共享引用计数） |
 | T-11.2 | 2026-12-28 | `StorageAdapter` 新增 `listFiles(relativeDir)`；新增 `OrphanFileSweepService`（`OnModuleInit` 启动巡检，仅回收符合 UUID 命名且无 `resources.relative_path` 引用的根级最终文件，保护共享引用/在途 `.part`/非 UUID 文件，异常只记日志不阻断启动）；新增 `probe-delete-consistency.mjs` 8 项全绿（EACCES 故障注入后 DB 已删/孤儿残留、`upload.cleanup_failed`、共享引用保留、sweep 回收、后端重启自动巡检、隔离目录 `check-consistency` 异常数 0），T-11.1 回归全绿 |
 | T-11.3 | 2026-12-28 | 新增 `DELETE /api/resources/batch`（路由先于 `:id`）：`MAX_BATCH_DELETE_IDS=100`、ID 去重与参数校验、逐条归属校验并执行 `deleteOne`，返回 `{total,succeeded,failed,items}` 含逐条 `deleted/forbidden/not_found/failed` 与中文原因；批量接口复用 `upload` 限流桶（429 + Retry-After）；新增 `probe-batch-delete.mjs` 12 项全绿（混合逐条结果、超管批量、共享引用计数、限流），T-11.1 回归全绿 |
+| T-11.4 | 2026-12-28 | 新增 `apps/web/src/api/resources-delete.ts`；`ResourcesPage` 单条与批量删除按钮改为打开 AntD `Modal` 二次确认，显示文件名/数量与红色「删除后不可恢复」，确认后按 `succeeded/failed` 与 `items[].message` 反馈并刷新列表；新增 `probe-delete-confirm-ui.mjs` 7 项全绿（取消不发请求、确认后 DB 同步清理），同步 `probe-resources-selection.mjs` 到真实确认弹窗；`npm run verify` 与 `check:consistency` 全绿 |

@@ -277,6 +277,7 @@ try {
 
   const React = await import('react');
   const { createRoot } = await import('react-dom/client');
+  const { ConfigProvider } = await import('antd');
   const { MemoryRouter } = await import('react-router-dom');
   const { AuthProvider } = await vite.ssrLoadModule('/src/context/AuthContext.tsx');
   const { UploadConfigProvider } = await vite.ssrLoadModule('/src/context/UploadConfigContext.tsx');
@@ -291,7 +292,15 @@ try {
         React.createElement(
           AuthProvider,
           null,
-          React.createElement(UploadConfigProvider, null, React.createElement(ResourcesPage)),
+          React.createElement(
+            UploadConfigProvider,
+            null,
+            React.createElement(
+              ConfigProvider,
+              { theme: { token: { motion: false } } },
+              React.createElement(ResourcesPage),
+            ),
+          ),
         ),
       ),
     );
@@ -320,8 +329,16 @@ try {
   await waitFor(() => bulkBar()?.textContent?.includes('已选择 3 项'), '仅选本人 3 项');
   assert(bulkDeleteButton()?.disabled === false, '仅选本人资源时批量删除可用');
   click(bulkDeleteButton());
-  await waitFor(() => pageText().includes('批量删除接口将在 T-11.3 开放'), '批量删除入口提示');
-  assert(true, '批量删除入口已接入占位提示');
+  await waitFor(() => pageText().includes('删除后不可恢复'), '批量删除二次确认弹窗');
+  assert(
+    pageText().includes('选中的 3 项资源') && pageText().includes('删除后不可恢复'),
+    '批量删除确认框显示数量与不可恢复提示',
+  );
+  const cancelDelete = [...document.querySelectorAll('.ant-modal button')].find(
+    (b) => (b.textContent ?? '').trim().replace(/\s/g, '') === '取消',
+  );
+  click(cancelDelete);
+  await waitFor(() => !document.querySelector('.ant-modal'), '取消批量删除关闭确认框');
 
   click(button('清空选择'));
   await waitFor(() => !bulkBar(), '重置跨页测试选择');
