@@ -40,12 +40,12 @@
 | 项 | 值 |
 | --- | --- |
 | 当前阶段 | 阶段 9 · 在线预览（阶段 0～8 完成，阶段 9 进行中） |
-| 最近完成 | T-9.2 预览框架与格式分发（FR-36 / §4.4） |
-| 下一个任务 | **T-9.3 PDF 预览（pdf.js 按页加载）**（FR-30 / §6.3；分页预览、翻页、缩放、跳页，按需按页/Range 加载不整文件下载，100MB PDF 首屏 ≤ 2s） |
+| 最近完成 | T-9.3 PDF 预览（pdf.js 按页加载，FR-30 / §6.3） |
+| 下一个任务 | **T-9.4 图片预览**（FR-31；浏览器内查看、缩放、上一张/下一张在当前列表/筛选结果的图片子集中切换，按需加载，连续切换 10 张无内存持续上涨） |
 | 挂起任务 | 无 |
-| 已完成功能点 | 82 / 128 |
+| 已完成功能点 | 83 / 128 |
 | 最近提交 | 见下方提交索引 |
-| 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.9.md`、`records/T-3.1.md` ～ `records/T-3.8.md`、`records/T-4.1.md` ～ `records/T-4.9.md`、`records/T-5.1.md` ～ `records/T-5.10.md`、`records/T-6.1.md` ～ `records/T-6.9.md`、`records/T-7.1.md` ～ `records/T-7.11.md`、`records/T-8.1.md` ～ `records/T-8.8.md`、`records/T-9.1.md` ～ `records/T-9.2.md` |
+| 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.9.md`、`records/T-3.1.md` ～ `records/T-3.8.md`、`records/T-4.1.md` ～ `records/T-4.9.md`、`records/T-5.1.md` ～ `records/T-5.10.md`、`records/T-6.1.md` ～ `records/T-6.9.md`、`records/T-7.1.md` ～ `records/T-7.11.md`、`records/T-8.1.md` ～ `records/T-8.8.md`、`records/T-9.1.md` ～ `records/T-9.3.md` |
 
 ### 提交索引（每个功能点一条）
 
@@ -134,6 +134,7 @@
 | T-8.8 | `test(T-8.8): 万级列表性能压测与索引 EXPLAIN 校验` | `records/T-8.8.md` |
 | T-9.1 | `feat(T-9.1): 预览权限判定与鉴权流式内容接口` | `records/T-9.1.md` |
 | T-9.2 | `feat(T-9.2): 预览容器、五类格式分发与上一项/下一项导航` | `records/T-9.2.md` |
+| T-9.3 | `feat(T-9.3): pdf.js 按 Range 分块加载与分页缩放预览` | `records/T-9.3.md` |
 
 ## 4. 新会话恢复流程（照做即可，不要凭记忆推测）
 

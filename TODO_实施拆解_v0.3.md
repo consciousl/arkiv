@@ -515,7 +515,7 @@
   - 预览路由/弹窗容器，按类型分发到 PDF / 图片 / 视频 / 文本 / 无预览组件；支持上一项/下一项导航（供 FR-31 使用）。
   - ✅ 完成标准：任意白名单格式点「预览」都落到正确组件，不白屏。
 
-- [ ] **T-9.3 PDF 预览（pdf.js 按页加载）** · 映射 `FR-30 / §6.3 PDF 首屏 ≤ 2s` · 依赖 `T-9.2` · 规模 L
+- [x] **T-9.3 PDF 预览（pdf.js 按页加载）** · 映射 `FR-30 / §6.3 PDF 首屏 ≤ 2s` · 依赖 `T-9.2` · 规模 L
   - 分页预览、翻页、缩放、跳页；按需（按页/Range）加载，不整文件下载到前端；首屏 ≤ 2s。
   - ✅ 完成标准：100MB PDF 首屏 2s 内出第一页，翻页/跳页/缩放正常。
 
@@ -975,3 +975,4 @@
 | T-8.8 | 2026-12-28 | 新增 `probe-list-performance.mjs` 与 `docs/reports/list-performance-T8.8.md`：20000 条数据下默认列表 P95 13.4ms、组合筛选+搜索+大小排序 16.6ms、常规接口 ≤ 8.4ms、游标深页 12.5ms，EXPLAIN 5 种形态全走索引无 filesort/全表扫描，`DB_SLOW_QUERY_MS=50` 下慢查询 0 条；**阶段 8 完成（80 / 128）** |
 | T-9.1 | 2026-12-28 | 共享 DTO 新增 `ResourcePreviewInfo`；新增 `apps/server/src/modules/preview/`（`resolvePreviewType` 白名单判定、`GET /api/resources/:id/preview` 元信息与权限、`GET /api/resources/:id/content` 鉴权流式与 RFC 7233 单段 Range，416 带 `Content-Range: bytes */size`，无静态存储 URL）；新增 `probe-preview-access.mjs` 22 项全绿与 `npm run verify`、`check:consistency` 全绿 |
 | T-9.2 | 2026-12-28 | 新增 `apps/web/src/api/preview.ts` 与 `apps/web/src/components/preview/`（五类组件 + `PREVIEW_VIEWERS` 分发注册表与 `PreviewViewerProps`）；重写 `PreviewPage.tsx` 为预览容器（元信息、上一项/下一项、返回列表、加载/错误重试、直接链接回退构建兄弟集），列表页预览按钮传入 `siblingIds`；新增 `probe-preview-dispatch.mjs` 13 项全绿与相关 UI 探针、`npm run verify`、`check:consistency` 全绿 |
+| T-9.3 | 2026-12-28 | 安装 `pdfjs-dist@5.7.284`；`PdfPreview` 使用 `disableAutoFetch + disableStream + 64KB rangeChunkSize` 按 Range 分块读取，只渲染当前页，支持翻页/跳页/缩放（50%～250%）与文档销毁；新增 `probe-pdf-preview.mjs` 13 项全绿（100MB PDF 首屏 141ms ≤ 2s、仅 2 次 206 Range 合计 66,935 B）与共享 `probe-dom-polyfills.mjs`；相关 UI 探针、`npm run verify`、`check:consistency` 全绿 |

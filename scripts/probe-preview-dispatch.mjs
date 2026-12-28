@@ -20,6 +20,7 @@ import { config as loadDotenv } from 'dotenv';
 import bcrypt from 'bcryptjs';
 import mysql from 'mysql2/promise';
 import { parse as parseYaml } from 'yaml';
+import { installPdfjsNodePolyfills } from './probe-dom-polyfills.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const realFetch = globalThis.fetch.bind(globalThis);
@@ -133,6 +134,7 @@ window.matchMedia =
     dispatchEvent: () => false,
   }));
 globalThis.IS_REACT_ACT_ENVIRONMENT = false;
+installPdfjsNodePolyfills(window);
 
 let sessionCookieHeader = '';
 let csrfCookieHeader = '';
