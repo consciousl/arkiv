@@ -17,7 +17,7 @@ interface ChangePasswordFormValues {
 }
 
 export default function ChangePasswordPage() {
-  const { refresh } = useAuth();
+  const { refresh, user } = useAuth();
   const navigate = useNavigate();
   const [form] = Form.useForm<ChangePasswordFormValues>();
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -37,6 +37,8 @@ export default function ChangePasswordPage() {
       form.resetFields();
     } catch (err) {
       setConfirmOpen(false);
+      // 表单校验未通过时字段下方已显示具体中文提示，不再重复覆盖为通用失败文案
+      if (err && typeof err === 'object' && 'errorFields' in err) return;
       setError(err instanceof ApiError ? err.message : '修改密码失败，请稍后重试');
     } finally {
       setSubmitting(false);
@@ -45,11 +47,12 @@ export default function ChangePasswordPage() {
 
   return (
     <Card title="修改密码" style={{ maxWidth: 520 }}>
-      <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-        {success && <Alert type="success" showIcon message={success} />}
-        {error && <Alert type="error" showIcon message={error} />}
-        <Typography.Paragraph type="secondary">
-          新密码须满足长度与字符组合要求；修改成功后其他设备的登录会话将立即失效。
+      <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
+        {success && <Alert type="success" showIcon title={success} />}
+        {error && <Alert type="error" showIcon title={error} />}
+        <Typography.Paragraph type="secondary" style={{ marginBottom: 0 }}>
+          新密码须为 8～128
+          位，且至少包含大写字母、小写字母、数字、特殊字符中的三类；不能包含空白字符或账号名。修改成功后其他设备的登录会话将立即失效。
         </Typography.Paragraph>
         <Form form={form} layout="vertical" onFinish={() => setConfirmOpen(true)}>
           <Form.Item
@@ -62,7 +65,37 @@ export default function ChangePasswordPage() {
           <Form.Item
             label="新密码"
             name="newPassword"
-            rules={[{ required: true, message: '请输入新密码' }]}
+            extra="8～128 位，且至少包含大写字母、小写字母、数字、特殊字符中的三类；不能包含空白字符或账号名。"
+            rules={[
+              { required: true, message: '请输入新密码' },
+              {
+                validator(_, value: string | undefined) {
+                  if (!value) return Promise.resolve();
+                  if (value.length < 8 || value.length > 128) {
+                    return Promise.reject(new Error('新密码长度须为 8～128 位'));
+                  }
+                  const classes = [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9\s]/].filter((re) =>
+                    re.test(value),
+                  ).length;
+                  if (classes < 3) {
+                    return Promise.reject(
+                      new Error('新密码须至少包含大写字母、小写字母、数字、特殊字符中的三类'),
+                    );
+                  }
+                  if (/\s/.test(value)) {
+                    return Promise.reject(new Error('新密码不能包含空白字符'));
+                  }
+                  const username = user?.username ?? '';
+                  if (
+                    username.length >= 3 &&
+                    value.toLowerCase().includes(username.toLowerCase())
+                  ) {
+                    return Promise.reject(new Error('新密码不能包含账号名'));
+                  }
+                  return Promise.resolve();
+                },
+              },
+            ]}
           >
             <Input.Password autoComplete="new-password" placeholder="请输入新密码" />
           </Form.Item>

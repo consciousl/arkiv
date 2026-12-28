@@ -111,6 +111,7 @@ export default function ResourcesPage() {
   const [filters, setFilters] = useState<FilterState>(DEFAULT_FILTERS);
   const [keywordInput, setKeywordInput] = useState('');
   const [uploaders, setUploaders] = useState<ResourceUploaderItem[]>([]);
+  const [uploadersError, setUploadersError] = useState('');
   const [items, setItems] = useState<ResourceListItem[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -176,8 +177,18 @@ export default function ResourcesPage() {
   useEffect(() => {
     void load(1, pageSize, DEFAULT_FILTERS, { 1: null });
     void listResourceUploaders()
-      .then(setUploaders)
-      .catch(() => setUploaders([]));
+      .then((list) => {
+        setUploaders(list);
+        setUploadersError('');
+      })
+      .catch((err: unknown) => {
+        setUploaders([]);
+        setUploadersError(
+          err instanceof ApiError
+            ? `上传者列表加载失败：${err.message}`
+            : '上传者列表加载失败，请刷新页面重试',
+        );
+      });
     // 仅在首次挂载时加载首页与上传者下拉
   }, []);
 
@@ -390,6 +401,7 @@ export default function ResourcesPage() {
             options={uploaders.map((item) => ({ value: item.id, label: item.username }))}
             value={filters.uploaderId}
             onChange={(value) => applyFilters({ uploaderId: value })}
+            notFoundContent={uploadersError || '暂无上传者'}
           />
           <DatePicker.RangePicker
             showTime

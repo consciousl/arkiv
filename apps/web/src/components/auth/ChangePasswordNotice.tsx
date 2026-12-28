@@ -20,7 +20,7 @@ export default function ChangePasswordNotice() {
       type="warning"
       showIcon
       banner
-      message={
+      title={
         <Space wrap>
           <span>当前账号仍在使用初始密码，请尽快修改密码以保障账号安全。</span>
           <Button size="small" type="primary" onClick={() => navigate(CHANGE_PASSWORD_PATH)}>

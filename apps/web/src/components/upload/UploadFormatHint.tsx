@@ -24,7 +24,7 @@ export default function UploadFormatHint() {
     <Alert
       type="info"
       showIcon
-      message={`支持格式：${config.allowedExtensionsHint}`}
+      title={`支持格式：${config.allowedExtensionsHint}`}
       description={
         <Typography.Text type="secondary">
           仅允许上述扩展名；服务端同时校验 MIME 与文件内容头，伪装格式会被拒绝。

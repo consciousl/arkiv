@@ -56,7 +56,7 @@ export default function LoginPage() {
         <Typography.Paragraph type="secondary">
           请使用管理员分配的账号登录；登录失败提示不区分账号是否存在。
         </Typography.Paragraph>
-        {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} />}
+        {error && <Alert type="error" showIcon title={error} style={{ marginBottom: 16 }} />}
         <Form<LoginFormValues> layout="vertical" onFinish={(values) => void submit(values)}>
           <Form.Item
             label="账号"

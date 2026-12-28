@@ -59,6 +59,7 @@ export default function AdminUsersPage() {
   const [error, setError] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState('');
   const [createForm] = Form.useForm<CreateFormValues>();
   const [initialPasswordOnce, setInitialPasswordOnce] = useState<{
     username: string;
@@ -92,14 +93,12 @@ export default function AdminUsersPage() {
   }, [load, user?.role]);
 
   if (user?.role !== 'SUPER_ADMIN') {
-    return (
-      <Alert type="warning" showIcon message="无权限访问账号管理：仅超级管理员可管理子管理员" />
-    );
+    return <Alert type="warning" showIcon title="无权限访问账号管理：仅超级管理员可管理子管理员" />;
   }
 
   const handleCreate = async (values: CreateFormValues) => {
     setCreating(true);
-    setError('');
+    setCreateError('');
     try {
       const result = await createAdminUser({
         username: values.username.trim(),
@@ -114,7 +113,8 @@ export default function AdminUsersPage() {
       });
       await load();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : '创建账号失败，请稍后重试');
+      // 错误提示展示在新建弹窗内，避免弹窗遮挡页面顶部提示导致用户看不到失败原因
+      setCreateError(err instanceof ApiError ? err.message : '创建账号失败，请稍后重试');
     } finally {
       setCreating(false);
     }
@@ -233,18 +233,18 @@ export default function AdminUsersPage() {
   ];
 
   return (
-    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+    <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
       <Typography.Title level={4} style={{ margin: 0 }}>
         子管理员管理
       </Typography.Title>
-      {error && <Alert type="error" showIcon message={error} />}
+      {error && <Alert type="error" showIcon title={error} />}
       {initialPasswordOnce && (
         <Alert
           type="success"
           showIcon
           closable
           onClose={() => setInitialPasswordOnce(null)}
-          message={`账号「${initialPasswordOnce.username}」${initialPasswordOnce.action}成功：初始密码 ${initialPasswordOnce.password}（仅显示一次，请妥善转交）`}
+          title={`账号「${initialPasswordOnce.username}」${initialPasswordOnce.action}成功：初始密码 ${initialPasswordOnce.password}（仅显示一次，请妥善转交）`}
         />
       )}
       <Card>
@@ -282,6 +282,7 @@ export default function AdminUsersPage() {
             type="primary"
             onClick={() => {
               setError('');
+              setCreateError('');
               setCreateOpen(true);
             }}
           >
@@ -314,8 +315,14 @@ export default function AdminUsersPage() {
         cancelText="取消"
         confirmLoading={creating}
         onOk={() => void createForm.submit()}
-        onCancel={() => setCreateOpen(false)}
+        onCancel={() => {
+          setCreateError('');
+          setCreateOpen(false);
+        }}
       >
+        {createError && (
+          <Alert type="error" showIcon title={createError} style={{ marginBottom: 12 }} />
+        )}
         <Form form={createForm} layout="vertical" onFinish={(values) => void handleCreate(values)}>
           <Form.Item
             label="账号"
@@ -333,7 +340,36 @@ export default function AdminUsersPage() {
           <Form.Item
             label="初始密码（可选）"
             name="initialPassword"
-            extra="留空由系统生成合规随机密码；创建成功后仅显示一次。"
+            extra="留空由系统生成合规随机密码；如填写须为 8～128 位，且至少包含大写字母、小写字母、数字、特殊字符中的三类，不能包含空白字符或账号名；创建成功后仅显示一次。"
+            rules={[
+              ({ getFieldValue }) => ({
+                validator(_, value: string | undefined) {
+                  if (!value) return Promise.resolve();
+                  if (value.length < 8 || value.length > 128) {
+                    return Promise.reject(new Error('初始密码长度须为 8～128 位'));
+                  }
+                  const classes = [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9\s]/].filter((re) =>
+                    re.test(value),
+                  ).length;
+                  if (classes < 3) {
+                    return Promise.reject(
+                      new Error('初始密码须至少包含大写字母、小写字母、数字、特殊字符中的三类'),
+                    );
+                  }
+                  if (/\s/.test(value)) {
+                    return Promise.reject(new Error('初始密码不能包含空白字符'));
+                  }
+                  const username = String(getFieldValue('username') ?? '').trim();
+                  if (
+                    username.length >= 3 &&
+                    value.toLowerCase().includes(username.toLowerCase())
+                  ) {
+                    return Promise.reject(new Error('初始密码不能包含账号名'));
+                  }
+                  return Promise.resolve();
+                },
+              }),
+            ]}
           >
             <Input.Password placeholder="留空自动生成" />
           </Form.Item>
