@@ -672,9 +672,10 @@
   - ✅ 完成标准：压测记录数值达标，慢查询日志可定位并已优化。
   - 📌 实现（2026-12-28）：新增 `scripts/probe-perf-hardening.mjs` 与 `docs/reports/perf-hardening-T13.6.md`（端口 3180，20,000 资源 + 2,000 操作日志，三轮不同配置顺序启动）——A 轮 `DB_POOL_SIZE=3 / UPLOAD_CHUNK_CONCURRENCY=1`：7 个常规接口（`/health`、`/auth/me`、`/uploads/config`、`/resources/uploaders`、预览元信息、鉴权下载、`/audit/logs`）P95 4.0～13.9ms ≤ 300ms，万级列表/筛选搜索/排序/深页 P95 8.9～20.1ms ≤ 500ms，40 并发连接峰值 3 ≤ 池上限 3；B 轮 `DB_POOL_SIZE=20 / UPLOAD_CHUNK_CONCURRENCY=8`：`/uploads/config` 下发 `chunkConcurrency=8`，80 并发全部 200 且连接峰值 20（>3 且 ≤20）证明配置放大承载；C 轮 `DB_SLOW_QUERY_MS=1` 捕获 `db.slow_query`（含 at/durationMs/target/query、无 params/密码哈希）；顺序负载 200ms 阈值 0 条慢查询；6 类 EXPLAIN 全走索引无 filesort/全表扫描。未改业务代码（无需新增索引）。
 
-- [ ] **T-13.7 内存与流式核查（2GB 合并 / 下载）** · 映射 `§5.1 内存约束 / §6.3` · 依赖 `T-5.7, T-10.3` · 规模 L
+- [x] **T-13.7 内存与流式核查（2GB 合并 / 下载）** · 映射 `§5.1 内存约束 / §6.3` · 依赖 `T-5.7, T-10.3` · 规模 L
   - 2GB 合并与下载期间内存采样，常驻 < 100MB；检查无整文件 Buffer、无一次性读取。
   - ✅ 完成标准：内存曲线平稳，不随文件大小线性增长（§8.8）。
+  - 📌 实现（2026-12-28）：新增 `scripts/probe-memory-streaming.mjs`（隔离存储，端口 3181）与 `docs/reports/memory-streaming-T13.7.md`，两次连续运行全部断言通过——静态核查服务端业务代码（除 `config-loader.ts`）无 `readFile/readFileSync`，下载/预览/分片/直传/合并均以 `createReadStream` + `stream.pipeline` 流式处理（合并 `highWaterMark: 1` 逐片惰性打开、存储读取带 `start/end`）；真实 2GB（103 × 20MB 分片）合并全程 RSS 峰值增量 35.0～41.1MB（多次复跑 31.0～41.1MB）< 100MB、结束后 11.4～17.9MB、103 个临时分片清空、最终文件首/中/尾字节与 SHA-256 一致；同一 2GB 产物全量下载（9.6～10.7s、字节/头中尾一致）+ 20 次 256KB Range + 预览尾部 64KB Range 期间 RSS 峰值增量 18.3～25.8MB（复跑 0.8～31.1MB）< 100MB、首/末 512MB 窗口峰值差 1.5～2.3MB（复跑最大 9.8MB）；64MB 对照下载峰值增量 17.6～24.7MB（复跑 0.8～29.0MB），文件放大 32 倍后内存不线性增长。口径说明：空载基线约 120MB 为 Node/Nest/Prisma 固定常驻，沿用 T-5.8/T-10.3 以流式峰值增量 < 100MB 判定。未改业务代码。
 
 - [ ] **T-13.8 §6.5 预埋约束逐条走查** · 映射 `§6.5 全部 7 条` · 依赖 阶段 0～12 · 规模 M
   - 轻量（单进程、无 Office 转换/搜索/消息中间件常驻）、配置外置、存储可替换、DB 只存相对路径、无状态会话、按需读取、启动简单（除 MySQL 外无外部服务）。
@@ -1010,3 +1011,4 @@
 | T-13.4 | 2026-12-28 | 新增 `probe-error-response.mjs` 19 项全绿（连续两次）：参数校验失败 400、未知路由 404、未登录 401 均统一三字段错误体；临时重命名 `resources` 表触发 DB 异常 → 500 固定中文文案且堆栈/SQL 仅入 pino 应用日志；物理文件缺失/目录占位下载与预览 → 404 `1012` 无磁盘路径；合并任务不存在 403、缺失分片 409 `1005` 且 `data` 仅 `missingChunkIndexes`；通用断言无绝对路径/堆栈/SQL/`ENOENT` 泄露；未改业务代码 |
 | T-13.5 | 2026-12-28 | 新增 `probe-sensitive-confirm-audit.mjs` 16 项全绿（真实后端 + jsdom 真实渲染）：删除/停用/启用/重置密码均弹出含对象名与后果说明的二次确认框，取消不产生请求与数据变更；确认后分别写 `RESOURCE_DELETE`/`USER_STATUS_UPDATE`/`USER_PASSWORD_RESET`/`CHANGE_PASSWORD` 操作日志，字段齐全、IP 为可信 socket 地址、重置与改密日志不含明文密码；重置后 `must_change_password=1` 且新初始密码仅界面展示一次。**顺带修复** 4 个既有 App 渲染探针缺少 `DOMMatrix` polyfill（T-9.3 引入 pdf.js 后回归），全部复跑通过 |
 | T-13.6 | 2026-12-28 | 新增 `probe-perf-hardening.mjs` 与 `docs/reports/perf-hardening-T13.6.md`：20,000 资源 + 2,000 日志下 A 轮（池=3/分片并发=1）常规接口 P95 ≤ 13.9ms、万级列表/搜索/排序/深页 P95 ≤ 20.1ms、40 并发连接峰值 3；B 轮（池=20/分片并发=8）`chunkConcurrency=8` 下发且 80 并发连接峰值 20 全部 200；C 轮 `DB_SLOW_QUERY_MS=1` 捕获 `db.slow_query`（可定位、无 params）；6 类 EXPLAIN 全走索引无 filesort；未改业务代码 |
+| T-13.7 | 2026-12-28 | 新增 `probe-memory-streaming.mjs` 与 `docs/reports/memory-streaming-T13.7.md`（多次运行全绿）：静态核查业务代码无整文件读入，合并/下载/预览全链路 `createReadStream` + `pipeline`；真实 2GB 合并（103×20MB）RSS 峰值增量 35.0～41.1MB、下载 + 20 次 Range + 预览尾部 Range 峰值增量 18.3～25.8MB（均 < 100MB），首/末 512MB 窗口峰值差 ≤ 2.3MB，64MB 对照峰值增量 17.6～24.7MB 证明不随文件大小线性增长；未改业务代码 |
