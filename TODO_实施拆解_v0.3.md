@@ -523,7 +523,7 @@
   - 浏览器内查看、缩放、上一张/下一张（在当前列表/筛选结果的图片子集中切换）；按需加载。
   - ✅ 完成标准：连续切换 10 张图片无内存持续上涨，缩放正常。
 
-- [ ] **T-9.5 视频预览（HTML5 + Range）** · 映射 `FR-32 / §6.3 视频起播与拖动` · 依赖 `T-9.2, T-10.2` · 规模 L
+- [x] **T-9.5 视频预览（HTML5 + Range）** · 映射 `FR-32 / §6.3 视频起播与拖动` · 依赖 `T-9.2, T-10.2` · 规模 L
   - `<video>` 播放、进度拖动、音量、全屏；服务端支持 HTTP Range，不整文件加载；仅 `.mp4/.webm` 承诺可播（FR-33 不承诺 mov/avi）。
   - ✅ 完成标准：拖动到 90% 时只发起 Range 请求，起播快且内存平稳。
 
@@ -977,3 +977,4 @@
 | T-9.2 | 2026-12-28 | 新增 `apps/web/src/api/preview.ts` 与 `apps/web/src/components/preview/`（五类组件 + `PREVIEW_VIEWERS` 分发注册表与 `PreviewViewerProps`）；重写 `PreviewPage.tsx` 为预览容器（元信息、上一项/下一项、返回列表、加载/错误重试、直接链接回退构建兄弟集），列表页预览按钮传入 `siblingIds`；新增 `probe-preview-dispatch.mjs` 13 项全绿与相关 UI 探针、`npm run verify`、`check:consistency` 全绿 |
 | T-9.3 | 2026-12-28 | 安装 `pdfjs-dist@5.7.284`；`PdfPreview` 使用 `disableAutoFetch + disableStream + 64KB rangeChunkSize` 按 Range 分块读取，只渲染当前页，支持翻页/跳页/缩放（50%～250%）与文档销毁；新增 `probe-pdf-preview.mjs` 13 项全绿（100MB PDF 首屏 141ms ≤ 2s、仅 2 次 206 Range 合计 66,935 B）与共享 `probe-dom-polyfills.mjs`；相关 UI 探针、`npm run verify`、`check:consistency` 全绿 |
 | T-9.4 | 2026-12-28 | 预览上下文扩展 `siblingItems`（列表/筛选结果条目）；`ImagePreview` 按 `category === 'image'` 过滤图片子集，支持上一张/下一张、缩放 25%～400% 与适应窗口，切换时清空旧 `src` 释放位图且仅按需加载当前图片；新增 `probe-image-preview.mjs` 24 项全绿（连续切换 10 张始终 1 个 img、无 blob/data URL 堆积）与相关回归全绿 |
+| T-9.5 | 2026-12-28 | `VideoPreview` 落地 HTML5 `<video controls preload=metadata>` + 鉴权 `/content` Range、音量滑块/静音/取消静音/全屏与加载失败重试，明确仅 .mp4/.webm 承诺可播；新增 `probe-video-preview.mjs` 11 项全绿（90% 拖动仅取 206 Range 尾部约 10% 字节且字节一致、.mov 落无预览）与相关回归全绿 |
