@@ -40,12 +40,12 @@
 | 项 | 值 |
 | --- | --- |
 | 当前阶段 | 阶段 8 · 资源列表与检索（阶段 0～7 完成，阶段 8 进行中） |
-| 最近完成 | T-8.5 排序：上传时间 / 文件名 / 大小（FR-23） |
-| 下一个任务 | **T-8.6 列表页 UI**（FR-20 / §6.6；AntD Table 类型图标/大小/时间/上传者/操作列、分页器、筛选栏、搜索框、排序表头、中文空状态与失败重试，依赖 T-8.1～T-8.5） |
+| 最近完成 | T-8.6 列表页 UI（FR-20） |
+| 下一个任务 | **T-8.7 多选与批量选择状态**（FR-24 / FR-55；行选择、跨页选择策略、已选数量与清空、批量操作栏；删除按钮按权限与归属禁用/过滤） |
 | 挂起任务 | 无 |
-| 已完成功能点 | 77 / 128 |
+| 已完成功能点 | 78 / 128 |
 | 最近提交 | 见下方提交索引 |
-| 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.9.md`、`records/T-3.1.md` ～ `records/T-3.8.md`、`records/T-4.1.md` ～ `records/T-4.9.md`、`records/T-5.1.md` ～ `records/T-5.10.md`、`records/T-6.1.md` ～ `records/T-6.9.md`、`records/T-7.1.md` ～ `records/T-7.11.md`、`records/T-8.1.md` ～ `records/T-8.5.md` |
+| 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.9.md`、`records/T-3.1.md` ～ `records/T-3.8.md`、`records/T-4.1.md` ～ `records/T-4.9.md`、`records/T-5.1.md` ～ `records/T-5.10.md`、`records/T-6.1.md` ～ `records/T-6.9.md`、`records/T-7.1.md` ～ `records/T-7.11.md`、`records/T-8.1.md` ～ `records/T-8.6.md` |
 
 ### 提交索引（每个功能点一条）
 
@@ -129,6 +129,7 @@
 | T-8.3 | `feat(T-8.3): 资源列表类型/上传者/时间范围组合筛选` | `records/T-8.3.md` |
 | T-8.4 | `feat(T-8.4): 资源列表文件名与备注通配符转义模糊搜索` | `records/T-8.4.md` |
 | T-8.5 | `feat(T-8.5): 资源列表三字段升降序排序与排序感知游标` | `records/T-8.5.md` |
+| T-8.6 | `feat(T-8.6): 落地资源列表页 UI 与筛选排序分页交互` | `records/T-8.6.md` |
 
 ## 4. 新会话恢复流程（照做即可，不要凭记忆推测）
 

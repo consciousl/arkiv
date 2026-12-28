@@ -487,7 +487,7 @@
   - 三字段升降序，与游标分页兼容；索引排序避免 filesort 全表。
   - ✅ 完成标准：三种排序结果与数据库一致且分页不重复/不漏项。
 
-- [ ] **T-8.6 列表页 UI** · 映射 `FR-20 / §6.6` · 依赖 `T-8.1～T-8.5, T-0.5` · 规模 M
+- [x] **T-8.6 列表页 UI** · 映射 `FR-20 / §6.6` · 依赖 `T-8.1～T-8.5, T-0.5` · 规模 M
   - AntD Table：类型图标、大小人性化格式、时间、上传者、操作列（预览 / 下载 / 删除）、分页器、筛选栏、搜索框、排序表头；中文空状态与失败重试。
   - ✅ 完成标准：不调 curl 即可完成筛选、搜索、排序、翻页。
 
@@ -970,3 +970,4 @@
 | T-8.3 | 2026-12-28 | 新增 `category / uploaderId / from / to` 参数化组合筛选与 `GET /api/resources/uploaders`（仅 id/username），筛选与游标 `AND` 叠加且 `total` 一致；共享 `getExtensionsByCategory`；新增 `probe-resources-filters.mjs` 15 项全绿（含 EXPLAIN 时间范围索引与非法参数 400），T-8.1/T-8.2 回归全绿 |
 | T-8.4 | 2026-12-28 | 新增 `keyword` 文件名/备注模糊搜索，`escapeLike` 转义 `\`、`%`、`_` 修复 Prisma `contains` 不转义通配符问题，与筛选/游标叠加；新增 `probe-resources-search.mjs` 10 项全绿（10006 条数据、特殊字符字面量命中、EXPLAIN 无 filesort、万级搜索 P95 14.6ms ≤ 500ms） |
 | T-8.5 | 2026-12-28 | 新增 `resources_original_name_id_idx`、`resources_size_id_idx` 复合索引迁移；`sortBy/order` 三字段升降序 + id 稳定 tie-break，游标绑定排序字段与方向（兼容旧格式，跨排序复用 400）；新增 `probe-resources-sort.mjs` 17 项全绿（6 种排序与数据库一致、EXPLAIN 无 filesort） |
+| T-8.6 | 2026-12-28 | 新增 `apps/web/src/api/resources.ts` 与完整 AntD `ResourcesPage`：类型标签/大小/时间/上传者/备注/操作列、筛选栏、三字段排序表头、游标分页、中文空状态与失败重试（精确恢复失败页）；新增 `probe-resources-ui.mjs` 12 项全绿（jsdom + Vite SSR 真实渲染） |
