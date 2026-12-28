@@ -273,7 +273,11 @@ export default function ResourcesPage() {
             type="link"
             size="small"
             disabled={!row.actions.preview}
-            onClick={() => navigate(`/resources/${encodeURIComponent(row.id)}/preview`)}
+            onClick={() =>
+              navigate(`/resources/${encodeURIComponent(row.id)}/preview`, {
+                state: { siblingIds: items.map((item) => item.id) },
+              })
+            }
           >
             预览
           </Button>
