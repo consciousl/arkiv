@@ -256,13 +256,26 @@ export interface ResourceListItem {
   };
 }
 
-/** GET /api/resources 查询与响应（T-8.1 / T-8.2 / FR-20 / §6.1 分页） */
+/** GET /api/resources 查询与响应（T-8.1～T-8.3 / FR-20 / FR-21 / §6.1 分页） */
 export interface ResourceListQuery {
   /** 传统页码（默认 1）；深分页推荐改用 cursor */
   page?: number;
   pageSize: number;
   /** 不透明游标（base64url 编码的排序键），与 page 互斥时优先 */
   cursor?: string;
+  /** 文件类型分类筛选（FR-21） */
+  category?: FileCategory | 'OTHER';
+  /** 上传者用户 ID 筛选（FR-21） */
+  uploaderId?: string;
+  /** 上传时间范围（含端点，ISO 8601，FR-21 / created_at 索引） */
+  from?: string;
+  to?: string;
+}
+
+/** GET /api/resources/uploaders 响应（T-8.3 / FR-21 上传者下拉） */
+export interface ResourceUploaderItem {
+  id: string;
+  username: string;
 }
 
 export interface ResourceListResult {

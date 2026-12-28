@@ -98,6 +98,7 @@ try {
     password: db.password,
     database: db.name,
     allowPublicKeyRetrieval: true,
+    timezone: 'Z',
   });
   const hash = await bcrypt.hash(password, 8);
   await connection.execute(

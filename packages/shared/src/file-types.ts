@@ -107,6 +107,11 @@ export function getFileCategoryByExtension(extension: string): FileCategory | un
   return undefined;
 }
 
+/** 由文件类型分类反查扩展名列表（T-8.3 列表筛选参数化查询用） */
+export function getExtensionsByCategory(category: FileCategory): readonly string[] {
+  return CATEGORY_EXTENSIONS[category] ?? [];
+}
+
 /** 由白名单同源生成 input[type=file] 的 accept 属性 */
 export function buildAcceptAttribute(extensions: readonly string[] = ALLOWED_EXTENSIONS): string {
   return extensions.map((ext) => ext.toLowerCase()).join(',');

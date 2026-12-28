@@ -475,7 +475,7 @@
   - 避免大 offset 全表扫描；稳定排序键 + 游标或键集分页；返回总数/是否有下一页。
   - ✅ 完成标准：翻到第 1000 页耗时与第 1 页同量级；`EXPLAIN` 走索引。
 
-- [ ] **T-8.3 筛选：类型 / 上传者 / 时间范围** · 映射 `FR-21` · 依赖 `T-8.1` · 规模 M
+- [x] **T-8.3 筛选：类型 / 上传者 / 时间范围** · 映射 `FR-21` · 依赖 `T-8.1` · 规模 M
   - 组合筛选条件、参数化查询；上传者下拉来自 users；时间范围用 `created_at` 索引。
   - ✅ 完成标准：三条件任意组合结果正确，慢查询日志无全表扫描。
 
@@ -967,3 +967,4 @@
 | T-7.11 | 2026-12-27 | 新增只读巡检 `scripts/check-consistency.mjs`（`npm run check:consistency`，核对资源记录/最终文件/临时分片/在途 .part，异常退出码 1，实测检出并清理 25 项历史探针遗留后默认目录为 0 异常）；新增 `probe-no-dirty-data.mjs` 24 项全绿（直传中断、分片中断、合并崩溃恢复、取消清理各阶段巡检干净，未合并前不写 `resources`）；AGENTS/README 同步阶段 7 完成；**阶段 7 完成（72 / 128）** |
 | T-8.1 | 2026-12-28 | 共享 DTO 新增 `ResourceListItem / ResourceListQuery / ResourceListResult`；新增 `apps/server/src/modules/resources/`（`GET /api/resources`，稳定排序 `createdAt DESC, id DESC`、基础分页、按角色与归属计算 `actions`，不泄露存储路径/摘要）；新增 `probe-resources-list.mjs` 20 项全绿与 `npm run verify`、`check:consistency` 全绿 |
 | T-8.2 | 2026-12-28 | 新增 `resources_created_at_id_idx` 复合索引迁移与 `check-indexes` 期望；列表服务支持 base64url 键集游标（`nextCursor / hasMore / total`）并兼容 `page/pageSize`；新增 `probe-resources-pagination.mjs` 13 项全绿（10050 条数据、EXPLAIN 无 filesort、第 1000 页 P95 9.9ms 与首页 11.0ms 同量级、1005 页全覆盖） |
+| T-8.3 | 2026-12-28 | 新增 `category / uploaderId / from / to` 参数化组合筛选与 `GET /api/resources/uploaders`（仅 id/username），筛选与游标 `AND` 叠加且 `total` 一致；共享 `getExtensionsByCategory`；新增 `probe-resources-filters.mjs` 15 项全绿（含 EXPLAIN 时间范围索引与非法参数 400），T-8.1/T-8.2 回归全绿 |
