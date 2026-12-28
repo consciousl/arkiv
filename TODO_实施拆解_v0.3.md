@@ -543,7 +543,7 @@
   - 定义转换器适配接口（空实现/未启用），代码里留出接入点，**本版不实现转换、不引入常驻重型服务**（§6.5 轻量）。
   - ✅ 完成标准：接口存在且未被调用；进程不加载 Office 转换相关依赖。
 
-- [ ] **T-9.10 预览性能核查** · 映射 `§6.3 / §6.5 按需读取` · 依赖 `T-9.3～T-9.6` · 规模 M
+- [x] **T-9.10 预览性能核查** · 映射 `§6.3 / §6.5 按需读取` · 依赖 `T-9.3～T-9.6` · 规模 M
   - PDF 按页、图片按需、视频 Range 三项逐一核查：不整文件加载、内存与文件大小无关、首屏 ≤ 2s。
   - ✅ 完成标准：网络面板可见分片/按页请求，无一次性全量下载。
 
@@ -982,3 +982,4 @@
 | T-9.7 | 2026-12-28 | `UnsupportedPreview` 按类别展示 Word/Excel/PPT/压缩包图标 +「暂无预览，可下载源文件」与鉴权下载链接（还原原始文件名）；`@ant-design/icons@6.3.4` 显式声明；新增 `probe-unsupported-preview.mjs` 9 项全绿与相关回归全绿 |
 | T-9.8 | 2026-12-28 | 新增 `PreviewDownloadButton` 与 `resourceDownloadUrl` 集中入口，预览页头部各类格式共用同一鉴权下载按钮，`UnsupportedPreview` 移除重复按钮；新增 `probe-preview-download.mjs` 11 项全绿（5 类格式下载链接/文件名/字节一致、禁用态无链接）与相关回归全绿；T-10.1 后切换集中 URL 即可 |
 | T-9.9 | 2026-12-28 | 新增 `office-converter.interface.ts`（`OFFICE_CONVERTER` / `OfficeConverter` / `NoopOfficeConverter` / `isOfficeDownloadOnly`）并在 `PreviewModule` 注册未启用接入点；6 种 Office 格式均 `unsupported` + 仅下载；新增 `probe-office-converter.mjs` 19 项全绿（静态校验 `convert` 未被请求路径调用、无 Office 转换依赖） |
+| T-9.10 | 2026-12-28 | 新增 `probe-preview-performance.mjs` 与 `docs/reports/preview-performance-T9.10.md`：流式生成 100MB PDF / 10 张图片 / 100MB MP4，PDF 首屏 637ms 仅 2 次 206 Range（66,935 B）、图片进入仅当前 1 张且连续切换 10 次按需请求 DOM 始终 1 个 img、100MB 视频 90% 拖动 64KB Range 11ms 字节一致、后端 RSS 增量 7.8MB < 50MB 且仅 `readStream`；29 项探针全绿与 `npm run verify`、`check:consistency` 全绿；**阶段 9 完成（90 / 128）** |
