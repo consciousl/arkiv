@@ -34,6 +34,7 @@ import {
   type ResourceUploaderItem,
 } from '@arkiv/shared';
 import { listResourceUploaders, listResources } from '../api/resources';
+import { resourceDownloadUrl } from '../api/preview';
 import { ApiError } from '../api/client';
 import UploadPanel from '../components/upload/UploadPanel';
 
@@ -281,14 +282,21 @@ export default function ResourcesPage() {
           >
             预览
           </Button>
-          <Button
-            type="link"
-            size="small"
-            disabled={!row.actions.download}
-            onClick={() => void message.info('下载源文件接口将在 T-10.1 开放')}
-          >
-            下载
-          </Button>
+          {row.actions.download ? (
+            <a
+              href={resourceDownloadUrl(row.id)}
+              download={row.originalName}
+              aria-label="下载源文件"
+            >
+              <Button type="link" size="small">
+                下载
+              </Button>
+            </a>
+          ) : (
+            <Button type="link" size="small" disabled>
+              下载
+            </Button>
+          )}
           <Button
             type="link"
             size="small"

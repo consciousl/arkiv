@@ -39,13 +39,13 @@
 
 | 项 | 值 |
 | --- | --- |
-| 当前阶段 | 阶段 10 · 下载（阶段 0～9 完成，阶段 10 待开始） |
-| 最近完成 | T-9.10 预览性能核查（§6.3 / §6.5；报告 `docs/reports/preview-performance-T9.10.md`） |
-| 下一个任务 | **T-10.1 下载接口与鉴权**（`FR-40/41/43/44`：`GET /api/resources/:id/download`，`Content-Disposition: attachment` 还原原始文件名、流式 + Range、鉴权与归属校验、记操作日志；上线后切换 `resourceDownloadUrl`） |
+| 当前阶段 | 阶段 10 · 下载（阶段 0～9 完成，阶段 10 进行中） |
+| 最近完成 | T-10.1 下载接口与原始文件名还原（FR-40 / FR-41 / FR-38） |
+| 下一个任务 | **T-10.2 流式输出 + HTTP Range**（`FR-44 / FR-32 / §6.3`：`Range / 206 / 416 / Content-Range / Accept-Ranges / ETag / If-Range`，明确多段策略，2GB 文件内存与文件大小无关） |
 | 挂起任务 | 无 |
-| 已完成功能点 | 90 / 128 |
+| 已完成功能点 | 91 / 128 |
 | 最近提交 | 见下方提交索引 |
-| 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.9.md`、`records/T-3.1.md` ～ `records/T-3.8.md`、`records/T-4.1.md` ～ `records/T-4.9.md`、`records/T-5.1.md` ～ `records/T-5.10.md`、`records/T-6.1.md` ～ `records/T-6.9.md`、`records/T-7.1.md` ～ `records/T-7.11.md`、`records/T-8.1.md` ～ `records/T-8.8.md`、`records/T-9.1.md` ～ `records/T-9.10.md` |
+| 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.9.md`、`records/T-3.1.md` ～ `records/T-3.8.md`、`records/T-4.1.md` ～ `records/T-4.9.md`、`records/T-5.1.md` ～ `records/T-5.10.md`、`records/T-6.1.md` ～ `records/T-6.9.md`、`records/T-7.1.md` ～ `records/T-7.11.md`、`records/T-8.1.md` ～ `records/T-8.8.md`、`records/T-9.1.md` ～ `records/T-9.10.md`、`records/T-10.1.md` |
 
 ### 提交索引（每个功能点一条）
 
@@ -142,6 +142,7 @@
 | T-9.8 | `feat(T-9.8): 各类预览共用鉴权下载按钮与原始文件名还原` | `records/T-9.8.md` |
 | T-9.9 | `feat(T-9.9): Office 仅下载判定与转换器适配空实现` | `records/T-9.9.md` |
 | T-9.10 | `test(T-9.10): 预览按需读取性能核查与报告` | `records/T-9.10.md` |
+| T-10.1 | `feat(T-10.1): 鉴权下载接口与原始文件名还原` | `records/T-10.1.md` |
 
 ## 4. 新会话恢复流程（照做即可，不要凭记忆推测）
 

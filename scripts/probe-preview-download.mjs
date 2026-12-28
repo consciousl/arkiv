@@ -343,7 +343,7 @@ try {
     const links = [...document.querySelectorAll('a[aria-label="下载源文件"]')];
     assert(
       links.length === 1 &&
-        links[0].getAttribute('href') === `/api/resources/${item.id}/content` &&
+        links[0].getAttribute('href') === `/api/resources/${item.id}/download` &&
         links[0].getAttribute('download') === item.name,
       `${item.ext}（${item.expected}）共用下载入口指向当前资源且还原原始文件名`,
     );

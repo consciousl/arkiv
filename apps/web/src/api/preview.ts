@@ -14,7 +14,7 @@ export function resourceContentUrl(id: string): string {
   return `/api/resources/${encodeURIComponent(id)}/content`;
 }
 
-/** 预览页统一下载入口（T-9.8）；T-10.1 后将指向 /api/resources/:id/download */
+/** 预览页与列表页统一下载入（T-9.8 / T-10.1） */
 export function resourceDownloadUrl(id: string): string {
-  return resourceContentUrl(id);
+  return `/api/resources/${encodeURIComponent(id)}/download`;
 }

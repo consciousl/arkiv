@@ -555,7 +555,7 @@
 **前置**：阶段 2、4（有资源数据）。
 **完成标志**：下载文件与源文件字节完全一致，鉴权不可绕过，流式 + Range，写日志。
 
-- [ ] **T-10.1 下载接口与原始文件名还原** · 映射 `FR-40 / FR-41` · 依赖 `T-2.4, T-2.8, T-4.4` · 规模 M
+- [x] **T-10.1 下载接口与原始文件名还原** · 映射 `FR-40 / FR-41` · 依赖 `T-2.4, T-2.8, T-4.4` · 规模 M
   - 服务端鉴权后按 DB 相对路径流式读取；`Content-Disposition` 还原**原始文件名**（中文/特殊字符正确编码）、`Content-Type` 正确。
   - ✅ 完成标准：下载后文件名与上传时完全一致，字节与源文件一致（hash 比对）。
 
@@ -983,3 +983,4 @@
 | T-9.8 | 2026-12-28 | 新增 `PreviewDownloadButton` 与 `resourceDownloadUrl` 集中入口，预览页头部各类格式共用同一鉴权下载按钮，`UnsupportedPreview` 移除重复按钮；新增 `probe-preview-download.mjs` 11 项全绿（5 类格式下载链接/文件名/字节一致、禁用态无链接）与相关回归全绿；T-10.1 后切换集中 URL 即可 |
 | T-9.9 | 2026-12-28 | 新增 `office-converter.interface.ts`（`OFFICE_CONVERTER` / `OfficeConverter` / `NoopOfficeConverter` / `isOfficeDownloadOnly`）并在 `PreviewModule` 注册未启用接入点；6 种 Office 格式均 `unsupported` + 仅下载；新增 `probe-office-converter.mjs` 19 项全绿（静态校验 `convert` 未被请求路径调用、无 Office 转换依赖） |
 | T-9.10 | 2026-12-28 | 新增 `probe-preview-performance.mjs` 与 `docs/reports/preview-performance-T9.10.md`：流式生成 100MB PDF / 10 张图片 / 100MB MP4，PDF 首屏 637ms 仅 2 次 206 Range（66,935 B）、图片进入仅当前 1 张且连续切换 10 次按需请求 DOM 始终 1 个 img、100MB 视频 90% 拖动 64KB Range 11ms 字节一致、后端 RSS 增量 7.8MB < 50MB 且仅 `readStream`；29 项探针全绿与 `npm run verify`、`check:consistency` 全绿；**阶段 9 完成（90 / 128）** |
+| T-10.1 | 2026-12-28 | 新增 `apps/server/src/modules/download/`（`GET /api/resources/:id/download`，DB 相对路径经 `StorageAdapter.readStream` 流式输出，`Content-Disposition: attachment` RFC 5987 编码原始文件名 + ASCII 回退防注入，`Content-Type / Content-Length / Accept-Ranges / Cache-Control / ETag` 齐全，大小不一致 409）；前端 `resourceDownloadUrl` 与列表页下载按钮切换至 `/download`；新增 `probe-download-filename.mjs` 22 项全绿（中文/空格/特殊字符/emoji 文件名、SHA-256 一致、401/404/409），`probe-preview-download.mjs` 与 `probe-resources-ui.mjs` 回归全绿 |
