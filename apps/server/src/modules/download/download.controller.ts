@@ -4,6 +4,7 @@ import { pipeline } from 'node:stream/promises';
 import { CurrentSession } from '../../common/auth/current-session.decorator';
 import { AppError } from '../../common/errors/app-error';
 import { AppLoggerService } from '../../common/logging/app-logger.service';
+import { clientIpOf } from '../../common/request-ip';
 import type { SessionIdentity } from '../../common/session/session.service';
 import { DownloadAuditService } from './download-audit.service';
 import {
@@ -31,7 +32,11 @@ export class DownloadController {
     @CurrentSession() actor?: SessionIdentity,
   ): Promise<void> {
     if (!actor) throw AppError.unauthorized();
-    const auditActor = { userId: actor.userId, username: actor.username, ip: request.ip };
+    const auditActor = {
+      userId: actor.userId,
+      username: actor.username,
+      ip: clientIpOf(request.socket),
+    };
     try {
       const result = await this.service.openDownload(id, range, ifRange);
       if (result.kind === 'unsatisfiable') {

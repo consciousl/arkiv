@@ -56,6 +56,7 @@ export class UploadMergeService {
     rawBody: unknown,
     actor: OwnershipActor,
     ip?: string,
+    actorUsername?: string,
   ): Promise<UploadMergeResult> {
     const uploadId = assertValidUploadId(uploadIdRaw);
     UploadTempPaths.assertNoClientPathFields(rawBody);
@@ -132,6 +133,7 @@ export class UploadMergeService {
       await this.audit.record({
         action: AUDIT_ACTIONS.UPLOAD_COMPLETE,
         userId: task.uploaderId,
+        actor: actorUsername,
         resourceName: resource.originalName,
         ip,
         result: 'SUCCESS',

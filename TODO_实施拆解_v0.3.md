@@ -619,7 +619,7 @@
   - 统一 `audit(action, user, resourceName, ip, result)` 服务，覆盖：登录/登出、上传完成、下载、删除、账号变更（创建/停用启用/重置密码/改密）；异步/不阻塞主链路、失败不影响业务但记应用日志。
   - ✅ 完成标准：逐个触发 6 类事件，`audit_logs` 均有对应记录。
 
-- [ ] **T-12.2 日志字段完整性** · 映射 `FR-61` · 依赖 `T-12.1` · 规模 S
+- [x] **T-12.2 日志字段完整性** · 映射 `FR-61` · 依赖 `T-12.1` · 规模 S
   - 时间、操作人、操作类型、资源名、IP、结果；IP 取可信来源（不盲目信任可伪造头）；字段命名与索引一致（§6.1）。
   - ✅ 完成标准：随机抽查 10 条记录，6 个字段齐全且值正确。
 
@@ -995,3 +995,4 @@
 | T-11.5 | 2026-12-28 | `ResourcesPage` 权限 UI 收敛：他人行不渲染删除按钮、`getCheckboxProps` 禁用无权行复选框（依据服务端 `actions.delete`），批量栏保留纵深防御；新增 `probe-delete-permission-ui.mjs` 20 项全绿（子管理员 UI 与单条/批量/伪造参数纯接口越权 403、超管全删、共享引用与隔离巡检）；同步 `probe-resources-selection.mjs` 与 `probe-resources-ui.mjs` 断言；相关回归、`npm run verify`、`check:consistency` 全绿 |
 | T-11.6 | 2026-12-28 | `AUDIT_ACTIONS` 新增 `RESOURCE_DELETE`；`ResourcesDeleteService` 注入 `AuditService` 并在控制器传 `request.ip`，单条删除写 1 条含资源名/IP/结果的日志（成功区分物理文件清理与仅移除引用），批量删除写 1 条含成功/失败计数与逐条 `id=status` 摘要的汇总日志；`ResourcesPage.confirmDelete` 补齐成功/部分成功/全部失败三态反馈；新增 `probe-delete-audit.mjs` 10 项全绿与相关回归、`npm run verify`、`check:consistency` 全绿；**阶段 11 完成（101 / 128）** |
 | T-12.1 | 2026-12-28 | `AuditService` 新增统一入口 `audit(action, user, resourceName, ip, result, detail?)` 并迁移删除埋点；走查确认登录/登出、上传完成、下载、删除、账号变更六类事件全部覆盖；新增 `probe-audit-coverage.mjs` 20 项全绿（逐个触发 10 个 action 并轮询校验覆盖），`probe-delete-audit.mjs`、`probe-download-audit.mjs`、`npm run verify`、`check:consistency` 全绿 |
+| T-12.2 | 2026-12-28 | 补齐 `UPLOAD_COMPLETE` 的 `actor` 用户名（直传与分片合并），下载/删除/直传/合并控制器统一改用 `clientIpOf(request.socket)` 不信任伪造头；新增 `probe-audit-fields.mjs` 9 项全绿（抽样 10 条六字段齐全且值正确、伪造 `X-Forwarded-For` 不污染 IP、`SHOW INDEX` 核对 §6.1 索引），相关审计回归、`npm run verify`、`check:consistency` 全绿 |

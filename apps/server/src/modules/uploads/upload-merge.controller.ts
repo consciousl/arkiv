@@ -4,6 +4,7 @@ import type { Request } from 'express';
 import { toActor } from '../../common/auth/ownership';
 import { CurrentSession } from '../../common/auth/current-session.decorator';
 import { AppError } from '../../common/errors/app-error';
+import { clientIpOf } from '../../common/request-ip';
 import { ok } from '../../common/responses/api-response';
 import type { SessionIdentity } from '../../common/session/session.service';
 import { UploadMergeService } from './upload-merge.service';
@@ -22,6 +23,14 @@ export class UploadMergeController {
     @CurrentSession() session?: SessionIdentity,
   ): Promise<ApiResponse<UploadMergeResult>> {
     if (!session) throw AppError.unauthorized();
-    return ok(await this.service.handle(uploadId, body, toActor(session), request.ip));
+    return ok(
+      await this.service.handle(
+        uploadId,
+        body,
+        toActor(session),
+        clientIpOf(request.socket),
+        session.username,
+      ),
+    );
   }
 }

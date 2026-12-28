@@ -3,6 +3,7 @@ import type { Request } from 'express';
 import type { ApiResponse } from '@arkiv/shared';
 import { CurrentSession } from '../../common/auth/current-session.decorator';
 import { AppError } from '../../common/errors/app-error';
+import { clientIpOf } from '../../common/request-ip';
 import { ok } from '../../common/responses/api-response';
 import type { SessionIdentity } from '../../common/session/session.service';
 import {
@@ -24,7 +25,7 @@ export class ResourcesDeleteController {
     @CurrentSession() actor?: SessionIdentity,
   ): Promise<ApiResponse<BatchDeleteResult>> {
     if (!actor) throw AppError.unauthorized();
-    return ok(await this.service.deleteBatch(body, actor, request.ip));
+    return ok(await this.service.deleteBatch(body, actor, clientIpOf(request.socket)));
   }
 
   @Delete(':id')
@@ -34,6 +35,6 @@ export class ResourcesDeleteController {
     @CurrentSession() actor?: SessionIdentity,
   ): Promise<ApiResponse<ResourceDeleteResult>> {
     if (!actor) throw AppError.unauthorized();
-    return ok(await this.service.deleteOne(id, actor, request.ip));
+    return ok(await this.service.deleteOne(id, actor, clientIpOf(request.socket)));
   }
 }

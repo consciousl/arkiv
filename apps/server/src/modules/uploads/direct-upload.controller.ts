@@ -3,6 +3,7 @@ import { formatBytes, type ApiResponse, type DirectUploadResult } from '@arkiv/s
 import type { Request } from 'express';
 import { CurrentSession } from '../../common/auth/current-session.decorator';
 import { AppError } from '../../common/errors/app-error';
+import { clientIpOf } from '../../common/request-ip';
 import { ok } from '../../common/responses/api-response';
 import type { SessionIdentity } from '../../common/session/session.service';
 import { AUDIT_ACTIONS, AuditService } from '../audit/audit.service';
@@ -31,8 +32,9 @@ export class DirectUploadController {
       await this.audit.record({
         action: AUDIT_ACTIONS.UPLOAD_COMPLETE,
         userId: session.userId,
+        actor: session.username,
         resourceName: result.originalName,
-        ip: request.ip,
+        ip: clientIpOf(request.socket),
         result: 'SUCCESS',
         detail: `上传完成（${formatBytes(result.size)}${result.instantUpload ? '，秒传' : ''}）`,
       });
