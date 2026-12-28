@@ -571,7 +571,7 @@
   - 成功/失败均记录（操作人、资源名、IP、结果）；Range 请求不重复刷日志（同一资源短时间内合并或按策略记录，需明确取舍）。
   - ✅ 完成标准：下载一次后操作日志出现对应条目，视频拖动不产生成百上千条日志。
 
-- [ ] **T-10.5 静态 URL 不可访问验证** · 映射 `FR-41 / §8.13` · 依赖 `T-10.1, T-0.8` · 规模 S
+- [x] **T-10.5 静态 URL 不可访问验证** · 映射 `FR-41 / §8.13` · 依赖 `T-10.1, T-0.8` · 规模 S
   - 遍历常见静态路径猜测，确认存储根目录与临时目录都不对外暴露；未登录下载接口 401。
   - ✅ 完成标准：所有猜测 URL 均 404/401，无法绕过登录取到文件。
 
@@ -987,3 +987,4 @@
 | T-10.2 | 2026-12-28 | 抽取 `common/http/range.ts`（`parseRangeHeader` / `isMultiRangeHeader` / `ifRangeMatches`，预览服务改导入并再导出）；`DownloadService.openDownload` 扩展单段 Range / 206 / 416 / `Content-Range` / ETag / If-Range，控制器 416 带 `Content-Range: bytes */size`；多段 Range 策略明确为忽略 Range 返回 200 全量；新增 `probe-download-range.mjs` 13 项全绿（32MB 文件三类 Range、越界 416、If-Range 匹配/不匹配/弱 ETag、多段与畸形 Range、0 字节文件、无整文件读入路径），T-10.1 / T-9.1 回归全绿 |
 | T-10.3 | 2026-12-28 | 新增 `probe-download-memory.mjs` 与 `docs/reports/download-memory-T10.3.md`：2GB 稀疏文件全量流式下载 11.6s 字节一致、20 次 256KB Range 拖动字节一致、预览 2GB 尾部 64KB Range 正确；后端 RSS 基线 113.8MB、15 次采样峰值增量 34.7MB < 100MB、结束后 +10.5MB；下载/预览/存储适配层均无整文件读入路径；11 项探针全绿与 `npm run verify`、`check:consistency` 全绿 |
 | T-10.4 | 2026-12-28 | `AUDIT_ACTIONS` 新增 `DOWNLOAD_SUCCESS / DOWNLOAD_FAIL`；新增 `DownloadAuditService`（完整下载每次记录、Range 拖动按 `(userId, resourceId)` 30 秒窗口合并、失败按 `(userId, resourceId, FAIL)` 30 秒合并，内存表超限清理）；`DownloadLookupError` 携带资源名供失败审计；新增 `probe-download-audit.mjs` 11 项全绿（成功字段、20 次 Range 仅 1 条、416/404 失败与去重、跨用户独立记录），T-10.1/T-10.2 回归与 `npm run verify`、`check:consistency` 全绿 |
+| T-10.5 | 2026-12-28 | 新增 `probe-static-url-deny.mjs` 6 项全绿：19 条静态/绕过猜测路径（storage/temp/uploads/files/static/public/assets/media、真实存储名、URL 编码穿越等）在匿名与登录态均 404 且响应体不含文件特征；未登录 `/download` 与 `/content` 均 401，仅鉴权 `/download` 可取字节；源码静态核查无静态目录托管中间件；AGENTS/README 同步阶段 10 完成；**阶段 10 完成（95 / 128）** |
