@@ -3,7 +3,7 @@
  * T-8.7 多选与批量选择状态探针（FR-24 / FR-55）
  *
  * 启动真实后端（3147），以 jsdom + Vite SSR 渲染真实 ResourcesPage：
- * 1. 选中 3 个文件（含他人资源）后批量栏显示数量，批量删除按钮禁用
+ * 1. 他人资源行复选框禁用，批量选择过滤无权项（T-11.5 收敛）
  * 2. 仅选本人资源时批量删除可用，清空选择可重置
  * 3. 跨页保留选择，筛选/排序变化清空选择
  * 4. 超管视角选择他人资源时批量删除可用
@@ -313,10 +313,11 @@ try {
   clickRowCheckbox(0);
   clickRowCheckbox(1);
   clickRowCheckbox(2);
-  await waitFor(() => bulkBar()?.textContent?.includes('已选择 3 项'), '批量栏显示已选 3 项');
+  await waitFor(() => bulkBar()?.textContent?.includes('已选择 2 项'), '批量栏仅统计本人 2 项');
   assert(
-    bulkBar()?.textContent?.includes('包含他人资源') && bulkDeleteButton()?.disabled === true,
-    '含他人资源时批量删除按钮禁用并说明原因',
+    rows()[1].querySelector('input[type="checkbox"]')?.disabled === true &&
+      bulkDeleteButton()?.disabled === false,
+    '他人资源行复选框禁用，批量选择过滤无权项',
   );
 
   click(button('清空选择'));

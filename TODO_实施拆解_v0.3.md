@@ -599,7 +599,7 @@
   - 单条与批量均弹出确认，明确提示「删除后不可恢复」并显示文件名/数量；确认后删除并刷新列表。
   - ✅ 完成标准：不确认不发起删除请求；文案含不可恢复说明。
 
-- [ ] **T-11.5 权限 UI 收敛与越权验证** · 映射 `FR-54 / §6.2 前端隐藏不算权限控制` · 依赖 `T-11.1, T-8.6` · 规模 S
+- [x] **T-11.5 权限 UI 收敛与越权验证** · 映射 `FR-54 / §6.2 前端隐藏不算权限控制` · 依赖 `T-11.1, T-8.6` · 规模 S
   - 他人资源行不展示/禁用删除；批量选择时过滤无权项；同时做一次纯接口越权回归。
   - ✅ 完成标准：UI 与接口两侧都无法删除他人文件（§8.11）。
 
@@ -992,3 +992,4 @@
 | T-11.2 | 2026-12-28 | `StorageAdapter` 新增 `listFiles(relativeDir)`；新增 `OrphanFileSweepService`（`OnModuleInit` 启动巡检，仅回收符合 UUID 命名且无 `resources.relative_path` 引用的根级最终文件，保护共享引用/在途 `.part`/非 UUID 文件，异常只记日志不阻断启动）；新增 `probe-delete-consistency.mjs` 8 项全绿（EACCES 故障注入后 DB 已删/孤儿残留、`upload.cleanup_failed`、共享引用保留、sweep 回收、后端重启自动巡检、隔离目录 `check-consistency` 异常数 0），T-11.1 回归全绿 |
 | T-11.3 | 2026-12-28 | 新增 `DELETE /api/resources/batch`（路由先于 `:id`）：`MAX_BATCH_DELETE_IDS=100`、ID 去重与参数校验、逐条归属校验并执行 `deleteOne`，返回 `{total,succeeded,failed,items}` 含逐条 `deleted/forbidden/not_found/failed` 与中文原因；批量接口复用 `upload` 限流桶（429 + Retry-After）；新增 `probe-batch-delete.mjs` 12 项全绿（混合逐条结果、超管批量、共享引用计数、限流），T-11.1 回归全绿 |
 | T-11.4 | 2026-12-28 | 新增 `apps/web/src/api/resources-delete.ts`；`ResourcesPage` 单条与批量删除按钮改为打开 AntD `Modal` 二次确认，显示文件名/数量与红色「删除后不可恢复」，确认后按 `succeeded/failed` 与 `items[].message` 反馈并刷新列表；新增 `probe-delete-confirm-ui.mjs` 7 项全绿（取消不发请求、确认后 DB 同步清理），同步 `probe-resources-selection.mjs` 到真实确认弹窗；`npm run verify` 与 `check:consistency` 全绿 |
+| T-11.5 | 2026-12-28 | `ResourcesPage` 权限 UI 收敛：他人行不渲染删除按钮、`getCheckboxProps` 禁用无权行复选框（依据服务端 `actions.delete`），批量栏保留纵深防御；新增 `probe-delete-permission-ui.mjs` 20 项全绿（子管理员 UI 与单条/批量/伪造参数纯接口越权 403、超管全删、共享引用与隔离巡检）；同步 `probe-resources-selection.mjs` 与 `probe-resources-ui.mjs` 断言；相关回归、`npm run verify`、`check:consistency` 全绿 |

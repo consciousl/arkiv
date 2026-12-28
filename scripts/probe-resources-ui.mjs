@@ -318,12 +318,12 @@ try {
   const deleteButtons = rows()[0].querySelectorAll('button');
   const deleteDisabled = [...deleteButtons].find((b) => b.textContent?.trim() === '删除')?.disabled;
   const otherRow = rows().find((r) => (r.textContent ?? '').includes(userB));
-  const otherDeleteDisabled = [...otherRow.querySelectorAll('button')].find(
+  const otherDeleteButton = [...otherRow.querySelectorAll('button')].find(
     (b) => b.textContent?.trim() === '删除',
-  )?.disabled;
+  );
   assert(
-    deleteDisabled === false && otherDeleteDisabled === true,
-    '操作列按服务端 actions 生效：本人可删、他人删除禁用',
+    deleteDisabled === false && otherDeleteButton === undefined,
+    '操作列按服务端 actions 生效：本人可删、他人不展示删除入口',
   );
   assert(
     document.querySelector('input[aria-label="搜索文件名或备注"]') &&

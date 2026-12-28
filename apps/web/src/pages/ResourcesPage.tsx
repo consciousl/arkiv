@@ -336,15 +336,16 @@ export default function ResourcesPage() {
               下载
             </Button>
           )}
-          <Button
-            type="link"
-            size="small"
-            danger
-            disabled={!row.actions.delete}
-            onClick={() => setDeleteTarget({ kind: 'single', item: row })}
-          >
-            删除
-          </Button>
+          {row.actions.delete ? (
+            <Button
+              type="link"
+              size="small"
+              danger
+              onClick={() => setDeleteTarget({ kind: 'single', item: row })}
+            >
+              删除
+            </Button>
+          ) : null}
         </Space>
       ),
     },
@@ -430,7 +431,7 @@ export default function ResourcesPage() {
           description={
             canBatchDelete
               ? '所选资源均可删除（删除不可恢复，需二次确认）'
-              : `其中 ${deletableCount} 项可删除；包含他人资源，仅超级管理员或资源上传者可删除`
+              : `其中 ${deletableCount} 项可删除；仅超级管理员或资源上传者可删除`
           }
           action={
             <Space>
@@ -459,6 +460,7 @@ export default function ResourcesPage() {
           type: 'checkbox',
           selectedRowKeys,
           preserveSelectedRowKeys: true,
+          getCheckboxProps: (row) => ({ disabled: !row.actions.delete }),
           onChange: (keys, rows) => {
             const ids = keys.map(String);
             setSelectedRowKeys(ids);
