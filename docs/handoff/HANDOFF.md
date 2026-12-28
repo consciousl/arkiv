@@ -40,12 +40,12 @@
 | 项 | 值 |
 | --- | --- |
 | 当前阶段 | 阶段 13 · 安全、性能与可靠性加固（阶段 0～12 完成，阶段 13 进行中） |
-| 最近完成 | T-13.4 统一错误响应不泄露信息（§6.2 / §6.4） |
-| 下一个任务 | **T-13.5 敏感操作二次确认与日志**（`§6.2`：删除、重置密码、停用账号等敏感操作核对二次确认与操作日志完整性） |
+| 最近完成 | T-13.5 敏感操作二次确认与日志（§6.2） |
+| 下一个任务 | **T-13.6 性能压测与索引/慢查询优化**（`§6.3 / §8.15`：常规接口 P95 ≤ 300ms、万级列表/搜索 ≤ 500ms、连接池/并发阈值配置化验证、慢查询可定位并优化） |
 | 挂起任务 | 无 |
-| 已完成功能点 | 110 / 128 |
+| 已完成功能点 | 111 / 128 |
 | 最近提交 | 见下方提交索引 |
-| 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.9.md`、`records/T-3.1.md` ～ `records/T-3.8.md`、`records/T-4.1.md` ～ `records/T-4.9.md`、`records/T-5.1.md` ～ `records/T-5.10.md`、`records/T-6.1.md` ～ `records/T-6.9.md`、`records/T-7.1.md` ～ `records/T-7.11.md`、`records/T-8.1.md` ～ `records/T-8.8.md`、`records/T-9.1.md` ～ `records/T-9.10.md`、`records/T-10.1.md` ～ `records/T-10.5.md`、`records/T-11.1.md` ～ `records/T-11.6.md`、`records/T-12.1.md` ～ `records/T-12.5.md`、`records/T-13.1.md` ～ `records/T-13.4.md` |
+| 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.9.md`、`records/T-3.1.md` ～ `records/T-3.8.md`、`records/T-4.1.md` ～ `records/T-4.9.md`、`records/T-5.1.md` ～ `records/T-5.10.md`、`records/T-6.1.md` ～ `records/T-6.9.md`、`records/T-7.1.md` ～ `records/T-7.11.md`、`records/T-8.1.md` ～ `records/T-8.8.md`、`records/T-9.1.md` ～ `records/T-9.10.md`、`records/T-10.1.md` ～ `records/T-10.5.md`、`records/T-11.1.md` ～ `records/T-11.6.md`、`records/T-12.1.md` ～ `records/T-12.5.md`、`records/T-13.1.md` ～ `records/T-13.5.md` |
 
 ### 提交索引（每个功能点一条）
 
@@ -162,6 +162,7 @@
 | T-13.2 | `test(T-13.2): 上传目录隔离与脚本不可执行探针验收` | `records/T-13.2.md` |
 | T-13.3 | `test(T-13.3): 伪装类型/路径穿越/XSS/CSRF 组合攻击回归探针` | `records/T-13.3.md` |
 | T-13.4 | `test(T-13.4): 统一错误响应不泄露信息组合探针` | `records/T-13.4.md` |
+| T-13.5 | `test(T-13.5): 敏感操作二次确认与操作日志完整性探针` | `records/T-13.5.md` |
 
 ## 4. 新会话恢复流程（照做即可，不要凭记忆推测）
 

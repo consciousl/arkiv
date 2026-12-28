@@ -12,6 +12,7 @@
 import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { installPdfjsNodePolyfills } from './probe-dom-polyfills.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
@@ -44,6 +45,7 @@ globalThis.Node = window.Node;
 globalThis.Event = window.Event;
 globalThis.MouseEvent = window.MouseEvent;
 globalThis.getComputedStyle = window.getComputedStyle.bind(window);
+installPdfjsNodePolyfills(window);
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 globalThis.ResizeObserver = class {
   observe() {}

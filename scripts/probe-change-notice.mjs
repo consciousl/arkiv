@@ -14,6 +14,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { installPdfjsNodePolyfills } from './probe-dom-polyfills.mjs';
 import { config as loadDotenv } from 'dotenv';
 import mysql from 'mysql2/promise';
 import { parse as parseYaml } from 'yaml';
@@ -88,6 +89,7 @@ globalThis.Node = window.Node;
 globalThis.Event = window.Event;
 globalThis.MouseEvent = window.MouseEvent;
 globalThis.getComputedStyle = window.getComputedStyle.bind(window);
+installPdfjsNodePolyfills(window);
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 globalThis.ResizeObserver = class {
   observe() {}
