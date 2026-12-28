@@ -667,9 +667,10 @@
   - ✅ 完成标准：每个敏感操作都有确认与对应日志条目。
   - 📌 实现（2026-12-28）：新增 `scripts/probe-sensitive-confirm-audit.mjs`（真实后端 3179 + jsdom/Vite SSR 真实渲染）16 项全绿（连续两次）——删除资源二次确认框含文件名与「删除后不可恢复」，取消无 DELETE 请求且记录保留，确认后 DB 清理并写完整 `RESOURCE_DELETE` 日志（资源名/操作人/时间/IP/结果）；停用/启用账号二次确认框含账号名与后果说明，取消无 PATCH 且状态不变，确认后状态落库并各写一条 `USER_STATUS_UPDATE` 日志；重置密码二次确认框含旧密码与会话失效及初始密码仅显示一次说明，取消不改哈希，确认后哈希变化、`must_change_password=1`、界面一次性展示初始密码并写 `USER_PASSWORD_RESET` 日志且不含明文密码；修改本人密码写 `CHANGE_PASSWORD` 日志且不含新旧密码明文。**顺带修复**：4 个渲染 `App.tsx` 的既有探针（`probe-change-notice`、`probe-change-password-web`、`probe-web-account-management`、`probe-web-auth`）因 T-9.3 引入 pdf.js 后缺少 `DOMMatrix` polyfill 而无法运行，统一引入 `probe-dom-polyfills.mjs` 的 `installPdfjsNodePolyfills(window)` 后 4 个探针复跑全部通过。
 
-- [ ] **T-13.6 性能压测与索引/慢查询优化** · 映射 `§6.3 / §8.15` · 依赖 `T-8.8` · 规模 L
+- [x] **T-13.6 性能压测与索引/慢查询优化** · 映射 `§6.3 / §8.15` · 依赖 `T-8.8` · 规模 L
   - 常规接口 P95 ≤ 300ms（本地、千级资源）；万级资源列表/搜索 ≤ 500ms；连接池/并发阈值配置化验证（调低模拟小规格主机、调高验证可承载更优机器）。
   - ✅ 完成标准：压测记录数值达标，慢查询日志可定位并已优化。
+  - 📌 实现（2026-12-28）：新增 `scripts/probe-perf-hardening.mjs` 与 `docs/reports/perf-hardening-T13.6.md`（端口 3180，20,000 资源 + 2,000 操作日志，三轮不同配置顺序启动）——A 轮 `DB_POOL_SIZE=3 / UPLOAD_CHUNK_CONCURRENCY=1`：7 个常规接口（`/health`、`/auth/me`、`/uploads/config`、`/resources/uploaders`、预览元信息、鉴权下载、`/audit/logs`）P95 4.0～13.9ms ≤ 300ms，万级列表/筛选搜索/排序/深页 P95 8.9～20.1ms ≤ 500ms，40 并发连接峰值 3 ≤ 池上限 3；B 轮 `DB_POOL_SIZE=20 / UPLOAD_CHUNK_CONCURRENCY=8`：`/uploads/config` 下发 `chunkConcurrency=8`，80 并发全部 200 且连接峰值 20（>3 且 ≤20）证明配置放大承载；C 轮 `DB_SLOW_QUERY_MS=1` 捕获 `db.slow_query`（含 at/durationMs/target/query、无 params/密码哈希）；顺序负载 200ms 阈值 0 条慢查询；6 类 EXPLAIN 全走索引无 filesort/全表扫描。未改业务代码（无需新增索引）。
 
 - [ ] **T-13.7 内存与流式核查（2GB 合并 / 下载）** · 映射 `§5.1 内存约束 / §6.3` · 依赖 `T-5.7, T-10.3` · 规模 L
   - 2GB 合并与下载期间内存采样，常驻 < 100MB；检查无整文件 Buffer、无一次性读取。
@@ -1008,3 +1009,4 @@
 | T-13.3 | 2026-12-28 | 新增 `probe-attack-regression.mjs` 17 项全绿（连续两次）：10 类伪装/畸形/非法格式全拒且统一错误体无泄露、零残留；6 类路径穿越文件名规范化安全落盘、存储根外无越界文件、DB 仅 UUID 名；含 `<script>`/`<img onerror>` 的文件名清洗与备注原文入库，列表 JSON + jsdom 真实渲染无脚本执行/无注入节点，`renderMarkdownSafe`/`escapeHtml` 通过；6 类跨站伪造删除/批量删除/直传全 403 零变更，同源正确 token 删除成功；未改业务代码 |
 | T-13.4 | 2026-12-28 | 新增 `probe-error-response.mjs` 19 项全绿（连续两次）：参数校验失败 400、未知路由 404、未登录 401 均统一三字段错误体；临时重命名 `resources` 表触发 DB 异常 → 500 固定中文文案且堆栈/SQL 仅入 pino 应用日志；物理文件缺失/目录占位下载与预览 → 404 `1012` 无磁盘路径；合并任务不存在 403、缺失分片 409 `1005` 且 `data` 仅 `missingChunkIndexes`；通用断言无绝对路径/堆栈/SQL/`ENOENT` 泄露；未改业务代码 |
 | T-13.5 | 2026-12-28 | 新增 `probe-sensitive-confirm-audit.mjs` 16 项全绿（真实后端 + jsdom 真实渲染）：删除/停用/启用/重置密码均弹出含对象名与后果说明的二次确认框，取消不产生请求与数据变更；确认后分别写 `RESOURCE_DELETE`/`USER_STATUS_UPDATE`/`USER_PASSWORD_RESET`/`CHANGE_PASSWORD` 操作日志，字段齐全、IP 为可信 socket 地址、重置与改密日志不含明文密码；重置后 `must_change_password=1` 且新初始密码仅界面展示一次。**顺带修复** 4 个既有 App 渲染探针缺少 `DOMMatrix` polyfill（T-9.3 引入 pdf.js 后回归），全部复跑通过 |
+| T-13.6 | 2026-12-28 | 新增 `probe-perf-hardening.mjs` 与 `docs/reports/perf-hardening-T13.6.md`：20,000 资源 + 2,000 日志下 A 轮（池=3/分片并发=1）常规接口 P95 ≤ 13.9ms、万级列表/搜索/排序/深页 P95 ≤ 20.1ms、40 并发连接峰值 3；B 轮（池=20/分片并发=8）`chunkConcurrency=8` 下发且 80 并发连接峰值 20 全部 200；C 轮 `DB_SLOW_QUERY_MS=1` 捕获 `db.slow_query`（可定位、无 params）；6 类 EXPLAIN 全走索引无 filesort；未改业务代码 |
