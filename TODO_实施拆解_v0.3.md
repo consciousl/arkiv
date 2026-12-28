@@ -643,7 +643,7 @@
 **前置**：阶段 3～12 功能齐备。
 **完成标志**：安全走查单逐项通过，性能指标实测达标，§6.5 预埋约束无踩坑。
 
-- [ ] **T-13.1 全接口鉴权与归属校验走查** · 映射 `§6.2 / §3 / §8.13` · 依赖 阶段 3～12 · 规模 M
+- [x] **T-13.1 全接口鉴权与归属校验走查** · 映射 `§6.2 / §3 / §8.13` · 依赖 阶段 3～12 · 规模 M
   - 列出全部接口（含 5 个分片接口、预览、下载、删除、日志）逐项核对守卫与归属校验；补漏并做一次未登录/越权批量探测。
   - ✅ 完成标准：检查表无遗漏项，探测结果全部 401/越权。
 
@@ -999,3 +999,4 @@
 | T-12.3 | 2026-12-28 | 共享 DTO 新增 `AuditLogItem`/`AuditLogListResult`；新增 `GET /api/audit/logs`（`@SuperAdminOnly()` 只读，`from/to/actor/userId/action/result` 参数化组合筛选 + 分页 + `created_at DESC, id DESC` 稳定排序）；新增 `probe-audit-query.mjs` 18 项全绿（401/403、筛选与 DB 一致、非法参数 400、写入 404、4 类 EXPLAIN 全走索引），清理 39 条早期探针遗留审计日志；阶段 12 回归、`npm run verify`、`check:consistency` 全绿 |
 | T-12.4 | 2026-12-28 | 新增 `apps/web/src/api/audit.ts` 并重写 `AuditLogsPage`（时间范围/操作人/操作类型/结果筛选、11 类中文操作文案、六字段只读表格无操作列、分页与空状态、子管理员无权限提示）；新增 `probe-audit-page.mjs` 11 项全绿（jsdom + Vite SSR 真实渲染），T-12.3 回归、`npm run verify`、`check:consistency` 全绿 |
 | T-12.5 | 2026-12-28 | 新增 `probe-audit-separation.mjs` 12 项全绿：制造 25MB 分片摘要异常（422 / 1006），验证 pino 应用日志含 `http.exception` / `AppError` 堆栈与 `requestId`，`audit_logs` 无异常噪音且无堆栈/SQL/路径，静态核查两服务职责与检索入口物理分离；同步 AGENTS/README；`npm run verify`、`check:consistency` 全绿；**阶段 12 完成（106 / 128）** |
+| T-13.1 | 2026-12-28 | 静态枚举全部 25 个路由并输出 `docs/reports/route-auth-matrix-T13.1.md` 检查表（守卫、归属/角色、探测结论无遗漏项）；新增 `probe-route-auth-matrix.mjs` 11 项全绿（3 公开放行、22 需登录匿名全 401、签名 cookie 篡改 401、5 超管专属与 5 归属敏感接口子管理员全 403、批量删除逐条 forbidden 且数据零变更），无需补漏 |
