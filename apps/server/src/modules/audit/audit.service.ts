@@ -31,6 +31,12 @@ export interface AuditEntry {
   detail?: string;
 }
 
+/** 统一埋点入口的操作者身份（登录失败时只传尝试的账号名） */
+export interface AuditUser {
+  userId?: string | null;
+  username?: string;
+}
+
 /**
  * 操作日志写入服务（T-3.2 / FR-60 / FR-61；T-12.1 统一埋点的起点）：
  * - 与 pino 应用日志物理分离，落 MySQL `audit_logs`
@@ -71,5 +77,30 @@ export class AuditService {
 
   recordAsync(entry: AuditEntry): void {
     void this.record(entry);
+  }
+
+  /**
+   * 统一埋点入口（T-12.1 / FR-60）：
+   * `audit(action, user, resourceName, ip, result, detail?)`
+   * 异步写入、不阻塞主链路；写入失败只记应用日志。新埋点一律使用本方法。
+   */
+  audit(
+    action: AuditAction,
+    user: AuditUser | string | null | undefined,
+    resourceName: string | undefined,
+    ip: string | undefined,
+    result: AuditResult,
+    detail?: string,
+  ): void {
+    const identity = typeof user === 'string' ? { userId: null, username: user } : (user ?? {});
+    this.recordAsync({
+      action,
+      userId: identity.userId ?? null,
+      actor: identity.username,
+      resourceName,
+      ip,
+      result,
+      detail,
+    });
   }
 }

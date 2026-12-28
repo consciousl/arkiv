@@ -615,7 +615,7 @@
 **前置**：阶段 3～11 已产生各类事件（若提前做了 T-12.1/12.2 则本阶段只剩查询与页面）。
 **完成标志**：超管可按时间/操作人/操作类型筛选查看，日志只读。
 
-- [ ] **T-12.1 日志写入服务（统一埋点）** · 映射 `FR-60` · 依赖 `T-1.4, T-2.4` · 规模 M
+- [x] **T-12.1 日志写入服务（统一埋点）** · 映射 `FR-60` · 依赖 `T-1.4, T-2.4` · 规模 M
   - 统一 `audit(action, user, resourceName, ip, result)` 服务，覆盖：登录/登出、上传完成、下载、删除、账号变更（创建/停用启用/重置密码/改密）；异步/不阻塞主链路、失败不影响业务但记应用日志。
   - ✅ 完成标准：逐个触发 6 类事件，`audit_logs` 均有对应记录。
 
@@ -994,3 +994,4 @@
 | T-11.4 | 2026-12-28 | 新增 `apps/web/src/api/resources-delete.ts`；`ResourcesPage` 单条与批量删除按钮改为打开 AntD `Modal` 二次确认，显示文件名/数量与红色「删除后不可恢复」，确认后按 `succeeded/failed` 与 `items[].message` 反馈并刷新列表；新增 `probe-delete-confirm-ui.mjs` 7 项全绿（取消不发请求、确认后 DB 同步清理），同步 `probe-resources-selection.mjs` 到真实确认弹窗；`npm run verify` 与 `check:consistency` 全绿 |
 | T-11.5 | 2026-12-28 | `ResourcesPage` 权限 UI 收敛：他人行不渲染删除按钮、`getCheckboxProps` 禁用无权行复选框（依据服务端 `actions.delete`），批量栏保留纵深防御；新增 `probe-delete-permission-ui.mjs` 20 项全绿（子管理员 UI 与单条/批量/伪造参数纯接口越权 403、超管全删、共享引用与隔离巡检）；同步 `probe-resources-selection.mjs` 与 `probe-resources-ui.mjs` 断言；相关回归、`npm run verify`、`check:consistency` 全绿 |
 | T-11.6 | 2026-12-28 | `AUDIT_ACTIONS` 新增 `RESOURCE_DELETE`；`ResourcesDeleteService` 注入 `AuditService` 并在控制器传 `request.ip`，单条删除写 1 条含资源名/IP/结果的日志（成功区分物理文件清理与仅移除引用），批量删除写 1 条含成功/失败计数与逐条 `id=status` 摘要的汇总日志；`ResourcesPage.confirmDelete` 补齐成功/部分成功/全部失败三态反馈；新增 `probe-delete-audit.mjs` 10 项全绿与相关回归、`npm run verify`、`check:consistency` 全绿；**阶段 11 完成（101 / 128）** |
+| T-12.1 | 2026-12-28 | `AuditService` 新增统一入口 `audit(action, user, resourceName, ip, result, detail?)` 并迁移删除埋点；走查确认登录/登出、上传完成、下载、删除、账号变更六类事件全部覆盖；新增 `probe-audit-coverage.mjs` 20 项全绿（逐个触发 10 个 action 并轮询校验覆盖），`probe-delete-audit.mjs`、`probe-download-audit.mjs`、`npm run verify`、`check:consistency` 全绿 |

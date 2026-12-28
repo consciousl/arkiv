@@ -60,17 +60,16 @@ export class ResourcesDeleteService {
       if (!row) throw AppError.resourceNotFound();
       assertResourceDeleteAccess(actor, row.uploaderId);
       const outcome = await this.performDelete(id, row.originalName);
-      this.audit.recordAsync({
-        action: AUDIT_ACTIONS.RESOURCE_DELETE,
-        userId: actor.userId,
-        actor: actor.username,
-        resourceName: row.originalName,
+      this.audit.audit(
+        AUDIT_ACTIONS.RESOURCE_DELETE,
+        { userId: actor.userId, username: actor.username },
+        row.originalName,
         ip,
-        result: 'SUCCESS',
-        detail: outcome.fileDeleted
+        'SUCCESS',
+        outcome.fileDeleted
           ? '单条删除成功（物理文件已清理）'
           : '单条删除成功（仅移除引用，共享文件保留）',
-      });
+      );
       return {
         id,
         originalName: row.originalName,
@@ -78,15 +77,14 @@ export class ResourcesDeleteService {
         fileDeleted: outcome.fileDeleted,
       };
     } catch (err) {
-      this.audit.recordAsync({
-        action: AUDIT_ACTIONS.RESOURCE_DELETE,
-        userId: actor.userId,
-        actor: actor.username,
-        resourceName: row?.originalName ?? '',
+      this.audit.audit(
+        AUDIT_ACTIONS.RESOURCE_DELETE,
+        { userId: actor.userId, username: actor.username },
+        row?.originalName ?? '',
         ip,
-        result: 'FAIL',
-        detail: `单条删除失败（code=${err instanceof AppError ? err.code : 500}）`,
-      });
+        'FAIL',
+        `单条删除失败（code=${err instanceof AppError ? err.code : 500}）`,
+      );
       throw err;
     }
   }
@@ -149,15 +147,14 @@ export class ResourcesDeleteService {
       .filter((item) => item.status !== 'deleted')
       .map((item) => `${item.id}=${item.status}`)
       .join(', ');
-    this.audit.recordAsync({
-      action: AUDIT_ACTIONS.RESOURCE_DELETE,
-      userId: actor.userId,
-      actor: actor.username,
+    this.audit.audit(
+      AUDIT_ACTIONS.RESOURCE_DELETE,
+      { userId: actor.userId, username: actor.username },
       resourceName,
       ip,
-      result: failed === 0 ? 'SUCCESS' : 'FAIL',
-      detail: `批量删除：成功 ${succeeded} 项，失败 ${failed} 项${failedSummary ? `；逐条结果：${failedSummary}` : ''}`,
-    });
+      failed === 0 ? 'SUCCESS' : 'FAIL',
+      `批量删除：成功 ${succeeded} 项，失败 ${failed} 项${failedSummary ? `；逐条结果：${failedSummary}` : ''}`,
+    );
     return { total: ids.length, succeeded, failed, items };
   }
 
