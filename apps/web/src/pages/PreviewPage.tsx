@@ -8,7 +8,7 @@ import { Alert, Button, Card, Space, Spin, Tag, Typography } from 'antd';
 import dayjs from 'dayjs';
 import { useCallback, useEffect, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { formatBytes, type ResourcePreviewInfo } from '@arkiv/shared';
+import { formatBytes, type ResourceListItem, type ResourcePreviewInfo } from '@arkiv/shared';
 import { ApiError } from '../api/client';
 import { getPreviewInfo } from '../api/preview';
 import { listResources } from '../api/resources';
@@ -16,6 +16,7 @@ import { resolvePreviewViewer } from '../components/preview';
 
 interface PreviewLocationState {
   siblingIds?: unknown;
+  siblingItems?: unknown;
 }
 
 const FALLBACK_SIBLING_PAGE_SIZE = 100;
@@ -24,12 +25,19 @@ function isStringArray(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item) => typeof item === 'string');
 }
 
+function isResourceItems(value: unknown): value is ResourceListItem[] {
+  return (
+    Array.isArray(value) &&
+    value.every((item) => typeof item === 'object' && item !== null && 'id' in item)
+  );
+}
+
 export default function PreviewPage() {
   const { id = '' } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const location = useLocation();
   const [info, setInfo] = useState<ResourcePreviewInfo | null>(null);
-  const [siblingIds, setSiblingIds] = useState<string[]>([id]);
+  const [siblingItems, setSiblingItems] = useState<ResourceListItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [retryKey, setRetryKey] = useState(0);
@@ -39,18 +47,23 @@ export default function PreviewPage() {
     setError('');
     try {
       const state = (location.state as PreviewLocationState | null) ?? null;
-      const fromState = isStringArray(state?.siblingIds) ? state.siblingIds : null;
+      const fromState = isResourceItems(state?.siblingItems)
+        ? state.siblingItems
+        : isStringArray(state?.siblingIds)
+          ? state.siblingIds.map((itemId) => ({ id: itemId }) as ResourceListItem)
+          : null;
       const [previewInfo, siblings] = await Promise.all([
         getPreviewInfo(id),
-        fromState && fromState.includes(id)
+        fromState && fromState.some((item) => item.id === id)
           ? Promise.resolve(fromState)
-          : listResources({ page: 1, pageSize: FALLBACK_SIBLING_PAGE_SIZE }).then((result) => {
-              const ids = result.items.map((item) => item.id);
-              return ids.includes(id) ? ids : [id];
-            }),
+          : listResources({ page: 1, pageSize: FALLBACK_SIBLING_PAGE_SIZE }).then((result) =>
+              result.items.some((item) => item.id === id)
+                ? result.items
+                : ([{ id }] as ResourceListItem[]),
+            ),
       ]);
       setInfo(previewInfo);
-      setSiblingIds(siblings);
+      setSiblingItems(siblings);
     } catch (err) {
       setInfo(null);
       setError(err instanceof ApiError ? err.message : '预览加载失败，请重试');
@@ -63,10 +76,11 @@ export default function PreviewPage() {
     void load();
   }, [load, retryKey]);
 
+  const siblingIds = siblingItems.map((item) => item.id);
   const index = Math.max(0, siblingIds.indexOf(id));
   const goTo = (targetId: string): void => {
     navigate(`/resources/${encodeURIComponent(targetId)}/preview`, {
-      state: { siblingIds },
+      state: { siblingIds, siblingItems },
     });
   };
   const goSibling = (delta: number): void => {
@@ -134,6 +148,7 @@ export default function PreviewPage() {
           <Viewer
             info={info}
             siblingIds={siblingIds}
+            siblingItems={siblingItems}
             index={index}
             goTo={goTo}
             goSibling={goSibling}

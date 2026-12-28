@@ -519,7 +519,7 @@
   - 分页预览、翻页、缩放、跳页；按需（按页/Range）加载，不整文件下载到前端；首屏 ≤ 2s。
   - ✅ 完成标准：100MB PDF 首屏 2s 内出第一页，翻页/跳页/缩放正常。
 
-- [ ] **T-9.4 图片预览** · 映射 `FR-31` · 依赖 `T-9.2` · 规模 M
+- [x] **T-9.4 图片预览** · 映射 `FR-31` · 依赖 `T-9.2` · 规模 M
   - 浏览器内查看、缩放、上一张/下一张（在当前列表/筛选结果的图片子集中切换）；按需加载。
   - ✅ 完成标准：连续切换 10 张图片无内存持续上涨，缩放正常。
 
@@ -976,3 +976,4 @@
 | T-9.1 | 2026-12-28 | 共享 DTO 新增 `ResourcePreviewInfo`；新增 `apps/server/src/modules/preview/`（`resolvePreviewType` 白名单判定、`GET /api/resources/:id/preview` 元信息与权限、`GET /api/resources/:id/content` 鉴权流式与 RFC 7233 单段 Range，416 带 `Content-Range: bytes */size`，无静态存储 URL）；新增 `probe-preview-access.mjs` 22 项全绿与 `npm run verify`、`check:consistency` 全绿 |
 | T-9.2 | 2026-12-28 | 新增 `apps/web/src/api/preview.ts` 与 `apps/web/src/components/preview/`（五类组件 + `PREVIEW_VIEWERS` 分发注册表与 `PreviewViewerProps`）；重写 `PreviewPage.tsx` 为预览容器（元信息、上一项/下一项、返回列表、加载/错误重试、直接链接回退构建兄弟集），列表页预览按钮传入 `siblingIds`；新增 `probe-preview-dispatch.mjs` 13 项全绿与相关 UI 探针、`npm run verify`、`check:consistency` 全绿 |
 | T-9.3 | 2026-12-28 | 安装 `pdfjs-dist@5.7.284`；`PdfPreview` 使用 `disableAutoFetch + disableStream + 64KB rangeChunkSize` 按 Range 分块读取，只渲染当前页，支持翻页/跳页/缩放（50%～250%）与文档销毁；新增 `probe-pdf-preview.mjs` 13 项全绿（100MB PDF 首屏 141ms ≤ 2s、仅 2 次 206 Range 合计 66,935 B）与共享 `probe-dom-polyfills.mjs`；相关 UI 探针、`npm run verify`、`check:consistency` 全绿 |
+| T-9.4 | 2026-12-28 | 预览上下文扩展 `siblingItems`（列表/筛选结果条目）；`ImagePreview` 按 `category === 'image'` 过滤图片子集，支持上一张/下一张、缩放 25%～400% 与适应窗口，切换时清空旧 `src` 释放位图且仅按需加载当前图片；新增 `probe-image-preview.mjs` 24 项全绿（连续切换 10 张始终 1 个 img、无 blob/data URL 堆积）与相关回归全绿 |

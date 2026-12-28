@@ -275,7 +275,7 @@ export default function ResourcesPage() {
             disabled={!row.actions.preview}
             onClick={() =>
               navigate(`/resources/${encodeURIComponent(row.id)}/preview`, {
-                state: { siblingIds: items.map((item) => item.id) },
+                state: { siblingIds: items.map((item) => item.id), siblingItems: items },
               })
             }
           >
