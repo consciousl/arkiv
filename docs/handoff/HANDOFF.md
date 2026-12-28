@@ -39,13 +39,13 @@
 
 | 项 | 值 |
 | --- | --- |
-| 当前阶段 | 阶段 12 · 操作日志（阶段 0～11 完成，阶段 12 进行中） |
-| 最近完成 | T-12.4 超管只读操作日志页面与筛选分页（FR-62 / §6.6） |
-| 下一个任务 | **T-12.5 操作日志与应用日志分离核查**（`FR-63 / §6.4`：制造分片异常验证 pino 有堆栈、`audit_logs` 无噪音，检索入口不混用） |
+| 当前阶段 | 阶段 13 · 安全、性能与可靠性加固（阶段 0～12 完成，阶段 13 进行中） |
+| 最近完成 | T-12.5 操作日志与应用日志物理分离核查（FR-63 / §6.4） |
+| 下一个任务 | **T-13.1 全接口鉴权与归属校验走查**（`§6.2 / §3 / §8.13`：列出全部接口逐项核对守卫与归属校验，补漏并做未登录/越权批量探测） |
 | 挂起任务 | 无 |
-| 已完成功能点 | 105 / 128 |
+| 已完成功能点 | 106 / 128 |
 | 最近提交 | 见下方提交索引 |
-| 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.9.md`、`records/T-3.1.md` ～ `records/T-3.8.md`、`records/T-4.1.md` ～ `records/T-4.9.md`、`records/T-5.1.md` ～ `records/T-5.10.md`、`records/T-6.1.md` ～ `records/T-6.9.md`、`records/T-7.1.md` ～ `records/T-7.11.md`、`records/T-8.1.md` ～ `records/T-8.8.md`、`records/T-9.1.md` ～ `records/T-9.10.md`、`records/T-10.1.md` ～ `records/T-10.5.md`、`records/T-11.1.md` ～ `records/T-11.6.md`、`records/T-12.1.md` ～ `records/T-12.4.md` |
+| 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.9.md`、`records/T-3.1.md` ～ `records/T-3.8.md`、`records/T-4.1.md` ～ `records/T-4.9.md`、`records/T-5.1.md` ～ `records/T-5.10.md`、`records/T-6.1.md` ～ `records/T-6.9.md`、`records/T-7.1.md` ～ `records/T-7.11.md`、`records/T-8.1.md` ～ `records/T-8.8.md`、`records/T-9.1.md` ～ `records/T-9.10.md`、`records/T-10.1.md` ～ `records/T-10.5.md`、`records/T-11.1.md` ～ `records/T-11.6.md`、`records/T-12.1.md` ～ `records/T-12.5.md` |
 
 ### 提交索引（每个功能点一条）
 
@@ -157,6 +157,7 @@
 | T-12.2 | `fix(T-12.2): 审计操作人与可信 IP 字段统一及完整性核查` | `records/T-12.2.md` |
 | T-12.3 | `feat(T-12.3): 仅超管只读操作日志查询接口与索引筛选` | `records/T-12.3.md` |
 | T-12.4 | `feat(T-12.4): 超管只读操作日志页面与筛选分页` | `records/T-12.4.md` |
+| T-12.5 | `test(T-12.5): 操作日志与应用日志物理分离核查` | `records/T-12.5.md` |
 
 ## 4. 新会话恢复流程（照做即可，不要凭记忆推测）
 

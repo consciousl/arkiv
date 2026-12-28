@@ -631,7 +631,7 @@
   - AntD Table + 筛选栏 + 分页；中文操作类型文案；空状态提示；只读无操作列。
   - ✅ 完成标准：超管可在界面查到阶段 3～11 产生的各类日志。
 
-- [ ] **T-12.5 操作日志与应用日志分离核查** · 映射 `FR-63 / §6.4` · 依赖 `T-12.1, T-2.2` · 规模 S
+- [x] **T-12.5 操作日志与应用日志分离核查** · 映射 `FR-63 / §6.4` · 依赖 `T-12.1, T-2.2` · 规模 S
   - 确认 `audit_logs` 只存业务动作，pino 应用日志只存错误/慢请求/上传任务异常；两者的检索入口不混用。
   - ✅ 完成标准：制造一次分片异常，应用日志有堆栈、操作日志无噪音记录。
 
@@ -998,3 +998,4 @@
 | T-12.2 | 2026-12-28 | 补齐 `UPLOAD_COMPLETE` 的 `actor` 用户名（直传与分片合并），下载/删除/直传/合并控制器统一改用 `clientIpOf(request.socket)` 不信任伪造头；新增 `probe-audit-fields.mjs` 9 项全绿（抽样 10 条六字段齐全且值正确、伪造 `X-Forwarded-For` 不污染 IP、`SHOW INDEX` 核对 §6.1 索引），相关审计回归、`npm run verify`、`check:consistency` 全绿 |
 | T-12.3 | 2026-12-28 | 共享 DTO 新增 `AuditLogItem`/`AuditLogListResult`；新增 `GET /api/audit/logs`（`@SuperAdminOnly()` 只读，`from/to/actor/userId/action/result` 参数化组合筛选 + 分页 + `created_at DESC, id DESC` 稳定排序）；新增 `probe-audit-query.mjs` 18 项全绿（401/403、筛选与 DB 一致、非法参数 400、写入 404、4 类 EXPLAIN 全走索引），清理 39 条早期探针遗留审计日志；阶段 12 回归、`npm run verify`、`check:consistency` 全绿 |
 | T-12.4 | 2026-12-28 | 新增 `apps/web/src/api/audit.ts` 并重写 `AuditLogsPage`（时间范围/操作人/操作类型/结果筛选、11 类中文操作文案、六字段只读表格无操作列、分页与空状态、子管理员无权限提示）；新增 `probe-audit-page.mjs` 11 项全绿（jsdom + Vite SSR 真实渲染），T-12.3 回归、`npm run verify`、`check:consistency` 全绿 |
+| T-12.5 | 2026-12-28 | 新增 `probe-audit-separation.mjs` 12 项全绿：制造 25MB 分片摘要异常（422 / 1006），验证 pino 应用日志含 `http.exception` / `AppError` 堆栈与 `requestId`，`audit_logs` 无异常噪音且无堆栈/SQL/路径，静态核查两服务职责与检索入口物理分离；同步 AGENTS/README；`npm run verify`、`check:consistency` 全绿；**阶段 12 完成（106 / 128）** |
