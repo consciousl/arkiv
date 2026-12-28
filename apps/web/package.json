@@ -12,6 +12,7 @@
     "test": "echo \"[T-14.1 TODO] @arkiv/web test\""
   },
   "dependencies": {
+    "@ant-design/icons": "6.3.4",
     "antd": "6.7.5",
     "dompurify": "3.5.2",
     "marked": "18.4.4",

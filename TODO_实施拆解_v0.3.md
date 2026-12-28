@@ -531,7 +531,7 @@
   - 纯文本展示、编码处理（UTF-8 / BOM / 常见中文编码兜底）、md 渲染消毒防 XSS、csv 表格化展示；大文本按需/截断读取。
   - ✅ 完成标准：含 `<script>` 的 md 文件不会执行脚本；100MB 文本不卡死浏览器。
 
-- [ ] **T-9.7 不支持预览的格式** · 映射 `FR-36` · 依赖 `T-9.2` · 规模 S
+- [x] **T-9.7 不支持预览的格式** · 映射 `FR-36` · 依赖 `T-9.2` · 规模 S
   - 显示类型图标 + 「暂无预览，可下载源文件」；Office、压缩包等统一走此分支。
   - ✅ 完成标准：Word / Excel / PPT / zip 均显示该提示且能直接下载。
 
@@ -979,3 +979,4 @@
 | T-9.4 | 2026-12-28 | 预览上下文扩展 `siblingItems`（列表/筛选结果条目）；`ImagePreview` 按 `category === 'image'` 过滤图片子集，支持上一张/下一张、缩放 25%～400% 与适应窗口，切换时清空旧 `src` 释放位图且仅按需加载当前图片；新增 `probe-image-preview.mjs` 24 项全绿（连续切换 10 张始终 1 个 img、无 blob/data URL 堆积）与相关回归全绿 |
 | T-9.5 | 2026-12-28 | `VideoPreview` 落地 HTML5 `<video controls preload=metadata>` + 鉴权 `/content` Range、音量滑块/静音/取消静音/全屏与加载失败重试，明确仅 .mp4/.webm 承诺可播；新增 `probe-video-preview.mjs` 11 项全绿（90% 拖动仅取 206 Range 尾部约 10% 字节且字节一致、.mov 落无预览）与相关回归全绿 |
 | T-9.6 | 2026-12-28 | 新增 `text-decode.ts`（UTF-8/BOM/gb18030/big5 解码兜底 + RFC4180 风格 CSV 解析）；`TextPreview` 仅 Range 读取前 256KB 并流式截断、`.md` 经 `renderMarkdownSafe` 消毒、`.csv` 表格化、大文本截断提示；新增 `probe-text-preview.mjs` 11 项全绿（XSS 无脚本执行、100MB 文本首屏 108ms 仅 1 次 256KB Range）与全部预览回归全绿 |
+| T-9.7 | 2026-12-28 | `UnsupportedPreview` 按类别展示 Word/Excel/PPT/压缩包图标 +「暂无预览，可下载源文件」与鉴权下载链接（还原原始文件名）；`@ant-design/icons@6.3.4` 显式声明；新增 `probe-unsupported-preview.mjs` 9 项全绿与相关回归全绿 |
