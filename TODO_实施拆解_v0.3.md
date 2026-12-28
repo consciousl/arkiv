@@ -495,7 +495,7 @@
   - 行选择、跨页选择策略（明确是否跨页保留）、已选数量与清空、批量操作栏；删除按钮按权限与归属禁用。
   - ✅ 完成标准：选中 3 个文件后批量操作栏显示数量，含他人文件时删除被禁用/过滤。
 
-- [ ] **T-8.8 列表性能校验与索引调优** · 映射 `§6.3 / §8.15` · 依赖 `T-8.2～T-8.5, T-1.5` · 规模 M
+- [x] **T-8.8 列表性能校验与索引调优** · 映射 `§6.3 / §8.15` · 依赖 `T-8.2～T-8.5, T-1.5` · 规模 M
   - 造万级测试数据，测列表/搜索 P95 ≤ 500ms、常规接口 P95 ≤ 300ms；按 `EXPLAIN` 结果补索引或调整分页策略。
   - ✅ 完成标准：压测报告数值达标，慢查询日志无全表扫描。
 
@@ -972,3 +972,4 @@
 | T-8.5 | 2026-12-28 | 新增 `resources_original_name_id_idx`、`resources_size_id_idx` 复合索引迁移；`sortBy/order` 三字段升降序 + id 稳定 tie-break，游标绑定排序字段与方向（兼容旧格式，跨排序复用 400）；新增 `probe-resources-sort.mjs` 17 项全绿（6 种排序与数据库一致、EXPLAIN 无 filesort） |
 | T-8.6 | 2026-12-28 | 新增 `apps/web/src/api/resources.ts` 与完整 AntD `ResourcesPage`：类型标签/大小/时间/上传者/备注/操作列、筛选栏、三字段排序表头、游标分页、中文空状态与失败重试（精确恢复失败页）；新增 `probe-resources-ui.mjs` 12 项全绿（jsdom + Vite SSR 真实渲染） |
 | T-8.7 | 2026-12-28 | 列表页接入 `rowSelection` 跨页保留多选、`selectedRowsMap` 权限缓存、批量操作栏（已选数量/清空/批量删除按权限与归属禁用）与筛选排序切换清空；新增 `probe-resources-selection.mjs` 10 项全绿（含超管视角验证） |
+| T-8.8 | 2026-12-28 | 新增 `probe-list-performance.mjs` 与 `docs/reports/list-performance-T8.8.md`：20000 条数据下默认列表 P95 13.4ms、组合筛选+搜索+大小排序 16.6ms、常规接口 ≤ 8.4ms、游标深页 12.5ms，EXPLAIN 5 种形态全走索引无 filesort/全表扫描，`DB_SLOW_QUERY_MS=50` 下慢查询 0 条；**阶段 8 完成（80 / 128）** |
