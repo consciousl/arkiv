@@ -40,12 +40,12 @@
 | 项 | 值 |
 | --- | --- |
 | 当前阶段 | 阶段 14 · 自动化测试（阶段 0～13 完成，阶段 14 进行中） |
-| 最近完成 | T-13.9 兼容性与提示文案打磨（20 项断言全绿，报告 `docs/reports/ux-compat-T13.9.md`；阶段 13 全部完成） |
-| 下一个任务 | **T-14.1 测试框架与夹具**（`§6.4 / §7 测试`：Vitest/Jest + 测试用 MySQL 库/事务回滚夹具 + 临时存储目录 + 登录态辅助函数；`test` 脚本一键运行，测试互不污染、可重复） |
+| 最近完成 | T-14.1 测试框架与夹具（Vitest 5.1.2 + 三包真实 `test` 脚本 + 服务端 MySQL/事务回滚/隔离存储/登录态夹具；shared 5 + web 3 + server 3 项全绿，可重复、零残留） |
+| 下一个任务 | **T-14.2 分片初始化 / 续传 / 合并幂等测试**（`§6.4 / §5.3`：重复初始化、缺失分片拒绝、并发合并、合并中途重启、摘要校验、清理；断言「`resources` 只有一条、临时目录为空」） |
 | 挂起任务 | 无 |
-| 已完成功能点 | 115 / 128 |
+| 已完成功能点 | 116 / 128 |
 | 最近提交 | 见下方提交索引 |
-| 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.9.md`、`records/T-3.1.md` ～ `records/T-3.8.md`、`records/T-4.1.md` ～ `records/T-4.9.md`、`records/T-5.1.md` ～ `records/T-5.10.md`、`records/T-6.1.md` ～ `records/T-6.9.md`、`records/T-7.1.md` ～ `records/T-7.11.md`、`records/T-8.1.md` ～ `records/T-8.8.md`、`records/T-9.1.md` ～ `records/T-9.10.md`、`records/T-10.1.md` ～ `records/T-10.5.md`、`records/T-11.1.md` ～ `records/T-11.6.md`、`records/T-12.1.md` ～ `records/T-12.5.md`、`records/T-13.1.md` ～ `records/T-13.9.md` |
+| 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.9.md`、`records/T-3.1.md` ～ `records/T-3.8.md`、`records/T-4.1.md` ～ `records/T-4.9.md`、`records/T-5.1.md` ～ `records/T-5.10.md`、`records/T-6.1.md` ～ `records/T-6.9.md`、`records/T-7.1.md` ～ `records/T-7.11.md`、`records/T-8.1.md` ～ `records/T-8.8.md`、`records/T-9.1.md` ～ `records/T-9.10.md`、`records/T-10.1.md` ～ `records/T-10.5.md`、`records/T-11.1.md` ～ `records/T-11.6.md`、`records/T-12.1.md` ～ `records/T-12.5.md`、`records/T-13.1.md` ～ `records/T-13.9.md`、`records/T-14.1.md` |
 
 ### 提交索引（每个功能点一条）
 
@@ -167,6 +167,7 @@
 | T-13.7 | `test(T-13.7): 2GB 合并/下载内存与流式核查探针及报告` | `records/T-13.7.md` |
 | T-13.8 | `test(T-13.8): §6.5 预埋约束逐条走查探针与走查报告` | `records/T-13.8.md` |
 | T-13.9 | `fix(T-13.9): 兼容性与提示文案打磨及中文 UX 走查探针` | `records/T-13.9.md` |
+| T-14.1 | `test(T-14.1): 落地 Vitest 测试框架、MySQL/存储/登录态夹具与样例单测` | `records/T-14.1.md` |
 
 ## 4. 新会话恢复流程（照做即可，不要凭记忆推测）
 

@@ -12,9 +12,9 @@
     "prestart": "tsc -p ../../packages/shared/tsconfig.build.json",
     "start": "node dist/main.js",
     "pretypecheck": "tsc -p ../../packages/shared/tsconfig.build.json",
-    "typecheck": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.test.json",
     "lint": "eslint src test",
-    "test": "echo \"[T-14.1 TODO] @arkiv/server test\"",
+    "test": "npm run build && vitest run --config vitest.config.mts",
     "migrate": "node ../../scripts/run-prisma.mjs migrate deploy",
     "migrate:status": "node ../../scripts/run-prisma.mjs migrate status",
     "seed": "npm run build && node dist/database/seed.js"

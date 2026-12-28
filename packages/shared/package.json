@@ -12,6 +12,6 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json",
     "lint": "eslint src",
-    "test": "echo \"[T-14.1 TODO] @arkiv/shared test\""
+    "test": "vitest run --config vitest.config.mts"
   }
 }
