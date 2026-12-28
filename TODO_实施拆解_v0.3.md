@@ -591,7 +591,7 @@
   - DB 记录删除 + 磁盘文件删除的一致性策略（事务提交后删文件、失败补偿/启动巡检清理孤儿文件）；秒传引用的物理文件按 T-7.10 的引用策略处理，避免误删。
   - ✅ 完成标准：模拟文件删除失败后，启动巡检能回收孤儿文件；不出现「有记录无文件」或「有文件无记录」。
 
-- [ ] **T-11.3 批量删除接口** · 映射 `FR-55` · 依赖 `T-11.1` · 规模 M
+- [x] **T-11.3 批量删除接口** · 映射 `FR-55` · 依赖 `T-11.1` · 规模 M
   - 一次请求多条 ID，逐条归属校验；部分成功/部分拒绝时返回明确逐条结果；上限与限流明确。
   - ✅ 完成标准：混合本人/他人 ID 的批量请求只删本人的，返回逐条原因。
 
@@ -990,3 +990,4 @@
 | T-10.5 | 2026-12-28 | 新增 `probe-static-url-deny.mjs` 6 项全绿：19 条静态/绕过猜测路径（storage/temp/uploads/files/static/public/assets/media、真实存储名、URL 编码穿越等）在匿名与登录态均 404 且响应体不含文件特征；未登录 `/download` 与 `/content` 均 401，仅鉴权 `/download` 可取字节；源码静态核查无静态目录托管中间件；AGENTS/README 同步阶段 10 完成；**阶段 10 完成（95 / 128）** |
 | T-11.1 | 2026-12-28 | 新增 `apps/server/src/modules/resources/resources-delete.{service,controller}.ts`（`DELETE /api/resources/:id`）：服务端 `assertResourceDeleteAccess` 归属校验（超管全删、子管理员仅删本人）、复用 `ResourcesService.removeResourceById` 的引用计数删除；`ResourcesModule` 导入 `UploadConfigModule`；新增 `probe-resource-delete.mjs` 11 项全绿（401/CSRF 403/越权 403/超管删除/本人删除/404 及秒传共享引用计数） |
 | T-11.2 | 2026-12-28 | `StorageAdapter` 新增 `listFiles(relativeDir)`；新增 `OrphanFileSweepService`（`OnModuleInit` 启动巡检，仅回收符合 UUID 命名且无 `resources.relative_path` 引用的根级最终文件，保护共享引用/在途 `.part`/非 UUID 文件，异常只记日志不阻断启动）；新增 `probe-delete-consistency.mjs` 8 项全绿（EACCES 故障注入后 DB 已删/孤儿残留、`upload.cleanup_failed`、共享引用保留、sweep 回收、后端重启自动巡检、隔离目录 `check-consistency` 异常数 0），T-11.1 回归全绿 |
+| T-11.3 | 2026-12-28 | 新增 `DELETE /api/resources/batch`（路由先于 `:id`）：`MAX_BATCH_DELETE_IDS=100`、ID 去重与参数校验、逐条归属校验并执行 `deleteOne`，返回 `{total,succeeded,failed,items}` 含逐条 `deleted/forbidden/not_found/failed` 与中文原因；批量接口复用 `upload` 限流桶（429 + Retry-After）；新增 `probe-batch-delete.mjs` 12 项全绿（混合逐条结果、超管批量、共享引用计数、限流），T-11.1 回归全绿 |

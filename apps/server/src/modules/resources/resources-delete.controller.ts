@@ -1,15 +1,29 @@
-import { Controller, Delete, Param } from '@nestjs/common';
+import { Body, Controller, Delete, Param } from '@nestjs/common';
 import type { ApiResponse } from '@arkiv/shared';
 import { CurrentSession } from '../../common/auth/current-session.decorator';
 import { AppError } from '../../common/errors/app-error';
 import { ok } from '../../common/responses/api-response';
 import type { SessionIdentity } from '../../common/session/session.service';
-import { ResourcesDeleteService, type ResourceDeleteResult } from './resources-delete.service';
+import {
+  ResourcesDeleteService,
+  type BatchDeleteResult,
+  type ResourceDeleteResult,
+} from './resources-delete.service';
 
-/** 单条资源删除接口（T-11.1 / FR-54 / §3 P04/P05） */
+/** 单条与批量资源删除接口（T-11.1 / T-11.3 / FR-54 / FR-55 / §3 P04/P05） */
 @Controller('resources')
 export class ResourcesDeleteController {
   constructor(private readonly service: ResourcesDeleteService) {}
+
+  /** 路由顺序：batch 必须先于 :id，避免被单条路由吞掉 */
+  @Delete('batch')
+  async removeBatch(
+    @Body() body: unknown,
+    @CurrentSession() actor?: SessionIdentity,
+  ): Promise<ApiResponse<BatchDeleteResult>> {
+    if (!actor) throw AppError.unauthorized();
+    return ok(await this.service.deleteBatch(body, actor));
+  }
 
   @Delete(':id')
   async remove(

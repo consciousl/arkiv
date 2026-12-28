@@ -28,6 +28,10 @@ function resolveRule(path: string, config: AppConfigService): LimitRule | null {
   if (path === `${prefix}/auth/login`) {
     return { bucket: 'login', max: rate.loginMax, windowSeconds: rate.loginWindowSeconds };
   }
+  // 批量删除复用上传桶（按用户维度可配置，默认 30 次/60 秒，超限 429 + Retry-After）
+  if (path === `${prefix}/resources/batch`) {
+    return { bucket: 'upload', max: rate.uploadMax, windowSeconds: rate.uploadWindowSeconds };
+  }
   if (!path.startsWith(`${prefix}/uploads/`)) return null;
   if (/^\/uploads\/[^/]+\/chunks(?:\/|$)/.test(path.slice(prefix.length))) {
     return { bucket: 'chunk', max: rate.chunkMax, windowSeconds: rate.chunkWindowSeconds };
