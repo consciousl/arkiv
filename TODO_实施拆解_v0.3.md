@@ -535,7 +535,7 @@
   - 显示类型图标 + 「暂无预览，可下载源文件」；Office、压缩包等统一走此分支。
   - ✅ 完成标准：Word / Excel / PPT / zip 均显示该提示且能直接下载。
 
-- [ ] **T-9.8 预览页「下载源文件」入口** · 映射 `FR-38` · 依赖 `T-9.2, T-10.1` · 规模 S
+- [x] **T-9.8 预览页「下载源文件」入口** · 映射 `FR-38` · 依赖 `T-9.2, T-10.1` · 规模 S
   - 各类预览组件共用下载按钮，走同一鉴权下载接口，权限校验与列表页一致。
   - ✅ 完成标准：预览页与列表页下载行为、日志、鉴权完全一致。
 
@@ -980,3 +980,4 @@
 | T-9.5 | 2026-12-28 | `VideoPreview` 落地 HTML5 `<video controls preload=metadata>` + 鉴权 `/content` Range、音量滑块/静音/取消静音/全屏与加载失败重试，明确仅 .mp4/.webm 承诺可播；新增 `probe-video-preview.mjs` 11 项全绿（90% 拖动仅取 206 Range 尾部约 10% 字节且字节一致、.mov 落无预览）与相关回归全绿 |
 | T-9.6 | 2026-12-28 | 新增 `text-decode.ts`（UTF-8/BOM/gb18030/big5 解码兜底 + RFC4180 风格 CSV 解析）；`TextPreview` 仅 Range 读取前 256KB 并流式截断、`.md` 经 `renderMarkdownSafe` 消毒、`.csv` 表格化、大文本截断提示；新增 `probe-text-preview.mjs` 11 项全绿（XSS 无脚本执行、100MB 文本首屏 108ms 仅 1 次 256KB Range）与全部预览回归全绿 |
 | T-9.7 | 2026-12-28 | `UnsupportedPreview` 按类别展示 Word/Excel/PPT/压缩包图标 +「暂无预览，可下载源文件」与鉴权下载链接（还原原始文件名）；`@ant-design/icons@6.3.4` 显式声明；新增 `probe-unsupported-preview.mjs` 9 项全绿与相关回归全绿 |
+| T-9.8 | 2026-12-28 | 新增 `PreviewDownloadButton` 与 `resourceDownloadUrl` 集中入口，预览页头部各类格式共用同一鉴权下载按钮，`UnsupportedPreview` 移除重复按钮；新增 `probe-preview-download.mjs` 11 项全绿（5 类格式下载链接/文件名/字节一致、禁用态无链接）与相关回归全绿；T-10.1 后切换集中 URL 即可 |

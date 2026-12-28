@@ -13,6 +13,7 @@ import { ApiError } from '../api/client';
 import { getPreviewInfo } from '../api/preview';
 import { listResources } from '../api/resources';
 import { resolvePreviewViewer } from '../components/preview';
+import PreviewDownloadButton from '../components/preview/PreviewDownloadButton';
 
 interface PreviewLocationState {
   siblingIds?: unknown;
@@ -109,6 +110,7 @@ export default function PreviewPage() {
             <Typography.Text type="secondary" data-role="preview-position">
               {siblingIds.length > 0 ? `${index + 1} / ${siblingIds.length}` : '0 / 0'}
             </Typography.Text>
+            {info ? <PreviewDownloadButton info={info} /> : null}
           </Space>
           {info ? (
             <Space wrap size={8}>
