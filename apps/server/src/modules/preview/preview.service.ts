@@ -3,6 +3,7 @@ import { UserRole } from '@prisma/client';
 import { Readable } from 'node:stream';
 import { ErrorCode, type ResourcePreviewInfo } from '@arkiv/shared';
 import { AppError } from '../../common/errors/app-error';
+import { parseRangeHeader, type ByteRange } from '../../common/http/range';
 import { SessionIdentity } from '../../common/session/session.service';
 import { DatabaseService } from '../../database/database.service';
 import { STORAGE_ADAPTER, type StorageAdapter } from '../../storage/storage.interface';
@@ -21,10 +22,8 @@ interface ResourceRow {
   uploader: { username: string };
 }
 
-export interface ByteRange {
-  start: number;
-  end: number;
-}
+export { parseRangeHeader };
+export type { ByteRange };
 
 export interface ContentStreamResult {
   kind: 'stream';
@@ -39,40 +38,6 @@ export interface ContentStreamResult {
 export interface UnsatisfiableRangeResult {
   kind: 'unsatisfiable';
   size: number;
-}
-
-/** 解析单段 HTTP Range（RFC 7233），返回闭区间字节范围 */
-export function parseRangeHeader(
-  header: string | undefined,
-  size: number,
-): { kind: 'full' } | { kind: 'partial'; range: ByteRange } | { kind: 'unsatisfiable' } {
-  if (!header) return { kind: 'full' };
-  const match = /^bytes=(\d*)-(\d*)$/.exec(header.trim());
-  if (!match) throw AppError.badRequest('Range 请求格式不合法');
-  const [, startText, endText] = match;
-  if (!startText && !endText) throw AppError.badRequest('Range 请求格式不合法');
-  if (size <= 0) return { kind: 'unsatisfiable' };
-
-  let start: number;
-  let end: number;
-  if (!startText) {
-    const suffix = Number(endText);
-    if (!Number.isSafeInteger(suffix) || suffix <= 0) {
-      throw AppError.badRequest('Range 请求格式不合法');
-    }
-    start = Math.max(0, size - suffix);
-    end = size - 1;
-  } else {
-    start = Number(startText);
-    end = endText ? Number(endText) : size - 1;
-    if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end)) {
-      throw AppError.badRequest('Range 请求格式不合法');
-    }
-    if (start >= size) return { kind: 'unsatisfiable' };
-    if (end < start) throw AppError.badRequest('Range 请求格式不合法');
-    end = Math.min(end, size - 1);
-  }
-  return { kind: 'partial', range: { start, end } };
 }
 
 /**
