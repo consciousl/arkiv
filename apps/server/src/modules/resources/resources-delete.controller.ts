@@ -1,4 +1,5 @@
-import { Body, Controller, Delete, Param } from '@nestjs/common';
+import { Body, Controller, Delete, Param, Req } from '@nestjs/common';
+import type { Request } from 'express';
 import type { ApiResponse } from '@arkiv/shared';
 import { CurrentSession } from '../../common/auth/current-session.decorator';
 import { AppError } from '../../common/errors/app-error';
@@ -19,18 +20,20 @@ export class ResourcesDeleteController {
   @Delete('batch')
   async removeBatch(
     @Body() body: unknown,
+    @Req() request: Request,
     @CurrentSession() actor?: SessionIdentity,
   ): Promise<ApiResponse<BatchDeleteResult>> {
     if (!actor) throw AppError.unauthorized();
-    return ok(await this.service.deleteBatch(body, actor));
+    return ok(await this.service.deleteBatch(body, actor, request.ip));
   }
 
   @Delete(':id')
   async remove(
     @Param('id') id: string,
+    @Req() request: Request,
     @CurrentSession() actor?: SessionIdentity,
   ): Promise<ApiResponse<ResourceDeleteResult>> {
     if (!actor) throw AppError.unauthorized();
-    return ok(await this.service.deleteOne(id, actor));
+    return ok(await this.service.deleteOne(id, actor, request.ip));
   }
 }

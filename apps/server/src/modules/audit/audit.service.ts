@@ -15,6 +15,7 @@ export const AUDIT_ACTIONS = {
   UPLOAD_COMPLETE: 'UPLOAD_COMPLETE',
   DOWNLOAD_SUCCESS: 'DOWNLOAD_SUCCESS',
   DOWNLOAD_FAIL: 'DOWNLOAD_FAIL',
+  RESOURCE_DELETE: 'RESOURCE_DELETE',
 } as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[keyof typeof AUDIT_ACTIONS] | (string & {});

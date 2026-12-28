@@ -39,13 +39,13 @@
 
 | 项 | 值 |
 | --- | --- |
-| 当前阶段 | 阶段 11 · 删除（阶段 0～10 完成，阶段 11 进行中） |
-| 最近完成 | T-11.5 权限 UI 收敛与纯接口越权回归（FR-54 / §8.11） |
-| 下一个任务 | **T-11.6 删除写操作日志与状态反馈**（`FR-60 / §6.6`：记录删除动作含资源名与结果，前端成功/失败/部分成功与逐条结果一致） |
+| 当前阶段 | 阶段 12 · 操作日志（阶段 0～11 完成，阶段 12 进行中） |
+| 最近完成 | T-11.6 删除写操作日志与前端三态状态反馈（FR-60 / §6.6） |
+| 下一个任务 | **T-12.1 日志写入服务（统一埋点）**（`FR-60`：核对并补齐登录/登出、上传完成、下载、删除、账号变更六类事件全部经 `AuditService` 写 `audit_logs`） |
 | 挂起任务 | 无 |
-| 已完成功能点 | 100 / 128 |
+| 已完成功能点 | 101 / 128 |
 | 最近提交 | 见下方提交索引 |
-| 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.9.md`、`records/T-3.1.md` ～ `records/T-3.8.md`、`records/T-4.1.md` ～ `records/T-4.9.md`、`records/T-5.1.md` ～ `records/T-5.10.md`、`records/T-6.1.md` ～ `records/T-6.9.md`、`records/T-7.1.md` ～ `records/T-7.11.md`、`records/T-8.1.md` ～ `records/T-8.8.md`、`records/T-9.1.md` ～ `records/T-9.10.md`、`records/T-10.1.md` ～ `records/T-10.5.md`、`records/T-11.1.md` ～ `records/T-11.5.md` |
+| 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.9.md`、`records/T-3.1.md` ～ `records/T-3.8.md`、`records/T-4.1.md` ～ `records/T-4.9.md`、`records/T-5.1.md` ～ `records/T-5.10.md`、`records/T-6.1.md` ～ `records/T-6.9.md`、`records/T-7.1.md` ～ `records/T-7.11.md`、`records/T-8.1.md` ～ `records/T-8.8.md`、`records/T-9.1.md` ～ `records/T-9.10.md`、`records/T-10.1.md` ～ `records/T-10.5.md`、`records/T-11.1.md` ～ `records/T-11.6.md` |
 
 ### 提交索引（每个功能点一条）
 
@@ -152,6 +152,7 @@
 | T-11.3 | `feat(T-11.3): 批量删除接口与逐条结果及限流` | `records/T-11.3.md` |
 | T-11.4 | `feat(T-11.4): 单条与批量删除二次确认及不可恢复提示` | `records/T-11.4.md` |
 | T-11.5 | `feat(T-11.5): 删除权限 UI 收敛与纯接口越权回归` | `records/T-11.5.md` |
+| T-11.6 | `feat(T-11.6): 删除写操作日志与前端三态状态反馈` | `records/T-11.6.md` |
 
 ## 4. 新会话恢复流程（照做即可，不要凭记忆推测）
 

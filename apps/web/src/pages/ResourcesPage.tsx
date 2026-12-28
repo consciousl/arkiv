@@ -217,18 +217,23 @@ export default function ResourcesPage() {
     try {
       if (deleteTarget.kind === 'single') {
         const result = await deleteResource(deleteTarget.item.id);
-        void message.success(`已删除「${result.originalName}」`);
+        void message.success(
+          result.fileDeleted
+            ? `已删除「${result.originalName}」`
+            : `已删除「${result.originalName}」（仅移除引用，共享文件保留）`,
+        );
       } else {
         const result = await batchDeleteResources(deleteTarget.items.map((item) => item.id));
+        const reasons = result.items
+          .filter((item) => item.status !== 'deleted')
+          .map((item) => item.message);
         if (result.failed === 0) {
           void message.success(`已删除 ${result.succeeded} 项资源`);
+        } else if (result.succeeded === 0) {
+          void message.error(`删除失败 ${result.failed} 项：${reasons.slice(0, 3).join('；')}`);
         } else {
           void message.warning(
-            `成功 ${result.succeeded} 项，失败 ${result.failed} 项：${result.items
-              .filter((item) => item.status !== 'deleted')
-              .map((item) => item.message)
-              .slice(0, 3)
-              .join('；')}`,
+            `成功 ${result.succeeded} 项，失败 ${result.failed} 项：${reasons.slice(0, 5).join('；')}`,
           );
         }
       }
