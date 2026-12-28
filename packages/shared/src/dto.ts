@@ -281,6 +281,30 @@ export interface ResourceListQuery {
 export type ResourceSortBy = 'createdAt' | 'originalName' | 'size';
 export type ResourceSortOrder = 'asc' | 'desc';
 
+/** 预览类型判定（T-9.1 / FR-30～FR-36）：unsupported 走「暂无预览，可下载源文件」 */
+export type PreviewType = 'pdf' | 'image' | 'video' | 'text' | 'unsupported';
+
+/** GET /api/resources/:id/preview 响应（T-9.1 / FR-38 / FR-41） */
+export interface ResourcePreviewInfo {
+  id: string;
+  originalName: string;
+  extension: string;
+  mime: string;
+  size: number;
+  uploaderId: string;
+  uploaderName: string;
+  createdAt: string;
+  remark: string;
+  previewType: PreviewType;
+  /** 鉴权流式内容接口；不暴露静态存储 URL */
+  contentUrl: string;
+  actions: {
+    preview: boolean;
+    download: boolean;
+    delete: boolean;
+  };
+}
+
 /** GET /api/resources/uploaders 响应（T-8.3 / FR-21 上传者下拉） */
 export interface ResourceUploaderItem {
   id: string;

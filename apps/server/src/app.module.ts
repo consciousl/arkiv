@@ -17,6 +17,7 @@ import { HealthModule } from './modules/health/health.module';
 import { AdminUsersModule } from './modules/users/admin-users.module';
 import { UploadConfigModule } from './modules/uploads/upload-config.module';
 import { ResourcesModule } from './modules/resources/resources.module';
+import { PreviewModule } from './modules/preview/preview.module';
 
 /** 应用根模块：后续业务模块按任务号逐个注册进来。 */
 @Module({
@@ -34,6 +35,7 @@ import { ResourcesModule } from './modules/resources/resources.module';
     AdminUsersModule,
     UploadConfigModule,
     ResourcesModule,
+    PreviewModule,
     HealthModule,
   ],
   providers: [
