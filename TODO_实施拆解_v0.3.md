@@ -583,7 +583,7 @@
 **前置**：阶段 8（列表/多选）、阶段 10（下载验证过归属）。
 **完成标志**：二次确认、越权被拒、批量可用、磁盘与 DB 同步清理。
 
-- [ ] **T-11.1 单条删除接口** · 映射 `FR-54 / §3 P04/P05` · 依赖 `T-2.5, T-8.1` · 规模 M
+- [x] **T-11.1 单条删除接口** · 映射 `FR-54 / §3 P04/P05` · 依赖 `T-2.5, T-8.1` · 规模 M
   - 超管可删全部；子管理员仅删本人上传；**服务端归属校验**，直接调接口同样被拒；返回统一越权错误。
   - ✅ 完成标准：子管理员 curl 删他人资源返回越权，资源仍在。
 
@@ -988,3 +988,4 @@
 | T-10.3 | 2026-12-28 | 新增 `probe-download-memory.mjs` 与 `docs/reports/download-memory-T10.3.md`：2GB 稀疏文件全量流式下载 11.6s 字节一致、20 次 256KB Range 拖动字节一致、预览 2GB 尾部 64KB Range 正确；后端 RSS 基线 113.8MB、15 次采样峰值增量 34.7MB < 100MB、结束后 +10.5MB；下载/预览/存储适配层均无整文件读入路径；11 项探针全绿与 `npm run verify`、`check:consistency` 全绿 |
 | T-10.4 | 2026-12-28 | `AUDIT_ACTIONS` 新增 `DOWNLOAD_SUCCESS / DOWNLOAD_FAIL`；新增 `DownloadAuditService`（完整下载每次记录、Range 拖动按 `(userId, resourceId)` 30 秒窗口合并、失败按 `(userId, resourceId, FAIL)` 30 秒合并，内存表超限清理）；`DownloadLookupError` 携带资源名供失败审计；新增 `probe-download-audit.mjs` 11 项全绿（成功字段、20 次 Range 仅 1 条、416/404 失败与去重、跨用户独立记录），T-10.1/T-10.2 回归与 `npm run verify`、`check:consistency` 全绿 |
 | T-10.5 | 2026-12-28 | 新增 `probe-static-url-deny.mjs` 6 项全绿：19 条静态/绕过猜测路径（storage/temp/uploads/files/static/public/assets/media、真实存储名、URL 编码穿越等）在匿名与登录态均 404 且响应体不含文件特征；未登录 `/download` 与 `/content` 均 401，仅鉴权 `/download` 可取字节；源码静态核查无静态目录托管中间件；AGENTS/README 同步阶段 10 完成；**阶段 10 完成（95 / 128）** |
+| T-11.1 | 2026-12-28 | 新增 `apps/server/src/modules/resources/resources-delete.{service,controller}.ts`（`DELETE /api/resources/:id`）：服务端 `assertResourceDeleteAccess` 归属校验（超管全删、子管理员仅删本人）、复用 `ResourcesService.removeResourceById` 的引用计数删除；`ResourcesModule` 导入 `UploadConfigModule`；新增 `probe-resource-delete.mjs` 11 项全绿（401/CSRF 403/越权 403/超管删除/本人删除/404 及秒传共享引用计数） |
