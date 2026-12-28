@@ -8,6 +8,16 @@ import { ROOT, getTestDbConfig } from './config';
 export interface StartTestServerOptions {
   /** 覆盖默认测试环境变量（传 undefined 表示删除该键） */
   env?: Record<string, string | undefined>;
+  /**
+   * 复用既有隔离目录（用于重启场景，例如合并中断恢复测试）。
+   * 传入时应先以 `stop({ keepRoot: true })` 停掉旧进程；最终由新实例的 `stop()` 清理。
+   */
+  runRoot?: string;
+}
+
+export interface StopTestServerOptions {
+  /** 仅停止进程，保留隔离存储/临时目录，供下一次 `startTestServer({ runRoot })` 复用 */
+  keepRoot?: boolean;
 }
 
 export interface TestServer {
@@ -18,8 +28,8 @@ export interface TestServer {
   storageRoot: string;
   tempRoot: string;
   runRoot: string;
-  /** 停止测试后端进程并清理隔离目录（幂等） */
-  stop(): Promise<void>;
+  /** 停止测试后端进程并（默认）清理隔离目录；`keepRoot: true` 时保留目录供重启复用 */
+  stop(options?: StopTestServerOptions): Promise<void>;
 }
 
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -74,7 +84,7 @@ export async function startTestServer(options: StartTestServerOptions = {}): Pro
     );
   }
 
-  const runRoot = mkdtempSync(join(tmpdir(), 'arkiv-test-'));
+  const runRoot = options.runRoot ?? mkdtempSync(join(tmpdir(), 'arkiv-test-'));
   const storageRoot = join(runRoot, 'storage');
   const tempRoot = join(runRoot, 'temp');
   mkdirSync(storageRoot, { recursive: true });
@@ -151,9 +161,9 @@ export async function startTestServer(options: StartTestServerOptions = {}): Pro
     storageRoot,
     tempRoot,
     runRoot,
-    stop: async () => {
+    stop: async (stopOptions: StopTestServerOptions = {}) => {
       await stopChild(child);
-      await removeDirWithRetry(runRoot);
+      if (!stopOptions.keepRoot) await removeDirWithRetry(runRoot);
     },
   };
 }

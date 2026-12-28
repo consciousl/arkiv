@@ -22,6 +22,7 @@ const CSRF_HEADER_NAME = 'X-CSRF-Token';
 export class TestClient {
   private readonly cookies = new Map<string, string>();
   private csrfToken = '';
+  private csrfPromise: Promise<string> | null = null;
 
   constructor(private readonly target: Pick<TestServer, 'baseUrl' | 'apiPrefix'>) {}
 
@@ -46,6 +47,7 @@ export class TestClient {
   clearCookies(): void {
     this.cookies.clear();
     this.csrfToken = '';
+    this.csrfPromise = null;
   }
 
   /** 发送原始请求（自动附带 Cookie；写请求自动附带 X-CSRF-Token），返回原始 Response */
@@ -142,8 +144,18 @@ export class TestClient {
     return this.get<T>('/auth/me');
   }
 
-  private async ensureCsrfToken(): Promise<string> {
-    if (this.csrfToken && this.cookies.size > 0) return this.csrfToken;
+  /** 并发写请求共用同一次 CSRF 获取，避免各自下发新 token 覆盖 cookie 导致双重提交校验失败 */
+  private ensureCsrfToken(): Promise<string> {
+    if (this.csrfToken && this.cookies.size > 0) return Promise.resolve(this.csrfToken);
+    if (!this.csrfPromise) {
+      this.csrfPromise = this.fetchCsrfToken().finally(() => {
+        this.csrfPromise = null;
+      });
+    }
+    return this.csrfPromise;
+  }
+
+  private async fetchCsrfToken(): Promise<string> {
     const headers = new Headers();
     const cookie = this.cookieHeader();
     if (cookie) headers.set('Cookie', cookie);
