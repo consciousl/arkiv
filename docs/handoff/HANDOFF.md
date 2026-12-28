@@ -39,13 +39,13 @@
 
 | 项 | 值 |
 | --- | --- |
-| 当前阶段 | 阶段 15 本地联调与验收进行中（阶段 0～14 完成，124 / 128） |
-| 最近完成 | T-15.2 主链路演示与账号验收（新增 `scripts/probe-acceptance-main.mjs` 77 项断言全通过、报告 `docs/reports/acceptance-main-T15.2.md`：超管/子管理员登录与未登录 401/页面拦截、创建停用启用重置密码与日志、PDF/Word/Excel/图片/MP4 上传与非法/超限拒绝、真实 UploadPanel 多文件进度/失败重试/列表页元信息） |
-| 下一个任务 | **T-15.3 大文件专项验收**（`§5.6 四条 / §8.6/8.7/8.8`：2GB 上传成功且下载字节一致；60% 断网/刷新续传不重传已完成部分；合并期间内存稳定 100MB 量级；单片失败自动重试不影响其他片、取消与过期任务不残留临时分片；四条全部实测通过并留记录） |
+| 当前阶段 | 阶段 15 本地联调与验收进行中（阶段 0～14 完成，125 / 128） |
+| 最近完成 | T-15.3 大文件专项验收（新增 `scripts/probe-acceptance-large.mjs` 51 项断言全通过、报告 `docs/reports/acceptance-large-T15.3.md`：2GB 分片上传合并与全量下载 SHA-256 一致、60.06% 中断续传仅补 164 片无重传、合并 RSS 峰值增量 21.7MB / 下载 18.9MB 均 <100MB、单片失败不污染可重传、取消与过期重启巡检无残留；复核 `probe-chunk-retry.mjs` 20 项与 `probe-resume-ux.mjs` 14 项全通过） |
+| 下一个任务 | **T-15.4 预览 / 下载 / 删除 / 日志专项验收**（`§8.9～8.12`：PDF 分页预览、图片缩放切换、MP4 播放拖动全屏；不支持格式提示与下载、大文件流式 + Range；删除二次确认、子管理员越权被拒（含直接调接口）、磁盘同步清理；关键操作可查日志、应用日志可定位异常任务；完成标准：上述 4 条验收逐条通过） |
 | 挂起任务 | 无 |
 | 已完成功能点 | 124 / 128 |
 | 最近提交 | 见下方提交索引 |
-| 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.9.md`、`records/T-3.1.md` ～ `records/T-3.8.md`、`records/T-4.1.md` ～ `records/T-4.9.md`、`records/T-5.1.md` ～ `records/T-5.10.md`、`records/T-6.1.md` ～ `records/T-6.9.md`、`records/T-7.1.md` ～ `records/T-7.11.md`、`records/T-8.1.md` ～ `records/T-8.8.md`、`records/T-9.1.md` ～ `records/T-9.10.md`、`records/T-10.1.md` ～ `records/T-10.5.md`、`records/T-11.1.md` ～ `records/T-11.6.md`、`records/T-12.1.md` ～ `records/T-12.5.md`、`records/T-13.1.md` ～ `records/T-13.9.md`、`records/T-14.1.md` ～ `records/T-14.7.md`、`records/T-15.1.md`、`records/T-15.2.md` |
+| 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.9.md`、`records/T-3.1.md` ～ `records/T-3.8.md`、`records/T-4.1.md` ～ `records/T-4.9.md`、`records/T-5.1.md` ～ `records/T-5.10.md`、`records/T-6.1.md` ～ `records/T-6.9.md`、`records/T-7.1.md` ～ `records/T-7.11.md`、`records/T-8.1.md` ～ `records/T-8.8.md`、`records/T-9.1.md` ～ `records/T-9.10.md`、`records/T-10.1.md` ～ `records/T-10.5.md`、`records/T-11.1.md` ～ `records/T-11.6.md`、`records/T-12.1.md` ～ `records/T-12.5.md`、`records/T-13.1.md` ～ `records/T-13.9.md`、`records/T-14.1.md` ～ `records/T-14.7.md`、`records/T-15.1.md`、`records/T-15.2.md`、`records/T-15.3.md` |
 
 ### 提交索引（每个功能点一条）
 
@@ -176,6 +176,7 @@
 | T-14.7 | `test(T-14.7): 根 test 串联 typecheck/lint/三包测试并补齐干净环境运行说明` | `records/T-14.7.md` |
 | T-15.1 | `test(T-15.1): 补齐本地启动与配置说明并验证配置改动重启生效` | `records/T-15.1.md` |
 | T-15.2 | `test(T-15.2): 新增主链路与账号验收探针及验收记录（§8.2～§8.5）` | `records/T-15.2.md` |
+| T-15.3 | `test(T-15.3): 新增 2GB 大文件专项验收探针与验收记录（§5.6 四条）` | `records/T-15.3.md` |
 
 ## 4. 新会话恢复流程（照做即可，不要凭记忆推测）
 
