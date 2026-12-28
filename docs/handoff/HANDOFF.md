@@ -40,12 +40,12 @@
 | 项 | 值 |
 | --- | --- |
 | 当前阶段 | 阶段 8 · 资源列表与检索（阶段 0～7 完成，阶段 8 进行中） |
-| 最近完成 | T-8.1 列表查询接口（FR-20） |
-| 下一个任务 | **T-8.2 分页（索引排序 + 游标/优化分页）**（FR-20 / §6.1 分页；避免大 offset 全表扫描，稳定排序键 + 游标/键集分页，返回总数/是否有下一页，翻到第 1000 页耗时与第 1 页同量级且 `EXPLAIN` 走索引） |
+| 最近完成 | T-8.2 分页（索引排序 + 游标/优化分页） |
+| 下一个任务 | **T-8.3 筛选：类型 / 上传者 / 时间范围**（FR-21；组合筛选条件、参数化查询，上传者下拉来自 users，时间范围用 `created_at` 索引，筛选与游标分页叠加且 total 一致） |
 | 挂起任务 | 无 |
-| 已完成功能点 | 73 / 128 |
+| 已完成功能点 | 74 / 128 |
 | 最近提交 | 见下方提交索引 |
-| 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.9.md`、`records/T-3.1.md` ～ `records/T-3.8.md`、`records/T-4.1.md` ～ `records/T-4.9.md`、`records/T-5.1.md` ～ `records/T-5.10.md`、`records/T-6.1.md` ～ `records/T-6.9.md`、`records/T-7.1.md` ～ `records/T-7.11.md`、`records/T-8.1.md` |
+| 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.9.md`、`records/T-3.1.md` ～ `records/T-3.8.md`、`records/T-4.1.md` ～ `records/T-4.9.md`、`records/T-5.1.md` ～ `records/T-5.10.md`、`records/T-6.1.md` ～ `records/T-6.9.md`、`records/T-7.1.md` ～ `records/T-7.11.md`、`records/T-8.1.md` ～ `records/T-8.2.md` |
 
 ### 提交索引（每个功能点一条）
 
@@ -125,6 +125,7 @@
 | T-7.10 | `feat(T-7.10): 秒传判定引用计数与可配置关闭` | `records/T-7.10.md` |
 | T-7.11 | `test(T-7.11): 存储一致性巡检脚本与上传中断无脏数据探针` | `records/T-7.11.md` |
 | T-8.1 | `feat(T-8.1): 落地资源列表查询接口与共享列表 DTO` | `records/T-8.1.md` |
+| T-8.2 | `feat(T-8.2): 资源列表游标分页与排序复合索引` | `records/T-8.2.md` |
 
 ## 4. 新会话恢复流程（照做即可，不要凭记忆推测）
 

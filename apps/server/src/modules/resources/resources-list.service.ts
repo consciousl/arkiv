@@ -1,9 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { UserRole } from '@prisma/client';
+import { Prisma, UserRole } from '@prisma/client';
 import {
   getFileCategoryByExtension,
   type ResourceListItem,
-  type ResourceListQuery,
   type ResourceListResult,
 } from '@arkiv/shared';
 import { z } from 'zod';
@@ -12,9 +11,20 @@ import { SessionIdentity } from '../../common/session/session.service';
 import { DatabaseService } from '../../database/database.service';
 
 const listQuerySchema = z.object({
-  page: z.coerce.number().int().min(1).max(1_000_000).default(1),
+  page: z.coerce.number().int().min(1).max(1_000_000).optional(),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
+  cursor: z.string().max(512).optional(),
 });
+
+const cursorSchema = z.object({
+  c: z.string().datetime(),
+  i: z.string().min(1).max(64),
+});
+
+interface CursorState {
+  createdAt: Date;
+  id: string;
+}
 
 interface ResourceWithUploader {
   id: string;
@@ -28,10 +38,33 @@ interface ResourceWithUploader {
   uploader: { username: string };
 }
 
+function encodeCursor(row: { createdAt: Date; id: string }): string {
+  return Buffer.from(
+    JSON.stringify({ c: row.createdAt.toISOString(), i: row.id }),
+    'utf8',
+  ).toString('base64url');
+}
+
+function decodeCursor(raw: string): CursorState {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(Buffer.from(raw, 'base64url').toString('utf8'));
+  } catch {
+    throw AppError.badRequest('分页游标无效');
+  }
+  const result = cursorSchema.safeParse(parsed);
+  if (!result.success || !Number.isFinite(Date.parse(result.data.c))) {
+    throw AppError.badRequest('分页游标无效');
+  }
+  return { createdAt: new Date(result.data.c), id: result.data.i };
+}
+
 /**
- * 资源列表查询（T-8.1 / FR-20 / §4.3 / §6.1）：
+ * 资源列表查询（T-8.1 / T-8.2 / FR-20 / §4.3 / §6.1）：
  * - 返回列表所需字段与按当前登录者角色/归属计算的可用操作，不暴露磁盘路径或内容摘要
- * - 固定稳定排序键（created_at DESC, id DESC），为后续游标分页与筛选/排序扩展留口
+ * - 稳定排序键 (created_at DESC, id DESC)，复合索引 resources_created_at_id_idx 支持反向索引扫描
+ * - 默认游标/键集分页：多取 1 条判断 hasMore 并生成下一页游标，避免大 offset 扫描；
+ *   同时兼容 page/pageSize offset 模式供前几页与现有界面使用
  * - 删除权限与服务端归属工具一致（P04/P05）：超管可删任意，子管理员仅删本人
  */
 @Injectable()
@@ -42,26 +75,42 @@ export class ResourcesListService {
     if (!actor) throw AppError.unauthorized();
     const parsed = listQuerySchema.safeParse(query ?? {});
     if (!parsed.success) throw AppError.badRequest('查询参数无效');
-    const { page, pageSize }: ResourceListQuery = parsed.data;
+    const { page, pageSize, cursor } = parsed.data;
+    if (cursor && page !== undefined) {
+      throw AppError.badRequest('cursor 与 page 不能同时使用');
+    }
 
-    const [rows, total] = await Promise.all([
+    const cursorState = cursor ? decodeCursor(cursor) : undefined;
+    const where: Prisma.ResourceWhereInput = cursorState
+      ? {
+          OR: [
+            { createdAt: { lt: cursorState.createdAt } },
+            { createdAt: cursorState.createdAt, id: { lt: cursorState.id } },
+          ],
+        }
+      : {};
+
+    const [fetched, total] = await Promise.all([
       this.database.client.resource.findMany({
+        where,
         include: { uploader: true },
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-        skip: (page - 1) * pageSize,
-        take: pageSize,
+        take: pageSize + 1,
+        ...(cursorState ? {} : { skip: ((page ?? 1) - 1) * pageSize }),
       }),
       this.database.client.resource.count(),
     ]);
 
+    const hasMore = fetched.length > pageSize;
+    const rows = (hasMore ? fetched.slice(0, pageSize) : fetched) as ResourceWithUploader[];
     const canDeleteAny = actor.role === UserRole.SUPER_ADMIN;
     return {
-      items: (rows as ResourceWithUploader[]).map((row) =>
-        this.toItem(row, actor.userId, canDeleteAny),
-      ),
+      items: rows.map((row) => this.toItem(row, actor.userId, canDeleteAny)),
       total,
-      page,
       pageSize,
+      nextCursor: hasMore && rows.length > 0 ? encodeCursor(rows[rows.length - 1]) : null,
+      hasMore,
+      ...(cursorState ? {} : { page: page ?? 1 }),
     };
   }
 

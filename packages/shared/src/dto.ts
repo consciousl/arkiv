@@ -256,10 +256,22 @@ export interface ResourceListItem {
   };
 }
 
-/** GET /api/resources 查询与响应（T-8.1 / FR-20） */
+/** GET /api/resources 查询与响应（T-8.1 / T-8.2 / FR-20 / §6.1 分页） */
 export interface ResourceListQuery {
-  page: number;
+  /** 传统页码（默认 1）；深分页推荐改用 cursor */
+  page?: number;
   pageSize: number;
+  /** 不透明游标（base64url 编码的排序键），与 page 互斥时优先 */
+  cursor?: string;
 }
 
-export type ResourceListResult = PageResult<ResourceListItem>;
+export interface ResourceListResult {
+  items: ResourceListItem[];
+  total: number;
+  pageSize: number;
+  /** 下一页游标；hasMore 为 false 时为 null */
+  nextCursor: string | null;
+  hasMore: boolean;
+  /** offset 模式返回当前页码；游标模式不返回 */
+  page?: number;
+}

@@ -79,6 +79,8 @@ model Resource {
   @@index([fileKey])
   @@index([uploaderId])
   @@index([createdAt])
+  // T-8.2 游标分页的稳定排序键（created_at DESC, id DESC）；MySQL 8 反向扫描升序索引
+  @@index([createdAt, id], map: "resources_created_at_id_idx")
   @@index([originalName(length: 64)])
   @@map("resources")
 }

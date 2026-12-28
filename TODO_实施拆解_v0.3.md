@@ -471,7 +471,7 @@
   - 返回名称、类型、大小、上传者、上传时间、备注、可用操作（按角色与归属计算）；DDTO 与前端共享类型。
   - ✅ 完成标准：字段与 §4.3 表格一致，子管理员看到的操作列不含「删除他人资源」。
 
-- [ ] **T-8.2 分页（索引排序 + 游标/优化分页）** · 映射 `FR-20 / §6.1 分页` · 依赖 `T-8.1` · 规模 M
+- [x] **T-8.2 分页（索引排序 + 游标/优化分页）** · 映射 `FR-20 / §6.1 分页` · 依赖 `T-8.1` · 规模 M
   - 避免大 offset 全表扫描；稳定排序键 + 游标或键集分页；返回总数/是否有下一页。
   - ✅ 完成标准：翻到第 1000 页耗时与第 1 页同量级；`EXPLAIN` 走索引。
 
@@ -966,3 +966,4 @@
 | T-7.10 | 2026-12-27 | `file_key` 唯一约束改为 `(uploader_id, file_key)` 唯一 + 普通索引（可回滚迁移 + `check:indexes`）；`ResourcesService.resolveInstantUpload` 判定物理文件存在的正常资源：本人复用、他人新建独立元数据行共享同一物理文件；秒传命中清理本次落盘文件；新增 `removeResourceById` 引用计数删除（无引用才删物理文件）；`INSTANT_UPLOAD_ENABLED` 可关闭；新增 `probe-instant-upload.mjs` 29 项全绿与 `probe-upload-init`/`probe-file-identity`/`probe-resources-meta`/`probe-upload-merge`/`probe-disk-space` 等回归全绿；列表/下载 HTTP 验收留待 T-8.1/T-10.1 |
 | T-7.11 | 2026-12-27 | 新增只读巡检 `scripts/check-consistency.mjs`（`npm run check:consistency`，核对资源记录/最终文件/临时分片/在途 .part，异常退出码 1，实测检出并清理 25 项历史探针遗留后默认目录为 0 异常）；新增 `probe-no-dirty-data.mjs` 24 项全绿（直传中断、分片中断、合并崩溃恢复、取消清理各阶段巡检干净，未合并前不写 `resources`）；AGENTS/README 同步阶段 7 完成；**阶段 7 完成（72 / 128）** |
 | T-8.1 | 2026-12-28 | 共享 DTO 新增 `ResourceListItem / ResourceListQuery / ResourceListResult`；新增 `apps/server/src/modules/resources/`（`GET /api/resources`，稳定排序 `createdAt DESC, id DESC`、基础分页、按角色与归属计算 `actions`，不泄露存储路径/摘要）；新增 `probe-resources-list.mjs` 20 项全绿与 `npm run verify`、`check:consistency` 全绿 |
+| T-8.2 | 2026-12-28 | 新增 `resources_created_at_id_idx` 复合索引迁移与 `check-indexes` 期望；列表服务支持 base64url 键集游标（`nextCursor / hasMore / total`）并兼容 `page/pageSize`；新增 `probe-resources-pagination.mjs` 13 项全绿（10050 条数据、EXPLAIN 无 filesort、第 1000 页 P95 9.9ms 与首页 11.0ms 同量级、1005 页全覆盖） |
