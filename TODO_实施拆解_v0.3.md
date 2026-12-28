@@ -539,7 +539,7 @@
   - 各类预览组件共用下载按钮，走同一鉴权下载接口，权限校验与列表页一致。
   - ✅ 完成标准：预览页与列表页下载行为、日志、鉴权完全一致。
 
-- [ ] **T-9.9 Office 仅下载 + 预留转换器接口** · 映射 `FR-34 / §9 暂缓` · 依赖 `T-9.1` · 规模 S
+- [x] **T-9.9 Office 仅下载 + 预留转换器接口** · 映射 `FR-34 / §9 暂缓` · 依赖 `T-9.1` · 规模 S
   - 定义转换器适配接口（空实现/未启用），代码里留出接入点，**本版不实现转换、不引入常驻重型服务**（§6.5 轻量）。
   - ✅ 完成标准：接口存在且未被调用；进程不加载 Office 转换相关依赖。
 
@@ -981,3 +981,4 @@
 | T-9.6 | 2026-12-28 | 新增 `text-decode.ts`（UTF-8/BOM/gb18030/big5 解码兜底 + RFC4180 风格 CSV 解析）；`TextPreview` 仅 Range 读取前 256KB 并流式截断、`.md` 经 `renderMarkdownSafe` 消毒、`.csv` 表格化、大文本截断提示；新增 `probe-text-preview.mjs` 11 项全绿（XSS 无脚本执行、100MB 文本首屏 108ms 仅 1 次 256KB Range）与全部预览回归全绿 |
 | T-9.7 | 2026-12-28 | `UnsupportedPreview` 按类别展示 Word/Excel/PPT/压缩包图标 +「暂无预览，可下载源文件」与鉴权下载链接（还原原始文件名）；`@ant-design/icons@6.3.4` 显式声明；新增 `probe-unsupported-preview.mjs` 9 项全绿与相关回归全绿 |
 | T-9.8 | 2026-12-28 | 新增 `PreviewDownloadButton` 与 `resourceDownloadUrl` 集中入口，预览页头部各类格式共用同一鉴权下载按钮，`UnsupportedPreview` 移除重复按钮；新增 `probe-preview-download.mjs` 11 项全绿（5 类格式下载链接/文件名/字节一致、禁用态无链接）与相关回归全绿；T-10.1 后切换集中 URL 即可 |
+| T-9.9 | 2026-12-28 | 新增 `office-converter.interface.ts`（`OFFICE_CONVERTER` / `OfficeConverter` / `NoopOfficeConverter` / `isOfficeDownloadOnly`）并在 `PreviewModule` 注册未启用接入点；6 种 Office 格式均 `unsupported` + 仅下载；新增 `probe-office-converter.mjs` 19 项全绿（静态校验 `convert` 未被请求路径调用、无 Office 转换依赖） |
