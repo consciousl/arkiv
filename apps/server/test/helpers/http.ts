@@ -44,6 +44,11 @@ export class TestClient {
     return this.cookies.get(name);
   }
 
+  /** 直接写入或覆盖 Cookie（用于构造被篡改的会话 cookie 等安全测试场景） */
+  setCookie(name: string, value: string): void {
+    this.cookies.set(name, value);
+  }
+
   clearCookies(): void {
     this.cookies.clear();
     this.csrfToken = '';
