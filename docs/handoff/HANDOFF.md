@@ -40,12 +40,12 @@
 | 项 | 值 |
 | --- | --- |
 | 当前阶段 | 阶段 13 · 安全、性能与可靠性加固（阶段 0～12 完成，阶段 13 进行中） |
-| 最近完成 | T-13.2 上传目录不可执行脚本与目录隔离（§6.2 / §5.4 / §6.5） |
-| 下一个任务 | **T-13.3 防伪装类型 / 路径穿越 / XSS / CSRF 回归**（`§6.2 / FR-14`：伪装 MIME、magic number 不符、`../` 文件名、备注/文件名含 `<script>`、跨站伪造删除请求） |
+| 最近完成 | T-13.3 防伪装类型 / 路径穿越 / XSS / CSRF 回归（§6.2 / FR-14） |
+| 下一个任务 | **T-13.4 统一错误响应不泄露信息**（`§6.2 / §6.4`：参数校验失败、DB 异常、存储异常、合并异常逐类确认无堆栈/SQL/磁盘路径外泄） |
 | 挂起任务 | 无 |
-| 已完成功能点 | 108 / 128 |
+| 已完成功能点 | 109 / 128 |
 | 最近提交 | 见下方提交索引 |
-| 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.9.md`、`records/T-3.1.md` ～ `records/T-3.8.md`、`records/T-4.1.md` ～ `records/T-4.9.md`、`records/T-5.1.md` ～ `records/T-5.10.md`、`records/T-6.1.md` ～ `records/T-6.9.md`、`records/T-7.1.md` ～ `records/T-7.11.md`、`records/T-8.1.md` ～ `records/T-8.8.md`、`records/T-9.1.md` ～ `records/T-9.10.md`、`records/T-10.1.md` ～ `records/T-10.5.md`、`records/T-11.1.md` ～ `records/T-11.6.md`、`records/T-12.1.md` ～ `records/T-12.5.md`、`records/T-13.1.md` ～ `records/T-13.2.md` |
+| 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.9.md`、`records/T-3.1.md` ～ `records/T-3.8.md`、`records/T-4.1.md` ～ `records/T-4.9.md`、`records/T-5.1.md` ～ `records/T-5.10.md`、`records/T-6.1.md` ～ `records/T-6.9.md`、`records/T-7.1.md` ～ `records/T-7.11.md`、`records/T-8.1.md` ～ `records/T-8.8.md`、`records/T-9.1.md` ～ `records/T-9.10.md`、`records/T-10.1.md` ～ `records/T-10.5.md`、`records/T-11.1.md` ～ `records/T-11.6.md`、`records/T-12.1.md` ～ `records/T-12.5.md`、`records/T-13.1.md` ～ `records/T-13.3.md` |
 
 ### 提交索引（每个功能点一条）
 
@@ -160,6 +160,7 @@
 | T-12.5 | `test(T-12.5): 操作日志与应用日志物理分离核查` | `records/T-12.5.md` |
 | T-13.1 | `test(T-13.1): 全接口鉴权矩阵走查与未登录越权批量探测` | `records/T-13.1.md` |
 | T-13.2 | `test(T-13.2): 上传目录隔离与脚本不可执行探针验收` | `records/T-13.2.md` |
+| T-13.3 | `test(T-13.3): 伪装类型/路径穿越/XSS/CSRF 组合攻击回归探针` | `records/T-13.3.md` |
 
 ## 4. 新会话恢复流程（照做即可，不要凭记忆推测）
 

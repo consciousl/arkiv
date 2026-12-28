@@ -652,9 +652,10 @@
   - ✅ 完成标准：上传一个含脚本内容的文件后，任何 URL 都只触发下载/预览，不执行。
   - 📌 实现（2026-12-28）：新增 `scripts/probe-storage-isolation.mjs`（隔离 `STORAGE_ROOT`/`STORAGE_TEMP_DIR`，端口 3176）12 项全绿——默认存储根/临时目录不在 `apps/web` 下、白名单不含 `.html/.js/.svg/.php/.exe/.sh` 等脚本扩展名、全局 `X-Content-Type-Options: nosniff` 且源码无 `express.static`/`useStaticAssets`/`serveStatic` 静态托管；含 `<script>` 的 `.txt` 上传后落盘为 UUID 重命名（`<uuid>.txt`），9 条静态/猜测 URL 匿名与登录均 404 且响应不含脚本；鉴权下载返回 `attachment` + `nosniff` + `text/plain`、预览内容接口带 `nosniff`；`.html/.js/.svg/.php` 上传全部被拒且无磁盘残留。无需改业务代码，源码已满足目录隔离与脚本不可执行要求。
 
-- [ ] **T-13.3 防伪装类型 / 路径穿越 / XSS / CSRF 回归** · 映射 `§6.2 / FR-14` · 依赖 `T-2.6, T-2.9` · 规模 M
+- [x] **T-13.3 防伪装类型 / 路径穿越 / XSS / CSRF 回归** · 映射 `§6.2 / FR-14` · 依赖 `T-2.6, T-2.9` · 规模 M
   - 组合攻击用例回归：伪装 MIME、magic number 不符、`../` 文件名、备注/文件名含 `<script>`、跨站伪造删除请求。
   - ✅ 完成标准：全部被拦截且不产生脏数据，页面无脚本执行。
+  - 📌 实现（2026-12-28）：新增 `scripts/probe-attack-regression.mjs`（隔离存储，端口 3177）17 项全绿（连续两次）——10 类伪装/畸形/非法格式（`.png` 文本、`.pdf` MZ、`.jpg` 内含 PDF、`.docx` 非 zip、`.txt` NUL/shebang、`.exe`/`.html`、声明 MIME 不符）全部 400 统一错误体且响应无堆栈/SQL/路径、无资源记录/文件/`.part` 残留；6 类路径穿越文件名（`../`、`..\\`、绝对路径、子目录、编码穿越）被 busboy 规范化为无分隔符基名或安全落盘，存储根外无 `evil.txt`/`passwd.txt`，DB 全为 UUID 存储名；含 `<script>`/`<img onerror>` 的文件名清洗、备注原文入库，列表以 `application/json` 返回，jsdom + Vite SSR 真实渲染列表页无脚本执行/无注入节点/事件属性，页面以 `&lt;script&gt;` 字面展示，`renderMarkdownSafe`/`escapeHtml` 消毒通过；6 类跨站伪造（跨 Origin/Referer、缺/错 token 的单条与批量删除及直传）全部 403 且 DB/磁盘零变更，同源正确 token 删除成功自证。无需改业务代码。
 
 - [ ] **T-13.4 统一错误响应不泄露信息** · 映射 `§6.2 / §6.4` · 依赖 `T-2.1` · 规模 S
   - 覆盖参数校验失败、DB 异常、存储异常、合并异常；确认无堆栈/SQL/磁盘路径外泄。
@@ -1002,3 +1003,4 @@
 | T-12.5 | 2026-12-28 | 新增 `probe-audit-separation.mjs` 12 项全绿：制造 25MB 分片摘要异常（422 / 1006），验证 pino 应用日志含 `http.exception` / `AppError` 堆栈与 `requestId`，`audit_logs` 无异常噪音且无堆栈/SQL/路径，静态核查两服务职责与检索入口物理分离；同步 AGENTS/README；`npm run verify`、`check:consistency` 全绿；**阶段 12 完成（106 / 128）** |
 | T-13.1 | 2026-12-28 | 静态枚举全部 25 个路由并输出 `docs/reports/route-auth-matrix-T13.1.md` 检查表（守卫、归属/角色、探测结论无遗漏项）；新增 `probe-route-auth-matrix.mjs` 11 项全绿（3 公开放行、22 需登录匿名全 401、签名 cookie 篡改 401、5 超管专属与 5 归属敏感接口子管理员全 403、批量删除逐条 forbidden 且数据零变更），无需补漏 |
 | T-13.2 | 2026-12-28 | 新增 `probe-storage-isolation.mjs` 12 项全绿：存储/临时目录不在 web 根下、白名单不含脚本扩展名、全局 `nosniff` 且无静态托管、含 `<script>` 的 `.txt` 落盘 UUID 重命名、9 条静态/猜测 URL 匿名与登录均 404、鉴权下载 `attachment`+`nosniff`+`text/plain`、预览内容 `nosniff`、`.html/.js/.svg/.php` 上传被拒无残留；未改业务代码 |
+| T-13.3 | 2026-12-28 | 新增 `probe-attack-regression.mjs` 17 项全绿（连续两次）：10 类伪装/畸形/非法格式全拒且统一错误体无泄露、零残留；6 类路径穿越文件名规范化安全落盘、存储根外无越界文件、DB 仅 UUID 名；含 `<script>`/`<img onerror>` 的文件名清洗与备注原文入库，列表 JSON + jsdom 真实渲染无脚本执行/无注入节点，`renderMarkdownSafe`/`escapeHtml` 通过；6 类跨站伪造删除/批量删除/直传全 403 零变更，同源正确 token 删除成功；未改业务代码 |
