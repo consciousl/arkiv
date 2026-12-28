@@ -4,6 +4,7 @@
  * 仅定义需求已明确的通用形状；各业务模块的具体请求/响应字段在对应任务
  * （T-3.x / T-5.x / T-8.x）中补充，并保持与本文同步。
  */
+import type { FileCategory } from './file-types';
 
 export type DbState = 'up' | 'down';
 
@@ -233,3 +234,32 @@ export interface UploadCancelResult {
   uploadId: string;
   cancelled: boolean;
 }
+
+/** 资源列表项（T-8.1 / FR-20 / §4.3）：不暴露磁盘存储路径与内部摘要 */
+export interface ResourceListItem {
+  id: string;
+  originalName: string;
+  /** 由扩展名映射的文件类型分类，供前端类型图标与筛选使用 */
+  category: FileCategory | 'OTHER';
+  extension: string;
+  mime: string;
+  size: number;
+  uploaderId: string;
+  uploaderName: string;
+  createdAt: string;
+  remark: string;
+  /** 按当前登录者角色与归属计算的可用操作（前端隐藏不算权限控制） */
+  actions: {
+    preview: boolean;
+    download: boolean;
+    delete: boolean;
+  };
+}
+
+/** GET /api/resources 查询与响应（T-8.1 / FR-20） */
+export interface ResourceListQuery {
+  page: number;
+  pageSize: number;
+}
+
+export type ResourceListResult = PageResult<ResourceListItem>;
