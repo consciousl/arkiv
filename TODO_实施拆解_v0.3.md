@@ -563,7 +563,7 @@
   - `stream.pipeline` 输出；正确处理 `Range`、`206 / 416`、`Content-Range`、`Accept-Ranges`、`ETag`/`If-Range`；多段 Range 策略明确；内存占用与文件大小无关。
   - ✅ 完成标准：2GB 文件下载与拖动时服务内存 < 100MB 量级；断点续下/视频拖动正常。
 
-- [ ] **T-10.3 内存与流式行为验证** · 映射 `FR-44 / §6.3 下载/合并流式` · 依赖 `T-10.2` · 规模 M
+- [x] **T-10.3 内存与流式行为验证** · 映射 `FR-44 / §6.3 下载/合并流式` · 依赖 `T-10.2` · 规模 M
   - 用大文件 + 内存采样验证；检查无「整文件读入 Buffer」代码路径。
   - ✅ 完成标准：内存曲线平稳，不随文件大小线性增长。
 
@@ -985,3 +985,4 @@
 | T-9.10 | 2026-12-28 | 新增 `probe-preview-performance.mjs` 与 `docs/reports/preview-performance-T9.10.md`：流式生成 100MB PDF / 10 张图片 / 100MB MP4，PDF 首屏 637ms 仅 2 次 206 Range（66,935 B）、图片进入仅当前 1 张且连续切换 10 次按需请求 DOM 始终 1 个 img、100MB 视频 90% 拖动 64KB Range 11ms 字节一致、后端 RSS 增量 7.8MB < 50MB 且仅 `readStream`；29 项探针全绿与 `npm run verify`、`check:consistency` 全绿；**阶段 9 完成（90 / 128）** |
 | T-10.1 | 2026-12-28 | 新增 `apps/server/src/modules/download/`（`GET /api/resources/:id/download`，DB 相对路径经 `StorageAdapter.readStream` 流式输出，`Content-Disposition: attachment` RFC 5987 编码原始文件名 + ASCII 回退防注入，`Content-Type / Content-Length / Accept-Ranges / Cache-Control / ETag` 齐全，大小不一致 409）；前端 `resourceDownloadUrl` 与列表页下载按钮切换至 `/download`；新增 `probe-download-filename.mjs` 22 项全绿（中文/空格/特殊字符/emoji 文件名、SHA-256 一致、401/404/409），`probe-preview-download.mjs` 与 `probe-resources-ui.mjs` 回归全绿 |
 | T-10.2 | 2026-12-28 | 抽取 `common/http/range.ts`（`parseRangeHeader` / `isMultiRangeHeader` / `ifRangeMatches`，预览服务改导入并再导出）；`DownloadService.openDownload` 扩展单段 Range / 206 / 416 / `Content-Range` / ETag / If-Range，控制器 416 带 `Content-Range: bytes */size`；多段 Range 策略明确为忽略 Range 返回 200 全量；新增 `probe-download-range.mjs` 13 项全绿（32MB 文件三类 Range、越界 416、If-Range 匹配/不匹配/弱 ETag、多段与畸形 Range、0 字节文件、无整文件读入路径），T-10.1 / T-9.1 回归全绿 |
+| T-10.3 | 2026-12-28 | 新增 `probe-download-memory.mjs` 与 `docs/reports/download-memory-T10.3.md`：2GB 稀疏文件全量流式下载 11.6s 字节一致、20 次 256KB Range 拖动字节一致、预览 2GB 尾部 64KB Range 正确；后端 RSS 基线 113.8MB、15 次采样峰值增量 34.7MB < 100MB、结束后 +10.5MB；下载/预览/存储适配层均无整文件读入路径；11 项探针全绿与 `npm run verify`、`check:consistency` 全绿 |
