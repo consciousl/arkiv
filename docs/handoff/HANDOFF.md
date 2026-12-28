@@ -40,12 +40,12 @@
 | 项 | 值 |
 | --- | --- |
 | 当前阶段 | 阶段 8 · 资源列表与检索（阶段 0～7 完成，阶段 8 进行中） |
-| 最近完成 | T-8.3 筛选：类型 / 上传者 / 时间范围（FR-21） |
-| 下一个任务 | **T-8.4 模糊搜索：文件名 / 备注**（FR-22 / §6.1 `original_name` 前缀索引；LIKE/前缀策略与索引配合，转义 `%`、`_` 通配符防注入，与筛选及游标叠加，万级数据 ≤ 500ms） |
+| 最近完成 | T-8.4 模糊搜索：文件名 / 备注（FR-22） |
+| 下一个任务 | **T-8.5 排序：上传时间 / 文件名 / 大小**（FR-23；三字段升降序，与游标分页兼容——游标编码须包含当前排序字段与 id，索引排序避免 filesort，分页不重复/不漏项） |
 | 挂起任务 | 无 |
-| 已完成功能点 | 75 / 128 |
+| 已完成功能点 | 76 / 128 |
 | 最近提交 | 见下方提交索引 |
-| 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.9.md`、`records/T-3.1.md` ～ `records/T-3.8.md`、`records/T-4.1.md` ～ `records/T-4.9.md`、`records/T-5.1.md` ～ `records/T-5.10.md`、`records/T-6.1.md` ～ `records/T-6.9.md`、`records/T-7.1.md` ～ `records/T-7.11.md`、`records/T-8.1.md` ～ `records/T-8.3.md` |
+| 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.9.md`、`records/T-3.1.md` ～ `records/T-3.8.md`、`records/T-4.1.md` ～ `records/T-4.9.md`、`records/T-5.1.md` ～ `records/T-5.10.md`、`records/T-6.1.md` ～ `records/T-6.9.md`、`records/T-7.1.md` ～ `records/T-7.11.md`、`records/T-8.1.md` ～ `records/T-8.4.md` |
 
 ### 提交索引（每个功能点一条）
 
@@ -127,6 +127,7 @@
 | T-8.1 | `feat(T-8.1): 落地资源列表查询接口与共享列表 DTO` | `records/T-8.1.md` |
 | T-8.2 | `feat(T-8.2): 资源列表游标分页与排序复合索引` | `records/T-8.2.md` |
 | T-8.3 | `feat(T-8.3): 资源列表类型/上传者/时间范围组合筛选` | `records/T-8.3.md` |
+| T-8.4 | `feat(T-8.4): 资源列表文件名与备注通配符转义模糊搜索` | `records/T-8.4.md` |
 
 ## 4. 新会话恢复流程（照做即可，不要凭记忆推测）
 

@@ -479,7 +479,7 @@
   - 组合筛选条件、参数化查询；上传者下拉来自 users；时间范围用 `created_at` 索引。
   - ✅ 完成标准：三条件任意组合结果正确，慢查询日志无全表扫描。
 
-- [ ] **T-8.4 模糊搜索：文件名 / 备注** · 映射 `FR-22 / §6.1 original_name 前缀索引` · 依赖 `T-8.1` · 规模 M
+- [x] **T-8.4 模糊搜索：文件名 / 备注** · 映射 `FR-22 / §6.1 original_name 前缀索引` · 依赖 `T-8.1` · 规模 M
   - 关键字 LIKE/前缀策略与索引配合，转义通配符防注入；与筛选条件可叠加。
   - ✅ 完成标准：万级数据下搜索 ≤ 500ms；输入 `%`、`_` 等字符不报错、不越权。
 
@@ -968,3 +968,4 @@
 | T-8.1 | 2026-12-28 | 共享 DTO 新增 `ResourceListItem / ResourceListQuery / ResourceListResult`；新增 `apps/server/src/modules/resources/`（`GET /api/resources`，稳定排序 `createdAt DESC, id DESC`、基础分页、按角色与归属计算 `actions`，不泄露存储路径/摘要）；新增 `probe-resources-list.mjs` 20 项全绿与 `npm run verify`、`check:consistency` 全绿 |
 | T-8.2 | 2026-12-28 | 新增 `resources_created_at_id_idx` 复合索引迁移与 `check-indexes` 期望；列表服务支持 base64url 键集游标（`nextCursor / hasMore / total`）并兼容 `page/pageSize`；新增 `probe-resources-pagination.mjs` 13 项全绿（10050 条数据、EXPLAIN 无 filesort、第 1000 页 P95 9.9ms 与首页 11.0ms 同量级、1005 页全覆盖） |
 | T-8.3 | 2026-12-28 | 新增 `category / uploaderId / from / to` 参数化组合筛选与 `GET /api/resources/uploaders`（仅 id/username），筛选与游标 `AND` 叠加且 `total` 一致；共享 `getExtensionsByCategory`；新增 `probe-resources-filters.mjs` 15 项全绿（含 EXPLAIN 时间范围索引与非法参数 400），T-8.1/T-8.2 回归全绿 |
+| T-8.4 | 2026-12-28 | 新增 `keyword` 文件名/备注模糊搜索，`escapeLike` 转义 `\`、`%`、`_` 修复 Prisma `contains` 不转义通配符问题，与筛选/游标叠加；新增 `probe-resources-search.mjs` 10 项全绿（10006 条数据、特殊字符字面量命中、EXPLAIN 无 filesort、万级搜索 P95 14.6ms ≤ 500ms） |

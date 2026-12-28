@@ -25,6 +25,7 @@ const listQuerySchema = z.object({
   uploaderId: z.string().trim().min(1).max(64).optional(),
   from: z.string().datetime({ offset: true }).optional(),
   to: z.string().datetime({ offset: true }).optional(),
+  keyword: z.string().trim().min(1).max(100).optional(),
 });
 
 const cursorSchema = z.object({
@@ -70,12 +71,17 @@ function decodeCursor(raw: string): CursorState {
   return { createdAt: new Date(result.data.c), id: result.data.i };
 }
 
+/** 转义 LIKE 通配符（Prisma contains 不转义 % / _ / \，T-8.4 / FR-22） */
+function escapeLike(value: string): string {
+  return value.replace(/[\\%_]/g, '\\$&');
+}
+
 /**
- * 资源列表查询（T-8.1～T-8.3 / FR-20 / FR-21 / §4.3 / §6.1）：
+ * 资源列表查询（T-8.1～T-8.4 / FR-20～FR-22 / §4.3 / §6.1）：
  * - 返回列表所需字段与按当前登录者角色/归属计算的可用操作，不暴露磁盘路径或内容摘要
  * - 稳定排序键 (created_at DESC, id DESC)，复合索引 resources_created_at_id_idx 支持反向索引扫描
  * - 游标/键集分页多取 1 条判断 hasMore 并生成下一页游标，避免大 offset；兼容 page/pageSize
- * - 类型/上传者/时间范围组合筛选与游标叠加，total 始终为筛选后的总数
+ * - 类型/上传者/时间范围/关键字组合筛选与游标叠加，total 始终为筛选后的总数
  * - 删除权限与服务端归属工具一致（P04/P05）：超管可删任意，子管理员仅删本人
  */
 @Injectable()
@@ -86,7 +92,7 @@ export class ResourcesListService {
     if (!actor) throw AppError.unauthorized();
     const parsed = listQuerySchema.safeParse(query ?? {});
     if (!parsed.success) throw AppError.badRequest('查询参数无效');
-    const { page, pageSize, cursor, category, uploaderId, from, to } = parsed.data;
+    const { page, pageSize, cursor, category, uploaderId, from, to, keyword } = parsed.data;
     if (cursor && page !== undefined) {
       throw AppError.badRequest('cursor 与 page 不能同时使用');
     }
@@ -110,6 +116,14 @@ export class ResourcesListService {
               ...(from ? { gte: new Date(from) } : {}),
               ...(to ? { lte: new Date(to) } : {}),
             },
+          }
+        : {}),
+      ...(keyword
+        ? {
+            OR: [
+              { originalName: { contains: escapeLike(keyword) } },
+              { remark: { contains: escapeLike(keyword) } },
+            ],
           }
         : {}),
     };

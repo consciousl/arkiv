@@ -270,6 +270,8 @@ export interface ResourceListQuery {
   /** 上传时间范围（含端点，ISO 8601，FR-21 / created_at 索引） */
   from?: string;
   to?: string;
+  /** 文件名 / 备注关键字模糊搜索（FR-22） */
+  keyword?: string;
 }
 
 /** GET /api/resources/uploaders 响应（T-8.3 / FR-21 上传者下拉） */
