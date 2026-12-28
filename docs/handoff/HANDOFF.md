@@ -23,9 +23,9 @@
 | Node | v22.23.4（LTS 22）；`C:\Users\admin\.workbuddy\binaries\node\versions\22.23.4-6\node.exe` |
 | npm | 10.9.9；registry `https://registry.npmjs.org/`，`npm view` 实测可用 |
 | pnpm | 未安装 → **包管理已定 npm workspaces**（`packages/shared`、`apps/server`、`apps/web`；`.npmrc` 开 `engine-strict`、`save-exact`；`package-lock.json` 入库） |
-| 根脚本 | `dev / build / start / typecheck / lint / format / format:check / test / migrate / seed / check:layers / verify`；`scripts/dev.mjs` 零依赖并行启动 |
+| 根脚本 | `dev / build / start / typecheck / lint / format / format:check / test / test:workspaces / migrate / seed / check:layers / verify`；`scripts/dev.mjs` 零依赖并行启动；`test` = `typecheck && lint && test:workspaces`（一条命令类型检查 + 代码风格 + 三包 Vitest） |
 | 代码基线 | TS 5.9.3 strict；ESLint 9.39.5 flat config；Prettier 3.10.3；根依赖固定在 `devDependencies`（`.npmrc save-exact`）。`@arkiv/shared` 产出 `dist/` 声明+CJS 供后端引用，web 用 `apps/web/tsconfig.json` paths + Vite alias 直接消费共享 TS 源码 |
-| 提交前校验 | `npm run verify` = 构建共享包 + 分层检查 + 敏感信息检查 + `prisma:validate` + 三包 typecheck + `eslint .` + `prettier --check` + 三包 test |
+| 提交前校验 | `npm run verify` = 构建共享包 + 分层检查 + 敏感信息检查 + `prisma:validate` + `npm test`（`npm test` 内含三包 typecheck + `eslint .`/`prettier --check` + 三包 Vitest） |
 | DB 相关 | `mysql2` / `dotenv` / `yaml` 装在 `@arkiv/server`（workspace 提升至根 node_modules）；`config/default.yaml` 是全量默认配置、`.env.example` 为 30 键覆盖模板；本机 `.env` 已复制模板、密码占位 `CHANGE_ME`（被 gitignore）；`npm run check:db` 为连通检查 |
 | 前端 | Vite 8.4.6 / React 19.3.1 / AntD 6.7.5 / react-router-dom 7.18.8（`@arkiv/web`，`type: module`）；dev 端口 `WEB_PORT`（默认 5173），`npm run build -w @arkiv/web` 可产出静态包 |
 | MySQL | 本机服务 `MySQL80` Running，`mysql.exe` Ver 8.0.45 for Win64；`127.0.0.1:3306` 通；配置在 `C:\ProgramData\MySQL\MySQL Server 8.0\my.ini` |
@@ -39,13 +39,13 @@
 
 | 项 | 值 |
 | --- | --- |
-| 当前阶段 | 阶段 14 · 自动化测试（阶段 0～13 完成，阶段 14 进行中） |
-| 最近完成 | T-14.6 文件校验 / 秒传 / 过期清理补充测试（新增 `validation-and-expiry.test.ts` 8 用例：直传三重校验与初始化非法参数、畸形分片与路径字段、同名共存与秒传开关、过期任务 410/懒回收、磁盘不足故障注入 1007、重启启动巡检回收；服务端测试 27 通过 + 1 skipped） |
-| 下一个任务 | **T-14.7 测试接入本地流程**（`§6.4`：根脚本 `test` 串联 typecheck/lint/test；说明文档写清如何跑；测试不依赖公网服务；干净环境一条命令全绿） |
+| 当前阶段 | 阶段 14 自动化测试已完成，阶段 15 本地联调与验收待开始（阶段 0～14 完成，122 / 128） |
+| 最近完成 | T-14.7 测试接入本地流程（根 `test` = `typecheck && lint && test:workspaces`，`verify` 复用 `test`；README 写清干净环境一条命令 `npm test` 与不依赖公网前置；删除 dist 干净构建状态实测全绿） |
+| 下一个任务 | **T-15.1 本地启动说明与配置生效验证**（`§8.1/8.14 / §6.5 启动简单`：写清启动步骤（本机直接安装的 MySQL 8.x 已运行、不使用 Docker / 容器，除 MySQL 外无需其他服务）；逐项改动端口、存储路径、MySQL 连接、大小上限、分片大小/并发/过期时间并重启验证生效；完成标准：新环境按说明可完整启动且配置改动生效） |
 | 挂起任务 | 无 |
-| 已完成功能点 | 121 / 128 |
+| 已完成功能点 | 122 / 128 |
 | 最近提交 | 见下方提交索引 |
-| 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.9.md`、`records/T-3.1.md` ～ `records/T-3.8.md`、`records/T-4.1.md` ～ `records/T-4.9.md`、`records/T-5.1.md` ～ `records/T-5.10.md`、`records/T-6.1.md` ～ `records/T-6.9.md`、`records/T-7.1.md` ～ `records/T-7.11.md`、`records/T-8.1.md` ～ `records/T-8.8.md`、`records/T-9.1.md` ～ `records/T-9.10.md`、`records/T-10.1.md` ～ `records/T-10.5.md`、`records/T-11.1.md` ～ `records/T-11.6.md`、`records/T-12.1.md` ～ `records/T-12.5.md`、`records/T-13.1.md` ～ `records/T-13.9.md`、`records/T-14.1.md` ～ `records/T-14.6.md` |
+| 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.9.md`、`records/T-3.1.md` ～ `records/T-3.8.md`、`records/T-4.1.md` ～ `records/T-4.9.md`、`records/T-5.1.md` ～ `records/T-5.10.md`、`records/T-6.1.md` ～ `records/T-6.9.md`、`records/T-7.1.md` ～ `records/T-7.11.md`、`records/T-8.1.md` ～ `records/T-8.8.md`、`records/T-9.1.md` ～ `records/T-9.10.md`、`records/T-10.1.md` ～ `records/T-10.5.md`、`records/T-11.1.md` ～ `records/T-11.6.md`、`records/T-12.1.md` ～ `records/T-12.5.md`、`records/T-13.1.md` ～ `records/T-13.9.md`、`records/T-14.1.md` ～ `records/T-14.7.md` |
 
 ### 提交索引（每个功能点一条）
 
@@ -173,6 +173,7 @@
 | T-14.4 | `test(T-14.4): 下载字节一致性与 Range 边界集成测试（含可选 2GB 样本）` | `records/T-14.4.md` |
 | T-14.5 | `test(T-14.5): 删除清理一致性集成测试（单条/批量混合/秒传引用/删除失败补偿）` | `records/T-14.5.md` |
 | T-14.6 | `test(T-14.6): 文件校验/秒传/过期清理补充测试（校验/畸形分片/磁盘不足/启动巡检）` | `records/T-14.6.md` |
+| T-14.7 | `test(T-14.7): 根 test 串联 typecheck/lint/三包测试并补齐干净环境运行说明` | `records/T-14.7.md` |
 
 ## 4. 新会话恢复流程（照做即可，不要凭记忆推测）
 

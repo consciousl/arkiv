@@ -22,7 +22,8 @@
     "lint": "eslint . && npm run format:check",
     "format": "prettier --write \"**/*.{ts,tsx,js,mjs,json}\"",
     "format:check": "prettier --check \"**/*.{ts,tsx,js,mjs,json}\"",
-    "test": "npm run test --workspaces --if-present",
+    "test": "npm run typecheck && npm run lint && npm run test:workspaces",
+    "test:workspaces": "npm run test --workspaces --if-present",
     "migrate": "npm run migrate -w @arkiv/server",
     "migrate:status": "npm run migrate:status -w @arkiv/server",
     "migrate:rollback": "node scripts/migrate-rollback.mjs",
@@ -35,7 +36,7 @@
     "check:consistency": "node scripts/check-consistency.mjs",
     "prisma:validate": "node scripts/validate-prisma.mjs validate",
     "prisma:generate": "node scripts/validate-prisma.mjs generate",
-    "verify": "npm run build -w @arkiv/shared && npm run check:layers && npm run check:sensitive && npm run prisma:validate && npm run typecheck && npm run lint && npm run test"
+    "verify": "npm run build -w @arkiv/shared && npm run check:layers && npm run check:sensitive && npm run prisma:validate && npm run test"
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",
