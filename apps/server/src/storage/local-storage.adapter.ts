@@ -101,6 +101,21 @@ export class LocalStorageAdapter implements StorageAdapter {
     }
   }
 
+  async listFiles(relativeDir: string): Promise<string[]> {
+    const target =
+      relativeDir === '' ? resolve(this.root) : resolveSafePath(this.root, relativeDir);
+    try {
+      const entries = await readdir(target, { withFileTypes: true });
+      return entries
+        .filter((entry) => entry.isFile())
+        .map((entry) => entry.name)
+        .sort();
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === 'ENOENT') return [];
+      throw err;
+    }
+  }
+
   async rename(relativeFrom: string, relativeTo: string): Promise<void> {
     const from = resolveSafePath(this.root, relativeFrom);
     const to = resolveSafePath(this.root, relativeTo);

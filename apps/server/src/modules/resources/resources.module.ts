@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { UploadConfigModule } from '../uploads/upload-config.module';
+import { OrphanFileSweepService } from './orphan-file-sweep.service';
 import { ResourcesDeleteController } from './resources-delete.controller';
 import { ResourcesDeleteService } from './resources-delete.service';
 import { ResourcesListController } from './resources-list.controller';
@@ -9,7 +10,7 @@ import { ResourcesListService } from './resources-list.service';
 @Module({
   imports: [UploadConfigModule],
   controllers: [ResourcesListController, ResourcesDeleteController],
-  providers: [ResourcesListService, ResourcesDeleteService],
-  exports: [ResourcesListService, ResourcesDeleteService],
+  providers: [ResourcesListService, ResourcesDeleteService, OrphanFileSweepService],
+  exports: [ResourcesListService, ResourcesDeleteService, OrphanFileSweepService],
 })
 export class ResourcesModule {}

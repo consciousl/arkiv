@@ -34,6 +34,8 @@ export interface StorageAdapter {
   removeDir(relativeDir: string): Promise<void>;
   /** 列出相对目录下的子目录名（传空串表示存储根；用于重启/定时回收孤儿临时目录，T-7.7） */
   listDirectories(relativeDir: string): Promise<string[]>;
+  /** 列出相对目录下的直接文件名（传空串表示存储根；用于启动巡检回收孤儿最终文件，T-11.2） */
+  listFiles(relativeDir: string): Promise<string[]>;
   /** 同一存储根内原子重命名（直传校验通过后 .part → 最终 UUID 名，T-4.3） */
   rename(relativeFrom: string, relativeTo: string): Promise<void>;
   /** 存储根目录所在文件系统的可用空间（字节） */

@@ -40,12 +40,12 @@
 | 项 | 值 |
 | --- | --- |
 | 当前阶段 | 阶段 11 · 删除（阶段 0～10 完成，阶段 11 进行中） |
-| 最近完成 | T-11.1 单条删除接口与 P04/P05 服务端归属校验（FR-54） |
-| 下一个任务 | **T-11.2 事务与文件一致性清理**（`FR-56 / §6.1 事务 / §6.4`：启动巡检回收孤儿最终文件，模拟文件删除失败后补偿，保护秒传共享引用与在途 `.part`） |
+| 最近完成 | T-11.2 事务与文件一致性清理（FR-56 / §6.1 / §6.4；启动孤儿文件巡检） |
+| 下一个任务 | **T-11.3 批量删除接口**（`FR-55`：多条 ID 逐条归属校验、部分成功/部分拒绝返回逐条结果、上限与限流明确） |
 | 挂起任务 | 无 |
-| 已完成功能点 | 96 / 128 |
+| 已完成功能点 | 97 / 128 |
 | 最近提交 | 见下方提交索引 |
-| 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.9.md`、`records/T-3.1.md` ～ `records/T-3.8.md`、`records/T-4.1.md` ～ `records/T-4.9.md`、`records/T-5.1.md` ～ `records/T-5.10.md`、`records/T-6.1.md` ～ `records/T-6.9.md`、`records/T-7.1.md` ～ `records/T-7.11.md`、`records/T-8.1.md` ～ `records/T-8.8.md`、`records/T-9.1.md` ～ `records/T-9.10.md`、`records/T-10.1.md` ～ `records/T-10.5.md`、`records/T-11.1.md` |
+| 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.9.md`、`records/T-3.1.md` ～ `records/T-3.8.md`、`records/T-4.1.md` ～ `records/T-4.9.md`、`records/T-5.1.md` ～ `records/T-5.10.md`、`records/T-6.1.md` ～ `records/T-6.9.md`、`records/T-7.1.md` ～ `records/T-7.11.md`、`records/T-8.1.md` ～ `records/T-8.8.md`、`records/T-9.1.md` ～ `records/T-9.10.md`、`records/T-10.1.md` ～ `records/T-10.5.md`、`records/T-11.1.md` ～ `records/T-11.2.md` |
 
 ### 提交索引（每个功能点一条）
 
@@ -148,6 +148,7 @@
 | T-10.4 | `feat(T-10.4): 下载成功与失败审计及 Range 窗口去重` | `records/T-10.4.md` |
 | T-10.5 | `test(T-10.5): 静态 URL 猜测拦截与鉴权绕过验证` | `records/T-10.5.md` |
 | T-11.1 | `feat(T-11.1): 单条资源删除接口与 P04/P05 服务端归属校验` | `records/T-11.1.md` |
+| T-11.2 | `feat(T-11.2): 启动孤儿最终文件巡检与删除失败补偿` | `records/T-11.2.md` |
 
 ## 4. 新会话恢复流程（照做即可，不要凭记忆推测）
 
