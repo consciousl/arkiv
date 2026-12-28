@@ -647,9 +647,10 @@
   - 列出全部接口（含 5 个分片接口、预览、下载、删除、日志）逐项核对守卫与归属校验；补漏并做一次未登录/越权批量探测。
   - ✅ 完成标准：检查表无遗漏项，探测结果全部 401/越权。
 
-- [ ] **T-13.2 上传目录不可执行脚本与目录隔离** · 映射 `§6.2 / §5.4 / §6.5` · 依赖 `T-2.8` · 规模 S
+- [x] **T-13.2 上传目录不可执行脚本与目录隔离** · 映射 `§6.2 / §5.4 / §6.5` · 依赖 `T-2.8` · 规模 S
   - 存储根/临时目录不在 web 根下、无静态托管、权限最小化；上传文件统一重命名 + 安全扩展名，不作为脚本执行。
   - ✅ 完成标准：上传一个含脚本内容的文件后，任何 URL 都只触发下载/预览，不执行。
+  - 📌 实现（2026-12-28）：新增 `scripts/probe-storage-isolation.mjs`（隔离 `STORAGE_ROOT`/`STORAGE_TEMP_DIR`，端口 3176）12 项全绿——默认存储根/临时目录不在 `apps/web` 下、白名单不含 `.html/.js/.svg/.php/.exe/.sh` 等脚本扩展名、全局 `X-Content-Type-Options: nosniff` 且源码无 `express.static`/`useStaticAssets`/`serveStatic` 静态托管；含 `<script>` 的 `.txt` 上传后落盘为 UUID 重命名（`<uuid>.txt`），9 条静态/猜测 URL 匿名与登录均 404 且响应不含脚本；鉴权下载返回 `attachment` + `nosniff` + `text/plain`、预览内容接口带 `nosniff`；`.html/.js/.svg/.php` 上传全部被拒且无磁盘残留。无需改业务代码，源码已满足目录隔离与脚本不可执行要求。
 
 - [ ] **T-13.3 防伪装类型 / 路径穿越 / XSS / CSRF 回归** · 映射 `§6.2 / FR-14` · 依赖 `T-2.6, T-2.9` · 规模 M
   - 组合攻击用例回归：伪装 MIME、magic number 不符、`../` 文件名、备注/文件名含 `<script>`、跨站伪造删除请求。
@@ -1000,3 +1001,4 @@
 | T-12.4 | 2026-12-28 | 新增 `apps/web/src/api/audit.ts` 并重写 `AuditLogsPage`（时间范围/操作人/操作类型/结果筛选、11 类中文操作文案、六字段只读表格无操作列、分页与空状态、子管理员无权限提示）；新增 `probe-audit-page.mjs` 11 项全绿（jsdom + Vite SSR 真实渲染），T-12.3 回归、`npm run verify`、`check:consistency` 全绿 |
 | T-12.5 | 2026-12-28 | 新增 `probe-audit-separation.mjs` 12 项全绿：制造 25MB 分片摘要异常（422 / 1006），验证 pino 应用日志含 `http.exception` / `AppError` 堆栈与 `requestId`，`audit_logs` 无异常噪音且无堆栈/SQL/路径，静态核查两服务职责与检索入口物理分离；同步 AGENTS/README；`npm run verify`、`check:consistency` 全绿；**阶段 12 完成（106 / 128）** |
 | T-13.1 | 2026-12-28 | 静态枚举全部 25 个路由并输出 `docs/reports/route-auth-matrix-T13.1.md` 检查表（守卫、归属/角色、探测结论无遗漏项）；新增 `probe-route-auth-matrix.mjs` 11 项全绿（3 公开放行、22 需登录匿名全 401、签名 cookie 篡改 401、5 超管专属与 5 归属敏感接口子管理员全 403、批量删除逐条 forbidden 且数据零变更），无需补漏 |
+| T-13.2 | 2026-12-28 | 新增 `probe-storage-isolation.mjs` 12 项全绿：存储/临时目录不在 web 根下、白名单不含脚本扩展名、全局 `nosniff` 且无静态托管、含 `<script>` 的 `.txt` 落盘 UUID 重命名、9 条静态/猜测 URL 匿名与登录均 404、鉴权下载 `attachment`+`nosniff`+`text/plain`、预览内容 `nosniff`、`.html/.js/.svg/.php` 上传被拒无残留；未改业务代码 |
