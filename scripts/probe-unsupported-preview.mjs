@@ -4,7 +4,7 @@
  *
  * 启动真实后端（3155），以 jsdom + Vite SSR 渲染 PreviewPage → UnsupportedPreview：
  * 1. Word / Excel / PPT / zip 均落无预览组件，显示类型图标与「暂无预览，可下载源文件」
- * 2. 下载入口指向同一鉴权 /content，直接请求可拿回与源文件一致的字节
+ * 2. 下载入口指向鉴权 /download（T-9.8 / T-10.1），直接请求可拿回与源文件一致的字节
  * 探针数据自动清理，不触碰业务数据。
  *
  * 用法：`node scripts/probe-unsupported-preview.mjs`
@@ -337,17 +337,21 @@ try {
       `${item.ext} 显示类型图标与「暂无预览，可下载源文件」`,
     );
     assert(
-      link?.getAttribute('href') === `/api/resources/${item.id}/content` &&
+      link?.getAttribute('href') === `/api/resources/${item.id}/download` &&
         link?.getAttribute('download') === item.name,
-      `${item.ext} 下载入口指向鉴权内容与原始文件名`,
+      `${item.ext} 下载入口指向鉴权下载接口并还原原始文件名`,
     );
   }
 
-  const downloadRes = await realFetch(`${base}/api/resources/${fixtures[0].id}/content`, {
+  const downloadRes = await realFetch(`${base}/api/resources/${fixtures[0].id}/download`, {
     headers: { Cookie: sessionCookieHeader },
   });
   const downloaded = Buffer.from(await downloadRes.arrayBuffer());
-  assert(downloadRes.ok && downloaded.equals(content), '下载源文件字节与原始文件一致');
+  const disposition = downloadRes.headers.get('content-disposition') ?? '';
+  assert(
+    downloadRes.ok && downloaded.equals(content) && /^attachment/i.test(disposition),
+    '下载源文件字节与原始文件一致（attachment 响应头）',
+  );
 } catch (err) {
   console.error(`探针执行异常：${err.stack ?? err.message}`);
   process.exitCode = 1;
