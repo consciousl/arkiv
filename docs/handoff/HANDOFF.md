@@ -40,12 +40,12 @@
 | 项 | 值 |
 | --- | --- |
 | 当前阶段 | 阶段 14 · 自动化测试（阶段 0～13 完成，阶段 14 进行中） |
-| 最近完成 | T-14.3 鉴权与越权测试（新增 `authz.test.ts` 5 用例：22 个受保护路由匿名 401、子管理员删他人资源/操作他人 `upload_id`/查日志与账号管理 403、cookie 篡改 401，均断言数据未变更；服务端测试 12 项全绿） |
-| 下一个任务 | **T-14.4 下载字节一致性测试**（`§6.4 / §8.6`：直传与分片两条链路下载 SHA-256 与源文件一致；Range 首/中/尾/越界；原文件名一致；含 2GB 或可配置缩比大样本） |
+| 最近完成 | T-14.4 下载字节一致性测试（新增 `download.test.ts` 与 `helpers/chunked.ts`：直传/分片两链路下载字节与原文件名一致、Range 首中尾越界/多段/If-Range、可选 2GB 流式用例实测通过；服务端测试 14 通过 + 1 skipped） |
+| 下一个任务 | **T-14.5 删除清理一致性测试**（`§6.4 / FR-56`：单条/批量/部分越权/文件删除失败补偿；DB 与磁盘一致、秒传引用不被误删；结束无孤儿无幽灵） |
 | 挂起任务 | 无 |
-| 已完成功能点 | 118 / 128 |
+| 已完成功能点 | 119 / 128 |
 | 最近提交 | 见下方提交索引 |
-| 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.9.md`、`records/T-3.1.md` ～ `records/T-3.8.md`、`records/T-4.1.md` ～ `records/T-4.9.md`、`records/T-5.1.md` ～ `records/T-5.10.md`、`records/T-6.1.md` ～ `records/T-6.9.md`、`records/T-7.1.md` ～ `records/T-7.11.md`、`records/T-8.1.md` ～ `records/T-8.8.md`、`records/T-9.1.md` ～ `records/T-9.10.md`、`records/T-10.1.md` ～ `records/T-10.5.md`、`records/T-11.1.md` ～ `records/T-11.6.md`、`records/T-12.1.md` ～ `records/T-12.5.md`、`records/T-13.1.md` ～ `records/T-13.9.md`、`records/T-14.1.md` ～ `records/T-14.3.md` |
+| 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.9.md`、`records/T-3.1.md` ～ `records/T-3.8.md`、`records/T-4.1.md` ～ `records/T-4.9.md`、`records/T-5.1.md` ～ `records/T-5.10.md`、`records/T-6.1.md` ～ `records/T-6.9.md`、`records/T-7.1.md` ～ `records/T-7.11.md`、`records/T-8.1.md` ～ `records/T-8.8.md`、`records/T-9.1.md` ～ `records/T-9.10.md`、`records/T-10.1.md` ～ `records/T-10.5.md`、`records/T-11.1.md` ～ `records/T-11.6.md`、`records/T-12.1.md` ～ `records/T-12.5.md`、`records/T-13.1.md` ～ `records/T-13.9.md`、`records/T-14.1.md` ～ `records/T-14.4.md` |
 
 ### 提交索引（每个功能点一条）
 
@@ -170,6 +170,7 @@
 | T-14.1 | `test(T-14.1): 落地 Vitest 测试框架、MySQL/存储/登录态夹具与样例单测` | `records/T-14.1.md` |
 | T-14.2 | `test(T-14.2): 分片初始化/续传/合并幂等与中断恢复集成测试` | `records/T-14.2.md` |
 | T-14.3 | `test(T-14.3): 鉴权与越权集成测试（匿名/越权删除/越权任务/超管专属/cookie 篡改）` | `records/T-14.3.md` |
+| T-14.4 | `test(T-14.4): 下载字节一致性与 Range 边界集成测试（含可选 2GB 样本）` | `records/T-14.4.md` |
 
 ## 4. 新会话恢复流程（照做即可，不要凭记忆推测）
 
