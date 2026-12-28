@@ -2,7 +2,7 @@
  * XSS 防护工具（T-2.6 / §6.2）：
  * - escapeHtml：纯文本输出转义（文件名、备注、日志展示等）
  * - renderMarkdownSafe：Markdown 渲染后统一经 DOMPurify 消毒，禁止脚本/事件属性/外链 javascript:
- * 预览组件（T-10）须使用本工具，不得直接把 raw HTML 注入页面。
+ * 预览组件（T-9.6）须使用本工具，不得直接把 raw HTML 注入页面。
  */
 import DOMPurify from 'dompurify';
 import { marked } from 'marked';

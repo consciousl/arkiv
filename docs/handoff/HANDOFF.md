@@ -40,12 +40,12 @@
 | 项 | 值 |
 | --- | --- |
 | 当前阶段 | 阶段 9 · 在线预览（阶段 0～8 完成，阶段 9 进行中） |
-| 最近完成 | T-9.5 视频预览（HTML5 + Range，FR-32 / FR-33） |
-| 下一个任务 | **T-9.6 文本预览 `.txt/.md/.csv`**（FR-35 / §6.2 防 XSS；纯文本展示、编码处理、md 渲染消毒、csv 表格化，大文本按需/截断读取） |
+| 最近完成 | T-9.6 文本预览 `.txt/.md/.csv`（FR-35 / §6.2） |
+| 下一个任务 | **T-9.7 不支持预览的格式**（FR-36；类型图标 + 「暂无预览，可下载源文件」，Office/压缩包统一走此分支，下载入口在 T-10.1 接入） |
 | 挂起任务 | 无 |
-| 已完成功能点 | 85 / 128 |
+| 已完成功能点 | 86 / 128 |
 | 最近提交 | 见下方提交索引 |
-| 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.9.md`、`records/T-3.1.md` ～ `records/T-3.8.md`、`records/T-4.1.md` ～ `records/T-4.9.md`、`records/T-5.1.md` ～ `records/T-5.10.md`、`records/T-6.1.md` ～ `records/T-6.9.md`、`records/T-7.1.md` ～ `records/T-7.11.md`、`records/T-8.1.md` ～ `records/T-8.8.md`、`records/T-9.1.md` ～ `records/T-9.5.md` |
+| 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.9.md`、`records/T-3.1.md` ～ `records/T-3.8.md`、`records/T-4.1.md` ～ `records/T-4.9.md`、`records/T-5.1.md` ～ `records/T-5.10.md`、`records/T-6.1.md` ～ `records/T-6.9.md`、`records/T-7.1.md` ～ `records/T-7.11.md`、`records/T-8.1.md` ～ `records/T-8.8.md`、`records/T-9.1.md` ～ `records/T-9.6.md` |
 
 ### 提交索引（每个功能点一条）
 
@@ -137,6 +137,7 @@
 | T-9.3 | `feat(T-9.3): pdf.js 按 Range 分块加载与分页缩放预览` | `records/T-9.3.md` |
 | T-9.4 | `feat(T-9.4): 图片子集切换、缩放与按需加载释放位图` | `records/T-9.4.md` |
 | T-9.5 | `feat(T-9.5): HTML5 视频播放器、音量全屏与 Range 拖动` | `records/T-9.5.md` |
+| T-9.6 | `feat(T-9.6): 文本编码兜底、Markdown 消毒与 CSV 表格预览` | `records/T-9.6.md` |
 
 ## 4. 新会话恢复流程（照做即可，不要凭记忆推测）
 
