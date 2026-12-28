@@ -40,12 +40,12 @@
 | 项 | 值 |
 | --- | --- |
 | 当前阶段 | 阶段 10 · 下载（阶段 0～9 完成，阶段 10 进行中） |
-| 最近完成 | T-10.3 内存与流式行为验证（FR-44 / §6.3；报告 `docs/reports/download-memory-T10.3.md`） |
-| 下一个任务 | **T-10.4 下载行为写操作日志**（`FR-43 / FR-60`：成功/失败均记录操作人、资源名、IP、结果，Range 请求去重不刷屏） |
+| 最近完成 | T-10.4 下载行为写操作日志（FR-43 / FR-60；Range 30 秒窗口去重） |
+| 下一个任务 | **T-10.5 静态 URL 不可访问验证**（`FR-41 / §8.13`：遍历常见静态路径猜测，确认存储根/临时目录不外露，未登录下载 401；完成后阶段 10 收尾） |
 | 挂起任务 | 无 |
-| 已完成功能点 | 93 / 128 |
+| 已完成功能点 | 94 / 128 |
 | 最近提交 | 见下方提交索引 |
-| 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.9.md`、`records/T-3.1.md` ～ `records/T-3.8.md`、`records/T-4.1.md` ～ `records/T-4.9.md`、`records/T-5.1.md` ～ `records/T-5.10.md`、`records/T-6.1.md` ～ `records/T-6.9.md`、`records/T-7.1.md` ～ `records/T-7.11.md`、`records/T-8.1.md` ～ `records/T-8.8.md`、`records/T-9.1.md` ～ `records/T-9.10.md`、`records/T-10.1.md` ～ `records/T-10.3.md` |
+| 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.9.md`、`records/T-3.1.md` ～ `records/T-3.8.md`、`records/T-4.1.md` ～ `records/T-4.9.md`、`records/T-5.1.md` ～ `records/T-5.10.md`、`records/T-6.1.md` ～ `records/T-6.9.md`、`records/T-7.1.md` ～ `records/T-7.11.md`、`records/T-8.1.md` ～ `records/T-8.8.md`、`records/T-9.1.md` ～ `records/T-9.10.md`、`records/T-10.1.md` ～ `records/T-10.4.md` |
 
 ### 提交索引（每个功能点一条）
 
@@ -145,6 +145,7 @@
 | T-10.1 | `feat(T-10.1): 鉴权下载接口与原始文件名还原` | `records/T-10.1.md` |
 | T-10.2 | `feat(T-10.2): 下载接口单段 Range、ETag/If-Range 与 416 处理` | `records/T-10.2.md` |
 | T-10.3 | `test(T-10.3): 2GB 下载内存采样与流式行为核查` | `records/T-10.3.md` |
+| T-10.4 | `feat(T-10.4): 下载成功与失败审计及 Range 窗口去重` | `records/T-10.4.md` |
 
 ## 4. 新会话恢复流程（照做即可，不要凭记忆推测）
 

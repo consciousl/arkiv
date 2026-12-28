@@ -33,6 +33,17 @@ export interface UnsatisfiableDownloadResult {
   etag: string;
 }
 
+/** 携带已知资源名的内部异常，供控制器写失败审计后再向客户端抛出安全 AppError */
+export class DownloadLookupError extends Error {
+  constructor(
+    readonly appError: AppError,
+    readonly resourceName: string,
+  ) {
+    super(appError.exposeMessage);
+    this.name = 'DownloadLookupError';
+  }
+}
+
 /**
  * 源文件下载服务（T-10.1 / T-10.2 / FR-40 / FR-41 / FR-44）：
  * - 只从数据库相对路径解析物理文件，经 StorageAdapter 防穿越后流式输出
@@ -56,20 +67,31 @@ export class DownloadService {
     const row = (await this.database.client.resource.findUnique({
       where: { id },
     })) as ResourceRow | null;
-    if (!row) throw AppError.resourceNotFound();
+    if (!row) throw new DownloadLookupError(AppError.resourceNotFound(), '');
 
     let info;
     try {
       info = await this.storage.stat(row.relativePath);
     } catch (err) {
       if (err instanceof AppError && err.code === ErrorCode.NOT_FOUND) {
-        throw AppError.resourceNotFound('文件不存在或已被删除');
+        throw new DownloadLookupError(
+          AppError.resourceNotFound('文件不存在或已被删除'),
+          row.originalName,
+        );
       }
       throw err;
     }
-    if (!info.isFile) throw AppError.resourceNotFound('文件不存在或已被删除');
+    if (!info.isFile) {
+      throw new DownloadLookupError(
+        AppError.resourceNotFound('文件不存在或已被删除'),
+        row.originalName,
+      );
+    }
     if (info.size !== Number(row.size)) {
-      throw AppError.conflict('文件大小与记录不一致，请稍后重试');
+      throw new DownloadLookupError(
+        AppError.conflict('文件大小与记录不一致，请稍后重试'),
+        row.originalName,
+      );
     }
 
     const etag = row.contentHash ? `"${row.contentHash}"` : `"${row.id}-${info.size}"`;
