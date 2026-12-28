@@ -122,6 +122,9 @@ export default function ResourcesPage() {
   } | null>(null);
   // 已获取的游标缓存：page 1 为 null，page N 为 page N-1 返回的 nextCursor
   const [cursorByPage, setCursorByPage] = useState<Record<number, string | null>>({ 1: null });
+  // 跨页保留选择：按 id 缓存已选行，用于计算批量操作权限
+  const [selectedRowKeys, setSelectedRowKeys] = useState<string[]>([]);
+  const [selectedRowsMap, setSelectedRowsMap] = useState<Record<string, ResourceListItem>>({});
   const [recent, setRecent] = useState<DirectUploadResult[]>([]);
 
   const load = useCallback(
@@ -171,17 +174,24 @@ export default function ResourcesPage() {
     // 仅在首次挂载时加载首页与上传者下拉
   }, []);
 
+  function clearSelection(): void {
+    setSelectedRowKeys([]);
+    setSelectedRowsMap({});
+  }
+
   function applyFilters(patch: Partial<FilterState>): void {
     const next = { ...filters, ...patch };
     const cursors: Record<number, string | null> = { 1: null };
     setFilters(next);
     setCursorByPage(cursors);
+    clearSelection();
     void load(1, pageSize, next, cursors);
   }
 
   function resetFilters(): void {
     setKeywordInput('');
     setFilters(DEFAULT_FILTERS);
+    clearSelection();
     const cursors: Record<number, string | null> = { 1: null };
     setCursorByPage(cursors);
     void load(1, pageSize, DEFAULT_FILTERS, cursors);
@@ -193,6 +203,12 @@ export default function ResourcesPage() {
     setCursorByPage(cursors);
     void load(1, pageSize, filters, cursors);
   }
+
+  const selectedItems = selectedRowKeys
+    .map((id) => selectedRowsMap[id])
+    .filter((item): item is ResourceListItem => Boolean(item));
+  const deletableCount = selectedItems.filter((item) => item.actions.delete).length;
+  const canBatchDelete = selectedItems.length > 0 && deletableCount === selectedItems.length;
 
   const columns: TableColumnsType<ResourceListItem> = [
     {
@@ -355,12 +371,62 @@ export default function ResourcesPage() {
           }
         />
       ) : null}
+      {selectedRowKeys.length > 0 ? (
+        <Alert
+          type="info"
+          showIcon
+          title={`已选择 ${selectedRowKeys.length} 项`}
+          description={
+            canBatchDelete
+              ? '所选资源均可删除（删除不可恢复，需二次确认）'
+              : `其中 ${deletableCount} 项可删除；包含他人资源，仅超级管理员或资源上传者可删除`
+          }
+          action={
+            <Space>
+              <Button size="small" onClick={clearSelection}>
+                清空选择
+              </Button>
+              <Button
+                size="small"
+                danger
+                disabled={!canBatchDelete}
+                onClick={() => void message.info('批量删除接口将在 T-11.3 开放')}
+              >
+                批量删除
+              </Button>
+            </Space>
+          }
+        />
+      ) : null}
       <Table<ResourceListItem>
         rowKey="id"
         size="small"
         loading={loading}
         columns={columns}
         dataSource={items}
+        rowSelection={{
+          type: 'checkbox',
+          selectedRowKeys,
+          preserveSelectedRowKeys: true,
+          onChange: (keys, rows) => {
+            const ids = keys.map(String);
+            setSelectedRowKeys(ids);
+            setSelectedRowsMap((prev) => {
+              const next = { ...prev };
+              for (const row of rows) next[row.id] = row;
+              for (const id of ids) {
+                if (!next[id]) {
+                  const visible = items.find((item) => item.id === id);
+                  if (visible) next[id] = visible;
+                }
+              }
+              for (const id of Object.keys(next)) {
+                if (!ids.includes(id)) delete next[id];
+              }
+              return next;
+            });
+          },
+        }}
         locale={{
           emptyText: (
             <Empty
@@ -382,7 +448,10 @@ export default function ResourcesPage() {
                 targetSize === pageSize
                   ? cursorByPage
                   : ({ 1: null } as Record<number, string | null>);
-              if (targetSize !== pageSize) setCursorByPage(cursors);
+              if (targetSize !== pageSize) {
+                setCursorByPage(cursors);
+                clearSelection();
+              }
               void load(targetPage, targetSize, filters, cursors);
               return;
             }
@@ -390,6 +459,7 @@ export default function ResourcesPage() {
             const cursors: Record<number, string | null> = { 1: null };
             setFilters(next);
             setCursorByPage(cursors);
+            clearSelection();
             void load(1, pageSize, next, cursors);
             return;
           }
@@ -397,7 +467,10 @@ export default function ResourcesPage() {
           const targetSize = pagination.pageSize ?? pageSize;
           const cursors =
             targetSize === pageSize ? cursorByPage : ({ 1: null } as Record<number, string | null>);
-          if (targetSize !== pageSize) setCursorByPage(cursors);
+          if (targetSize !== pageSize) {
+            setCursorByPage(cursors);
+            clearSelection();
+          }
           void load(targetPage, targetSize, filters, cursors);
         }}
         pagination={{
