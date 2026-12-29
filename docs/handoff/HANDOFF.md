@@ -41,9 +41,10 @@
 | --- | --- |
 | 当前阶段 | **全部任务完成（阶段 0～15，128 / 128），进入用户验收阶段** |
 | 最近完成 | **v1.1 增量 T-16.1 超管删除子管理员**（2026-12-29，用户验收期间新增）：新增 `DELETE /api/admin/users/:id`（仅超管，子管理员 `403`；不能删自己/超管；目标有资源或未完成上传任务时未带 `force=true` 返回 `409` 数量明细，前端提示后二次确认强制删除并清理资源/物理文件/上传任务/临时分片；历史操作日志保留、写 `USER_DELETE`）；`probe-admin-users` / `probe-web-account-management` / `probe-route-auth-matrix` / `authz.test.ts` 全部通过；记录 `docs/handoff/records/T-16.1.md`。此前 T-15.6 性能验收与 R1～R7 收口（复跑 `probe-perf-hardening.mjs` 全部通过、报告 `docs/reports/acceptance-performance-T15.6.md`：常规接口 P95 4.7～16.1ms ≤ 300ms、万级列表/组合搜索/排序/深页 P95 11.0～39.8ms ≤ 500ms、80 并发 246.7ms、EXPLAIN 全走索引、慢查询可定位；R1～R7 结论收口并输出 `docs/v1.0_验收与定稿.md`，§8 验收 15 条全绿） |
-| 下一个任务 | **无（等待用户验收）**：v1.1 增量 T-16.1 已按验收反馈完成；可按 `docs/v1.0_验收与定稿.md` 与 `docs/本地启动与配置说明.md` 验收/演示；如用户对 R1～R5、R7 结论提出调整或再提新需求，再按需新开任务 |
+| 下一个任务 | **代码任务：无（等待用户验收）；部署：待执行 `docs/部署与运维文档_v1.0.md`**——部署待用户添加 `arkiv.lskk.cloud` DNS 解析、提供云服务器访问方式（或回传文档 §2.3 预检结果）；**公网开放前须先完成文档 §8.1 反向代理真实 IP 与登录限流改造**（建议新开任务 T-17.1）。用户验收仍可依 `docs/v1.0_验收与定稿.md` 与 `docs/本地启动与配置说明.md` 进行 |
 | 挂起任务 | 无 |
 | 已完成功能点 | 128 / 128（v1.0 基线任务全部完成；另含 v1.1 增量 T-16.1） |
+| 部署资料 | `docs/部署与运维文档_v1.0.md`（2026-12-29 生成，**尚未执行部署**）：目标 https://arkiv.lskk.cloud；含环境检查与缺口、DNS/HTTPS、Node 22 + MySQL 8 + Nginx + systemd + certbot 部署步骤、备份恢复、日志监控、升级回滚、故障排查，以及上线前阻塞项 §8.1「反向代理真实 IP 与登录限流」 |
 | 最近提交 | 见下方提交索引 |
 | 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.9.md`、`records/T-3.1.md` ～ `records/T-3.8.md`、`records/T-4.1.md` ～ `records/T-4.9.md`、`records/T-5.1.md` ～ `records/T-5.10.md`、`records/T-6.1.md` ～ `records/T-6.9.md`、`records/T-7.1.md` ～ `records/T-7.11.md`、`records/T-8.1.md` ～ `records/T-8.8.md`、`records/T-9.1.md` ～ `records/T-9.10.md`、`records/T-10.1.md` ～ `records/T-10.5.md`、`records/T-11.1.md` ～ `records/T-11.6.md`、`records/T-12.1.md` ～ `records/T-12.5.md`、`records/T-13.1.md` ～ `records/T-13.9.md`、`records/T-14.1.md` ～ `records/T-14.7.md`、`records/T-15.1.md`、`records/T-15.2.md`、`records/T-15.3.md`、`records/T-15.4.md`、`records/T-15.5.md`、`records/T-15.6.md`、`records/T-16.1.md` |
 
@@ -204,6 +205,7 @@
 - 凭据属于敏感信息：只写入被 `.gitignore` 忽略的 `.env`，不写入任何入库文档；`scripts/check-db.mjs` 的错误输出不回显密码或连接串。
 - **全量探针回归运行方式**：`probe-login.mjs` 断言默认登录限流 429，须在默认配置（3000 端口）下单独运行；其余 27 个探针在 `RATE_LIMIT_LOGIN_MAX=200` 的后端下运行。删除文件数 >50 的探针（`probe-upload-chunk-concurrency.mjs`、`probe-upload-merge.mjs`、`probe-upload-progress.mjs`、`probe-upload-temp-paths.mjs`）须逐个单独执行，避开沙箱单次调用的批量删除阈值；探针残留临时目录可在项目 `temp/` 下清理。
 - **迁移回滚定向选项**：`npm run migrate:rollback -- --confirm --to <迁移名>` 回滚至指定迁移（含）；T-5.1 状态机探针以 `--to 20261227000000_upload_task_status_enum` 验证枚举回滚，不受后续新迁移影响。
+- **生产部署（2026-12-29，文档已出、未执行）**：见 `docs/部署与运维文档_v1.0.md`。外部探测：主域名 `lskk.cloud` 解析至 `39.107.36.143`，响应 `nginx/1.24.0 (Ubuntu)`，主站 Let's Encrypt 证书有效期至 2027-03-15；`arkiv.lskk.cloud` 尚未解析（NXDOMAIN）；无云服务器 SSH 凭据（`root@39.107.36.143` 公钥登录被拒），Node/MySQL/磁盘/防火墙/certbot 需按文档 §2.3 预检确认。**上线前阻塞项**：后端 `clientIpOf` 与未登录限流不信任 `X-Forwarded-For`，经 Nginx 反代后 `audit_logs.ip` 将全为 `127.0.0.1`、匿名登录限流退化为全站共享桶（默认 10 次/60 秒），文档 §8.1 已给出改造方案，建议先改造并补测试再开放公网。
 - 其余无。发现新问题请在完成对应功能点时追加到本节，并在交接卡中标注。
 - **存储一致性巡检（T-7.11）**：`npm run check:consistency` 只读核对 `resources / upload_tasks / upload_chunks` 与 `storage/ / temp/`（支持 `--json`，异常退出码 1，不纳入 `verify`）。`direct/*.part` 与分片 `*.part-*` 作为「在途临时文件」单独计数不按异常处理；缺失/孤儿最终文件、缺失/未登记分片、孤儿临时目录、终态残留按异常处理。2026-12-27 已清理本项目默认 `storage/` 中 1 条早期探针遗留的悬空资源行与 24 个孤儿最终文件（均为 `__probe_speed_*` 早期探针产物），清理后默认目录巡检异常数 0。建议后续探针一律使用独立 `STORAGE_ROOT` / `STORAGE_TEMP_DIR` 并在 `finally` 清理。
 
