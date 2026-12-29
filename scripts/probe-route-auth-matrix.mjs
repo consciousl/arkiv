@@ -2,7 +2,7 @@
 /**
  * T-13.1 全接口鉴权与归属校验批量探测（§6.2 / §3 / §8.13）
  *
- * 启动真实后端（3175），对全部 25 个路由做矩阵探测：
+ * 启动真实后端（3175），对全部 26 个路由做矩阵探测：
  * 1. 3 个公开路由（/health、/auth/csrf、/auth/login）按设计放行
  * 2. 22 个需登录路由匿名请求全部 401（写请求带 CSRF，避免先命中 CSRF 403）
  * 3. 子管理员越权访问超管归属资源/上传任务、超管专属接口全部 403；批量删除逐条 forbidden
@@ -238,6 +238,7 @@ try {
     ['POST', '/admin/users', { body: { username: 'any' } }],
     ['PATCH', `/admin/users/${subUser}/status`, { body: { status: 'DISABLED' } }],
     ['POST', `/admin/users/${subUser}/reset-password`],
+    ['DELETE', `/admin/users/${subUser}`],
   ];
   const unauthorized = [];
   for (const [method, path, opts = {}] of protectedRoutes) {
@@ -261,6 +262,7 @@ try {
     ['POST', '/admin/users', { body: { username: 'forbidden_user' } }],
     ['PATCH', `/admin/users/${superUser}/status`, { body: { status: 'DISABLED' } }],
     ['POST', `/admin/users/${superUser}/reset-password`],
+    ['DELETE', `/admin/users/${superUser}`],
   ];
   const forbidden = [];
   for (const [method, path, opts = {}] of adminOnly) {

@@ -105,6 +105,25 @@ export interface ResetPasswordResult {
   initialPassword: string;
 }
 
+/** DELETE /api/admin/users/:id?force= 响应（超管删除子管理员） */
+export interface DeleteAdminUserResult {
+  deleted: true;
+  user: { id: string; username: string };
+  /** 被删除账号名下的资源数（force=true 时已连同资源与物理文件清理） */
+  resourceCount: number;
+  /** 被删除账号名下的上传任务数（force=true 时已清理任务与临时分片目录） */
+  uploadTaskCount: number;
+  /** 是否以强制模式删除（存在资源或上传任务时必须 force=true） */
+  forced: boolean;
+}
+
+/** DELETE /api/admin/users/:id 未带 force 但目标仍有数据时的 409 业务明细 */
+export interface DeleteAdminUserConflictDetail {
+  requiresForce: true;
+  resourceCount: number;
+  uploadTaskCount: number;
+}
+
 /** POST /api/uploads/direct 响应（T-4.3 / FR-14/15/16）：不暴露磁盘相对路径 */
 export interface DirectUploadResult {
   id: string;

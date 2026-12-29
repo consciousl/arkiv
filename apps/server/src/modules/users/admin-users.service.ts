@@ -1,10 +1,12 @@
 import { AuditResult, Prisma, UserRole, UserStatus } from '@prisma/client';
 import { Injectable } from '@nestjs/common';
-import type {
-  AdminUserItem,
-  AdminUserListResult,
-  CreateAdminUserResult,
-  ResetPasswordResult,
+import {
+  ErrorCode,
+  type AdminUserItem,
+  type AdminUserListResult,
+  type CreateAdminUserResult,
+  type DeleteAdminUserResult,
+  type ResetPasswordResult,
 } from '@arkiv/shared';
 import { z } from 'zod';
 import { PasswordService } from '../../common/auth/password.service';
@@ -14,6 +16,8 @@ import { AppLoggerService } from '../../common/logging/app-logger.service';
 import { DatabaseService } from '../../database/database.service';
 import { TransactionRunner } from '../../database/transaction.util';
 import { AUDIT_ACTIONS, AuditService } from '../audit/audit.service';
+import { ResourcesService } from '../uploads/resources.service';
+import { UploadTempPaths } from '../uploads/upload-temp-paths';
 
 const listSchema = z.object({
   page: z.coerce.number().int().min(1).max(100_000).default(1),
@@ -56,6 +60,16 @@ function toItem(user: UserRow): AdminUserItem {
   };
 }
 
+function parseForceFlag(query: unknown): boolean {
+  if (query === undefined || query === null) return false;
+  if (typeof query !== 'object') throw AppError.badRequest('查询参数无效');
+  const raw = (query as { force?: unknown }).force;
+  if (raw === undefined) return false;
+  if (raw === true || raw === 'true' || raw === '1') return true;
+  if (raw === false || raw === 'false' || raw === '0') return false;
+  throw AppError.badRequest('force 参数无效');
+}
+
 /** 子管理员管理（T-3.7 / FR-05 / P06 / 附录 D），仅超管可调用（控制器 @SuperAdminOnly） */
 @Injectable()
 export class AdminUsersService {
@@ -65,6 +79,8 @@ export class AdminUsersService {
     private readonly passwords: PasswordService,
     private readonly audit: AuditService,
     private readonly logger: AppLoggerService,
+    private readonly resources: ResourcesService,
+    private readonly uploadPaths: UploadTempPaths,
   ) {}
 
   async list(query: unknown): Promise<AdminUserListResult> {
@@ -216,6 +232,139 @@ export class AdminUsersService {
       'admin.user_reset_password',
     );
     return { user: toItem(updated), initialPassword };
+  }
+
+  /**
+   * 超管删除子管理员（v1.1 增量需求 / FR-05）：
+   * - 仅超管可调用（控制器 @SuperAdminOnly）；不能删除自己或超级管理员账号
+   * - 账号名下仍有资源或上传任务时，未带 force=true 返回 409 与数量明细，
+   *   前端提示后由超管二次确认强制删除
+   * - 强制删除：资源复用 `ResourcesService.removeResourceById`（秒传共享文件按引用计数保留），
+   *   上传任务及其分片记录删除并清理临时分片目录
+   * - 历史操作日志保留：`audit_logs.user_id` 置空、`actor` 账号名快照不变
+   * - 会话全部清理，账号立即失效且无法登录；同名账号之后可重新创建
+   */
+  async deleteUser(
+    id: string,
+    query: unknown,
+    actor: SessionIdentity | undefined,
+    meta: { ip?: string },
+  ): Promise<DeleteAdminUserResult> {
+    if (!actor) throw AppError.unauthorized();
+    const force = parseForceFlag(query);
+    if (id === actor.userId) {
+      throw AppError.badRequest('不能删除当前登录账号');
+    }
+
+    const target = await this.database.client.user.findUnique({ where: { id } });
+    if (!target) throw AppError.notFound('账号不存在');
+    if (target.role === UserRole.SUPER_ADMIN) {
+      throw AppError.forbidden('不能删除超级管理员账号');
+    }
+
+    const [resourceCount, uploadTaskCount] = await Promise.all([
+      this.database.client.resource.count({ where: { uploaderId: id } }),
+      this.database.client.uploadTask.count({ where: { uploaderId: id } }),
+    ]);
+    const hasOwnedData = resourceCount > 0 || uploadTaskCount > 0;
+    if (hasOwnedData && !force) {
+      throw new AppError(
+        ErrorCode.CONFLICT,
+        `该子管理员名下有 ${resourceCount} 个资源、${uploadTaskCount} 个未完成上传任务，确认后可强制删除`,
+        undefined,
+        undefined,
+        { requiresForce: true, resourceCount, uploadTaskCount },
+      );
+    }
+
+    // 先清会话，使目标账号立即无法继续登录或在途操作
+    await this.database.client.session.deleteMany({ where: { userId: id } });
+
+    let removedResources = 0;
+    if (resourceCount > 0) {
+      const rows = await this.database.client.resource.findMany({
+        where: { uploaderId: id },
+      });
+      for (const row of rows) {
+        const outcome = await this.resources.removeResourceById(row.id);
+        if (outcome.deleted) removedResources += 1;
+      }
+    }
+
+    let removedTasks = 0;
+    if (uploadTaskCount > 0) {
+      const taskRows = await this.database.client.uploadTask.findMany({
+        where: { uploaderId: id },
+      });
+      const result = await this.transactions.run(async (tx) => {
+        return tx.uploadTask.deleteMany({ where: { uploaderId: id } });
+      });
+      removedTasks = result.count;
+      for (const task of taskRows) {
+        try {
+          await this.uploadPaths.removeTaskDir(task.id);
+        } catch (err) {
+          this.logger.error(
+            {
+              event: 'upload.cleanup_failed',
+              uploadId: task.id,
+              relativePath: this.uploadPaths.taskDir(task.id),
+              reason: err instanceof Error ? err.message : String(err),
+            },
+            'upload.cleanup_failed',
+          );
+        }
+      }
+    }
+
+    try {
+      await this.transactions.run(async (tx) => {
+        // 历史操作日志保留，仅脱钩用户外键；actor 快照仍记录原账号名
+        await tx.auditLog.updateMany({ where: { userId: id }, data: { userId: null } });
+        await tx.session.deleteMany({ where: { userId: id } });
+        await tx.user.delete({ where: { id } });
+      });
+    } catch (err) {
+      if (
+        err instanceof Prisma.PrismaClientKnownRequestError &&
+        (err.code === 'P2003' || err.code === 'P2014')
+      ) {
+        throw AppError.conflict('该账号仍有未清理的数据或正在操作，请稍后重试');
+      }
+      throw err;
+    }
+
+    const forced = force && hasOwnedData;
+    this.audit.recordAsync({
+      action: AUDIT_ACTIONS.USER_DELETE,
+      userId: actor.userId,
+      actor: actor.username,
+      ip: meta.ip,
+      result: AuditResult.SUCCESS,
+      detail: forced
+        ? `删除子管理员 ${target.username}（强制清理资源 ${removedResources} 个、上传任务 ${removedTasks} 个）`
+        : `删除子管理员 ${target.username}`,
+    });
+    this.logger.info(
+      {
+        event: 'admin.user_delete',
+        actorId: actor.userId,
+        target: id,
+        username: target.username,
+        forced,
+        removedResources,
+        removedTasks,
+        ip: meta.ip,
+      },
+      'admin.user_delete',
+    );
+    return {
+      deleted: true,
+      user: { id: target.id, username: target.username },
+      resourceCount: removedResources,
+      uploadTaskCount: removedTasks,
+      forced,
+    };
   }
 
   private generateValidInitialPassword(username: string): string {

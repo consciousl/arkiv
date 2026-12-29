@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -15,6 +16,7 @@ import type {
   AdminUserListResult,
   ApiResponse,
   CreateAdminUserResult,
+  DeleteAdminUserResult,
   ResetPasswordResult,
 } from '@arkiv/shared';
 import { CurrentSession } from '../../common/auth/current-session.decorator';
@@ -67,5 +69,16 @@ export class AdminUsersController {
     @Req() request: AdminHttpRequest,
   ): Promise<ApiResponse<ResetPasswordResult>> {
     return ok(await this.service.resetPassword(id, actor, { ip: clientIpOf(request.socket) }));
+  }
+
+  /** 超管删除子管理员；目标有资源/上传任务时须带 `?force=true` 二次确认（FR-05 / v1.1） */
+  @Delete(':id')
+  async remove(
+    @Param('id') id: string,
+    @Query() query: unknown,
+    @CurrentSession() actor: SessionIdentity | undefined,
+    @Req() request: AdminHttpRequest,
+  ): Promise<ApiResponse<DeleteAdminUserResult>> {
+    return ok(await this.service.deleteUser(id, query, actor, { ip: clientIpOf(request.socket) }));
   }
 }

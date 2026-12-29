@@ -5,6 +5,7 @@
  * 用 jsdom + Vite SSR 加载真实 React 组件，mock fetch 模拟后端：
  * - 登录成功写入会话并按改密标记跳转；登录失败显示统一中文提示
  * - 超管列表/创建/停用/启用/重置密码全流程（含二次确认与初始密码仅显示一次）
+ * - 删除子管理员：二次确认；目标有资源/上传任务时提示数量并要求再次确认强制删除
  * - 子管理员访问账号管理页显示无权限提示
  *
  * 用法：`node scripts/probe-web-account-management.mjs`
@@ -84,6 +85,15 @@ const users = [
     lastLoginAt: null,
     createdAt: now,
   },
+  {
+    id: 'sub_rich',
+    username: 'sub_rich',
+    role: 'SUB_ADMIN',
+    status: 'ACTIVE',
+    mustChangePassword: false,
+    lastLoginAt: now,
+    createdAt: now,
+  },
 ];
 const calls = [];
 
@@ -154,6 +164,32 @@ globalThis.fetch = async (path, init = {}) => {
       const target = users.find((u) => u.id === id);
       if (target) target.mustChangePassword = true;
       return ok({ user: target, initialPassword: 'ResetPass#2026' });
+    }
+    if (method === 'DELETE') {
+      const id = decodeURIComponent(url.split('/api/admin/users/')[1].split('?')[0]);
+      const target = users.find((u) => u.id === id);
+      if (!target) return fail(404, '账号不存在');
+      if (target.role === 'SUPER_ADMIN') return fail(403, '不能删除超级管理员账号');
+      const force = new URL(url, 'http://127.0.0.1:5173').searchParams.get('force') === 'true';
+      const hasData = target.id === 'sub_rich';
+      if (hasData && !force) {
+        return new Response(
+          JSON.stringify({
+            code: 409,
+            message: '该子管理员名下有 1 个资源、1 个未完成上传任务，确认后可强制删除',
+            data: { requiresForce: true, resourceCount: 1, uploadTaskCount: 1 },
+          }),
+          { status: 409, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      users.splice(users.indexOf(target), 1);
+      return ok({
+        deleted: true,
+        user: { id: target.id, username: target.username },
+        resourceCount: hasData ? 1 : 0,
+        uploadTaskCount: hasData ? 1 : 0,
+        forced: hasData && force,
+      });
     }
   }
   return fail(404, '未找到');
@@ -331,10 +367,62 @@ try {
     ) && text.includes('ResetPass#2026'),
     '重置密码确认后调用重置接口并显示新初始密码',
   );
+  // 7. 删除子管理员：空账号一次确认；有资源/任务时二次确认强制删除
+  const findDeleteButton = (username) => {
+    const row = [...document.querySelectorAll('tr')].find((tr) =>
+      (tr.textContent ?? '').includes(username),
+    );
+    if (!row) throw new Error(`未找到账号行：${username}`);
+    const button = [...row.querySelectorAll('button')].find(
+      (b) => (b.textContent ?? '').replace(/\s+/g, '') === '删除',
+    );
+    if (!button) throw new Error(`未找到「删除」按钮：${username}`);
+    return button;
+  };
+  await click(findDeleteButton('sub_b'));
+  assert(
+    (document.body.textContent ?? '').includes('确认删除账号') &&
+      (document.body.textContent ?? '').includes('sub_b'),
+    '删除空账号弹出二次确认并展示目标账号',
+  );
+  const hasAccountCell = (username) =>
+    [...document.querySelectorAll('td')].some((td) => (td.textContent ?? '').trim() === username);
+  await click(findButton('确认删除'));
+  assert(
+    calls.some(
+      (c) =>
+        c.method === 'DELETE' &&
+        c.url.endsWith('/api/admin/users/sub_b') &&
+        !c.url.includes('force=true'),
+    ) &&
+      !hasAccountCell('sub_b') &&
+      (document.getElementById('root').textContent ?? '').includes('已删除子管理员'),
+    '确认删除空账号后调用 DELETE 接口并刷新列表',
+  );
+  await click(findDeleteButton('sub_rich'));
+  await click(findButton('确认删除'));
+  text = document.body.textContent ?? '';
+  assert(
+    text.includes('强制删除账号') &&
+      text.includes('1 个资源') &&
+      text.includes('1 个未完成上传任务') &&
+      text.includes('强制删除'),
+    '目标有资源/上传任务时弹出强制删除确认并展示数量明细',
+  );
+  await click(findButton('强制删除'));
+  text = document.getElementById('root').textContent ?? '';
+  assert(
+    calls.some(
+      (c) => c.method === 'DELETE' && c.url.includes('/api/admin/users/sub_rich?force=true'),
+    ) &&
+      text.includes('已强制删除子管理员') &&
+      !hasAccountCell('sub_rich'),
+    '确认强制删除后调用 force=true 接口并刷新列表与成功提示',
+  );
   root.unmount();
   root = undefined;
 
-  // 7. 子管理员访问账号管理页显示无权限
+  // 8. 子管理员访问账号管理页显示无权限
   currentUser = { id: 'sub_a', username: 'sub_a', role: 'SUB_ADMIN', mustChangePassword: true };
   await renderApp('/admin/users');
   assert(

@@ -22,6 +22,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { AdminUserItem } from '@arkiv/shared';
 import {
   createAdminUser,
+  deleteAdminUser,
   listAdminUsers,
   resetUserPassword,
   updateUserStatus,
@@ -38,7 +39,33 @@ interface PendingConfirm {
   title: string;
   content: string;
   okText: string;
+  danger?: boolean;
   action: () => Promise<void>;
+}
+
+interface ForceDeleteTarget {
+  record: AdminUserItem;
+  resourceCount: number;
+  uploadTaskCount: number;
+}
+
+function parseDeleteImpact(
+  details: unknown,
+): { resourceCount: number; uploadTaskCount: number } | null {
+  if (!details || typeof details !== 'object') return null;
+  const data = details as {
+    requiresForce?: unknown;
+    resourceCount?: unknown;
+    uploadTaskCount?: unknown;
+  };
+  if (
+    data.requiresForce !== true ||
+    typeof data.resourceCount !== 'number' ||
+    typeof data.uploadTaskCount !== 'number'
+  ) {
+    return null;
+  }
+  return { resourceCount: data.resourceCount, uploadTaskCount: data.uploadTaskCount };
 }
 
 function formatTime(value: string | null): string {
@@ -68,6 +95,9 @@ export default function AdminUsersPage() {
   } | null>(null);
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [forceTarget, setForceTarget] = useState<ForceDeleteTarget | null>(null);
+  const [forcing, setForcing] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -171,6 +201,50 @@ export default function AdminUsersPage() {
     }
   };
 
+  const confirmDelete = (record: AdminUserItem) => {
+    setPendingConfirm({
+      title: `确认删除账号「${record.username}」？`,
+      content:
+        '删除后该账号立即无法登录且不可恢复，历史操作日志仍会保留；如该账号名下有资源或未完成上传任务，会再提示并要求确认是否强制删除。',
+      okText: '确认删除',
+      danger: true,
+      action: async () => {
+        try {
+          await deleteAdminUser(record.id, false);
+          setNotice(`已删除子管理员「${record.username}」`);
+          await load();
+        } catch (err) {
+          const impact =
+            err instanceof ApiError && err.status === 409 ? parseDeleteImpact(err.details) : null;
+          if (impact) {
+            setForceTarget({ record, ...impact });
+            return;
+          }
+          throw err;
+        }
+      },
+    });
+  };
+
+  const runForceDelete = async () => {
+    if (!forceTarget) return;
+    setForcing(true);
+    setError('');
+    try {
+      await deleteAdminUser(forceTarget.record.id, true);
+      setNotice(
+        `已强制删除子管理员「${forceTarget.record.username}」（清理资源 ${forceTarget.resourceCount} 个、上传任务 ${forceTarget.uploadTaskCount} 个）`,
+      );
+      setForceTarget(null);
+      await load();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : '删除失败，请稍后重试');
+      setForceTarget(null);
+    } finally {
+      setForcing(false);
+    }
+  };
+
   const columns: TableColumnsType<AdminUserItem> = [
     { title: '账号', dataIndex: 'username', key: 'username' },
     {
@@ -227,6 +301,11 @@ export default function AdminUsersPage() {
           >
             重置密码
           </Button>
+          {record.role === 'SUB_ADMIN' && (
+            <Button size="small" type="link" danger onClick={() => confirmDelete(record)}>
+              删除
+            </Button>
+          )}
         </Space>
       ),
     },
@@ -238,6 +317,9 @@ export default function AdminUsersPage() {
         子管理员管理
       </Typography.Title>
       {error && <Alert type="error" showIcon title={error} />}
+      {notice && (
+        <Alert type="success" showIcon closable onClose={() => setNotice('')} title={notice} />
+      )}
       {initialPasswordOnce && (
         <Alert
           type="success"
@@ -381,11 +463,38 @@ export default function AdminUsersPage() {
         open={pendingConfirm !== null}
         okText={pendingConfirm?.okText ?? '确认'}
         cancelText="取消"
+        okButtonProps={{ danger: pendingConfirm?.danger === true }}
         confirmLoading={confirming}
         onOk={() => void runConfirmed()}
         onCancel={() => setPendingConfirm(null)}
       >
         <Typography.Paragraph>{pendingConfirm?.content}</Typography.Paragraph>
+      </Modal>
+
+      <Modal
+        title={forceTarget ? `强制删除账号「${forceTarget.record.username}」？` : ''}
+        open={forceTarget !== null}
+        okText="强制删除"
+        cancelText="取消"
+        okButtonProps={{ danger: true }}
+        confirmLoading={forcing}
+        onOk={() => void runForceDelete()}
+        onCancel={() => setForceTarget(null)}
+      >
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 12 }}
+          title="该账号名下仍有数据，删除需二次确认"
+          description={
+            forceTarget
+              ? `该子管理员名下有 ${forceTarget.resourceCount} 个资源、${forceTarget.uploadTaskCount} 个未完成上传任务。强制删除将永久删除其全部资源及磁盘文件，并清理未完成的上传任务与临时分片，操作不可恢复；与其他账号共享的物理文件仅移除该账号的引用。`
+              : ''
+          }
+        />
+        <Typography.Paragraph>
+          如只是暂时禁止该账号登录，建议取消后改用「停用」，以保留其资源与上传任务。
+        </Typography.Paragraph>
       </Modal>
     </Space>
   );

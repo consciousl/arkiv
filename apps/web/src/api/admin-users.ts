@@ -6,6 +6,7 @@ import type {
   AdminUserListQuery,
   AdminUserListResult,
   CreateAdminUserResult,
+  DeleteAdminUserResult,
   ResetPasswordResult,
 } from '@arkiv/shared';
 import { request } from './client';
@@ -47,5 +48,13 @@ export function updateUserStatus(
 export function resetUserPassword(id: string): Promise<ResetPasswordResult> {
   return request<ResetPasswordResult>(`/api/admin/users/${encodeURIComponent(id)}/reset-password`, {
     method: 'POST',
+  });
+}
+
+/** 删除子管理员；目标名下有资源/上传任务时须传 force=true（409 会返回数量明细供二次确认） */
+export function deleteAdminUser(id: string, force = false): Promise<DeleteAdminUserResult> {
+  const suffix = force ? '?force=true' : '';
+  return request<DeleteAdminUserResult>(`/api/admin/users/${encodeURIComponent(id)}${suffix}`, {
+    method: 'DELETE',
   });
 }

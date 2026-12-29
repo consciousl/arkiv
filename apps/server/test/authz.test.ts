@@ -244,6 +244,7 @@ describe('T-14.3 鉴权与越权', () => {
         path: `/admin/users/${owner.id}/reset-password`,
         body: {},
       },
+      { method: 'DELETE', path: `/admin/users/${owner.id}` },
     ];
     for (const request of protectedRequests) {
       const result = await sendRaw(anonymous, request.method, request.path, request.body);
@@ -379,6 +380,8 @@ describe('T-14.3 鉴权与越权', () => {
     expectForbidden(disable);
     const reset = await otherClient.post(`/admin/users/${owner.id}/reset-password`, {});
     expectForbidden(reset);
+    const remove = await otherClient.json(`/admin/users/${owner.id}`, { method: 'DELETE' });
+    expectForbidden(remove);
 
     // 数据未变更：未创建新账号、归属人状态仍为 ACTIVE、仍可登录
     expect(await userCountByUsernamePrefix(runPrefix)).toBe(usersBefore);

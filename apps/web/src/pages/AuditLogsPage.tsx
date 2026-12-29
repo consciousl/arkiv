@@ -32,6 +32,7 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   USER_CREATE: '创建子管理员',
   USER_STATUS_UPDATE: '停用/启用子管理员',
   USER_PASSWORD_RESET: '重置子管理员密码',
+  USER_DELETE: '删除子管理员',
   UPLOAD_COMPLETE: '上传完成',
   DOWNLOAD_SUCCESS: '下载成功',
   DOWNLOAD_FAIL: '下载失败',
