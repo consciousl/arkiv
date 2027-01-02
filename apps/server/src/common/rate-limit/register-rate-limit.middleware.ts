@@ -2,6 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { ErrorCode } from '@arkiv/shared';
 import { AppConfigService } from '../../config/config.service';
 import { AppError } from '../errors/app-error';
+import { resolveClientIp } from '../request-ip';
 import { AuthenticatedRequest } from '../session/auth.guard';
 import { RateLimitService } from './rate-limit.service';
 
@@ -16,9 +17,8 @@ type NextFn = (err?: unknown) => void;
 
 type LimitRule = { bucket: 'login' | 'upload' | 'chunk'; max: number; windowSeconds: number };
 
-function clientIp(request: RateLimitRequest): string {
-  const raw = request.socket?.remoteAddress ?? 'unknown';
-  return raw.replace(/^::ffff:/, '');
+function clientIp(request: RateLimitRequest, trustedProxies: readonly string[]): string {
+  return resolveClientIp(request, trustedProxies) ?? 'unknown';
 }
 
 /** 依据附录 D 的接口路径区分登录、上传（含初始化/合并/取消）与分片桶 */
@@ -56,7 +56,7 @@ export function registerRateLimitMiddleware(app: INestApplication): void {
     }
     const identity = request.session?.userId
       ? `user:${request.session.userId}`
-      : `ip:${clientIp(request)}`;
+      : `ip:${clientIp(request, config.server.trustedProxies)}`;
     const decision = limiter.consume(rule.bucket, identity, rule.max, rule.windowSeconds);
     if (!decision.allowed) {
       response.setHeader('Retry-After', String(decision.retryAfterSeconds));

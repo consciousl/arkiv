@@ -62,6 +62,7 @@ export function loadAppConfig(): AppConfig {
       host: envOr('SERVER_HOST', server.host),
       port: envOr('SERVER_PORT', server.port),
       apiPrefix: envOr('API_PREFIX', server.apiPrefix),
+      trustedProxies: envOr('TRUSTED_PROXY_IPS', server.trustedProxies ?? []),
     },
     storage: {
       root: resolvePath(root, envOr('STORAGE_ROOT', storage.root)),

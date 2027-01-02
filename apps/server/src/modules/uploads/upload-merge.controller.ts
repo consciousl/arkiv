@@ -4,15 +4,19 @@ import type { Request } from 'express';
 import { toActor } from '../../common/auth/ownership';
 import { CurrentSession } from '../../common/auth/current-session.decorator';
 import { AppError } from '../../common/errors/app-error';
-import { clientIpOf } from '../../common/request-ip';
+import { resolveClientIp } from '../../common/request-ip';
 import { ok } from '../../common/responses/api-response';
 import type { SessionIdentity } from '../../common/session/session.service';
+import { AppConfigService } from '../../config/config.service';
 import { UploadMergeService } from './upload-merge.service';
 
 /** POST /api/uploads/:upload_id/merge（T-5.7 / T-5.8 / FR-83 / 附录 D）：校验、状态锁、流式拼接与事务落库 */
 @Controller('uploads')
 export class UploadMergeController {
-  constructor(private readonly service: UploadMergeService) {}
+  constructor(
+    private readonly service: UploadMergeService,
+    private readonly config: AppConfigService,
+  ) {}
 
   @Post(':upload_id/merge')
   @HttpCode(HttpStatus.OK)
@@ -28,7 +32,7 @@ export class UploadMergeController {
         uploadId,
         body,
         toActor(session),
-        clientIpOf(request.socket),
+        resolveClientIp(request, this.config.server.trustedProxies),
         session.username,
       ),
     );

@@ -4,8 +4,9 @@ import { pipeline } from 'node:stream/promises';
 import { CurrentSession } from '../../common/auth/current-session.decorator';
 import { AppError } from '../../common/errors/app-error';
 import { AppLoggerService } from '../../common/logging/app-logger.service';
-import { clientIpOf } from '../../common/request-ip';
+import { resolveClientIp } from '../../common/request-ip';
 import type { SessionIdentity } from '../../common/session/session.service';
+import { AppConfigService } from '../../config/config.service';
 import { DownloadAuditService } from './download-audit.service';
 import {
   contentDispositionAttachment,
@@ -20,6 +21,7 @@ export class DownloadController {
     private readonly service: DownloadService,
     private readonly downloadAudit: DownloadAuditService,
     private readonly logger: AppLoggerService,
+    private readonly config: AppConfigService,
   ) {}
 
   @Get(':id/download')
@@ -35,7 +37,7 @@ export class DownloadController {
     const auditActor = {
       userId: actor.userId,
       username: actor.username,
-      ip: clientIpOf(request.socket),
+      ip: resolveClientIp(request, this.config.server.trustedProxies),
     };
     try {
       const result = await this.service.openDownload(id, range, ifRange);

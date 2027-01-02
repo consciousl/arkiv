@@ -4,6 +4,8 @@ export interface ServerConfig {
   host: string;
   port: number;
   apiPrefix: string;
+  /** 受信反向代理 IP 列表；空数组表示不信任 X-Forwarded-For（T-17.1 / §8.1） */
+  trustedProxies: string[];
 }
 
 export interface StorageConfig {

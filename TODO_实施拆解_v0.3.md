@@ -777,6 +777,13 @@
   - ✅ 完成标准：权限矩阵、空账号删除、强制删除清理与历史日志保留、前端二次确认均实测通过。
   - 📌 实现（2026-12-29）：新增 `DELETE /api/admin/users/:id`（`@SuperAdminOnly`，`?force=true`），目标有资源/任务时未带 force 返回 `409` + `{requiresForce,resourceCount,uploadTaskCount}`；强制删除清理会话/资源与物理文件（秒传引用计数保留共享文件）/上传任务与临时目录，事务内将历史 `audit_logs.user_id` 置空保留 `actor` 并物理删除账号，写 `USER_DELETE` 操作日志；不能删自己或超管（`400/403`）。前端账号管理页新增危险「删除」按钮与两段确认（含数量提示），操作日志新增中文文案。新增/更新探针：`probe-admin-users`（空账号删除、409 提示、强制清理、同名重建、权限边界）、`probe-web-account-management`（删除与强制删除 UI 流程）、`probe-route-auth-matrix`（26 路由）、`authz.test.ts`；三包 typecheck/lint/build 与一致性巡检通过。记录见 `docs/handoff/records/T-16.1.md`。
 
+### 部署前置增量（2027-01-02）
+
+- [x] **T-17.1 反向代理真实客户端 IP 与登录限流** · 映射 `部署文档 §8.1 / FR-61 / T-12.2` · 依赖 `T-2.7, T-12.2` · 规模 S
+  - 反向代理环境下审计日志与未登录限流使用真实客户端 IP；直连伪造 `X-Forwarded-For` 不生效；默认关闭受信代理解析。
+  - ✅ 完成标准：纯函数/集成测试通过；生产 Nginx 反代下审计 IP 为真实来源且伪造头不生效。
+  - 📌 实现（2027-01-02）：新增 `TRUSTED_PROXY_IPS`（默认空，仅当 TCP 直连地址命中受信代理列表时从右向左解析 `X-Forwarded-For` 取第一个非受信地址，空值/畸形/全受信降级直连地址）；`request-ip.ts` 提供 `normalizeIp`/`resolveClientIp`，统一接入登录/改密/登出/下载/删除/直传/合并/账号管理审计及未登录限流；新增 `apps/server/test/client-ip.test.ts` 3 用例；`npm test` 全绿；生产部署实测伪造 XFF 不污染审计 IP、真实来源记录正确。记录见 `docs/handoff/records/T-17.1.md`。
+
 ---
 
 # 附录
@@ -916,7 +923,7 @@
 
 ## 任务总数与进度记录
 
-- 任务总数：**128 个**（阶段 0～15），其中**分片相关（阶段 5 的 10 个 + 阶段 6 的 9 个 + 阶段 7 的 11 个 + T-15.3 验收）共 31 个**，对应本版重点 §5；另有用户验收期间新增的 v1.1 增量任务 **T-16.1**（超管删除子管理员，已完成，不计入 128 个基线任务）。
+- 任务总数：**128 个**（阶段 0～15），其中**分片相关（阶段 5 的 10 个 + 阶段 6 的 9 个 + 阶段 7 的 11 个 + T-15.3 验收）共 31 个**，对应本版重点 §5；另有用户验收期间新增的 v1.1 增量任务 **T-16.1**（超管删除子管理员）与部署前置增量 **T-17.1**（反向代理真实 IP 与登录限流），均已完成，不计入 128 个基线任务。
 - 建议每完成一个任务点，在下方追加一行简短进度记录（任务号 + 完成日期 + 关键结论/遗留问题），便于跨会话续做：
 
 | 任务号 | 完成日期 | 关键结论 / 遗留问题 |
@@ -1052,3 +1059,4 @@
 | T-15.5 | 2026-12-28 | 复跑 7 个安全/配置探针并新增 `docs/reports/acceptance-security-config-T15.5.md`：§8.13 静态 URL 6 项（19 条猜测路径匿名拦截/登录 404、未登录下载内容 401）、目录隔离 12 项（UUID 重命名/9 条猜测 404/nosniff/脚本扩展名拒绝）、预览权限 22 项、越权任务 23 项（B/C 8 组 403 响应一致零副作用）、鉴权矩阵 10 项（25 路由、22 匿名 401、篡改 Cookie 401、批量 forbidden）、组合攻击回归 16 项（伪装上传/路径穿越/XSS/CSRF 403 零变更）；§8.14 配置 `probe-config-override` 18 项（端口 3271/3272+代理、DB 连接与 DB_PORT=1 down、12MB 上限 413/1003、4MB 阈值、2MB 分片、2h TTL、存储路径覆盖清理、非法配置 exit=1）；`check:consistency` 异常 0、探针残留 0 |
 | T-15.6 | 2026-12-28 | 复跑 `probe-perf-hardening.mjs` 全部通过并新增 `docs/reports/acceptance-performance-T15.6.md`：常规接口 P95 4.7～16.1ms ≤ 300ms；万级 20,000 条资源下列表 37.3ms / 组合搜索排序 39.8ms / 文件名 35.8ms / 大小 36.3ms / 上传者+时间 11.0ms / 深页 13.7ms ≤ 500ms；80 并发 246.7ms、连接数峰值 20；EXPLAIN 全走索引无 filesort/全表扫描；慢查询 1ms 可捕获不含参数；R1～R7 收口（R6 用户已确认，其余按建议）并输出 `docs/v1.0_验收与定稿.md`（§8 15 条全绿、证据索引、范围边界、版本记录）；128/128 全部完成，进入用户验收；`check:consistency` 异常 0 |
 | T-16.1 | 2026-12-29 | v1.1 增量（验收期间用户新增）：超管删除子管理员。新增 `DELETE /api/admin/users/:id`（仅超管；子管理员 403、匿名 401、不能删自己/超管）；目标有资源或未完成上传任务时未带 `force=true` 返回 `409` + `{requiresForce,resourceCount,uploadTaskCount}`，前端展示数量并二次确认强制删除；强制删除清理会话/资源与物理文件（秒传按引用计数保留共享文件）/上传任务与临时分片，历史 `audit_logs.user_id` 置空且 `actor` 保留，写 `USER_DELETE` 操作日志；`probe-admin-users` 扩展、`probe-web-account-management` 删除/强制删除 UI 断言、`probe-route-auth-matrix` 26 路由、`authz.test.ts` 均通过，typecheck/lint/build/`check:consistency` 通过；交接卡 `docs/handoff/records/T-16.1.md` |
+| T-17.1 | 2027-01-02 | 部署前置增量：反向代理真实客户端 IP 与登录限流。新增 `TRUSTED_PROXY_IPS`（默认空；仅直连命中受信代理时从右向左解析 `X-Forwarded-For`），`normalizeIp`/`resolveClientIp` 统一接入所有审计埋点与未登录限流；新增 `client-ip.test.ts` 3 用例，`npm test` 全绿（shared 5 / server 30 通过+1 skipped / web 3）；生产 Nginx 反代下伪造 XFF 不生效、审计 IP 记录真实来源 `39.107.36.143`；交接卡 `docs/handoff/records/T-17.1.md` |

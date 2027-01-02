@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 import { isAbsolute, relative } from 'node:path';
 import { z } from 'zod';
 import {
@@ -33,6 +34,14 @@ function extList(value: unknown): unknown {
     .filter(Boolean);
 }
 
+function ipList(value: unknown): unknown {
+  if (typeof value !== 'string') return value;
+  return value
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
 function originList(value: unknown): unknown {
   if (typeof value !== 'string') return value;
   return value
@@ -57,6 +66,14 @@ const schema = z
         .string()
         .min(1, 'API 前缀不能为空')
         .regex(/^[A-Za-z0-9_-]+$/, 'API 前缀只能包含字母、数字、下划线或连字符'),
+      trustedProxies: z.preprocess(
+        ipList,
+        z.array(
+          z
+            .string()
+            .refine((value) => isIP(value) !== 0, '受信代理地址必须为合法的 IPv4/IPv6 地址'),
+        ),
+      ),
     }),
     storage: z.object({
       root: z.string().min(1, '存储根目录不能为空').refine(isAbsolute, '存储根目录必须是绝对路径'),
