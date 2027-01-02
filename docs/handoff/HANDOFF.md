@@ -33,6 +33,24 @@
 | Git | 2.55.0.windows.3；分支 `main`，远端 `git@github.com:consciousl/arkiv.git`（SSH），`git ls-remote` 实测可用 |
 | 本地身份 | rtz / 2998184676@qq.com |
 
+**云服务器（部署目标，2027-01-02 只读复核；当前工作目录 `/opt/arkiv`）**
+
+| 项 | 实测值 |
+| --- | --- |
+| 主机 / 公网 IP | 阿里云 ECS `iZ2zeioal56morpzthsw4eZ`（`cn-beijing`）/ `39.107.36.143` |
+| OS / 规格 | Ubuntu 24.04.5 LTS（内核 6.8.0-147-generic，x86_64）；2 vCPU / 1.7 GiB 内存（1740 MiB）/ 无 swap；40 GB 根盘，已用 4.0 GB / 可用 34 GB；时区 Asia/Shanghai，NTP 同步 |
+| 内存现状 | 复核时已用约 1.2 GiB、可用约 0.46 GiB（含既有 blog ~33.6 MB 与当前远程开发/Agent 进程）；部署构建前必须先加 2 GB swap |
+| 项目仓库 | `/opt/arkiv` 已是本仓库工作区：`main` 跟踪 `origin/main`，HEAD `601bddb`，工作区 clean，6.7 MB，owner `root:root`；无 `node_modules`/`.env`/`dist`/`storage`/`temp`；**不要在其中再 clone `/opt/arkiv/app`**（文档 v1.1 已按此路径修订） |
+| 系统 Node / npm | **v24.24.0 / npm 11.21.3**（`/usr/bin/node`，NodeSource `node_24.x`）；被 `knowledge-blog` 使用；**不满足项目 `>=22 <23`**，需独立装 Node 22 到 `/opt/node22` 并软链 `/usr/local/bin`（不动 `/usr/bin/node`） |
+| MySQL | **未安装**（无 mysql/mysqld、无 `/var/lib/mysql`、无服务；apt 候选 `mysql-server 8.0.46-0ubuntu0.24.04.6`） |
+| Nginx / certbot / HTTPS | Nginx 1.24.0 active/enabled；certbot 2.9.0 + `certbot.timer` 已启用；现有证书仅 `lskk.cloud`（Let's Encrypt，至 2027-03-15）；`/etc/nginx/sites-enabled/` 只有 `knowledge-blog`（`lskk.cloud`），`conf.d/` 为空 |
+| 既有服务（不得影响） | `knowledge-blog.service`：`/opt/my-website`，`User=blog`，`ExecStart=/usr/bin/node server.js`，`127.0.0.1:3000`（`3000` 被占 → Arkiv 用 **3001**），当前 active/running |
+| 端口 / 防火墙 | 公网 `22/80/443`（IPv4）与 `[::]:22`；`127.0.0.1:3000`；3001/3306 空闲；`ufw status` = inactive（服务 enabled 但 `/etc/ufw/ufw.conf` `ENABLED=no`）、iptables INPUT 默认 ACCEPT；安全组需在阿里云控制台核对 |
+| SSH / GitHub | SSH root 密码登录开启（`PermitRootLogin yes`、`PasswordAuthentication yes`）；`/root/.ssh/authorized_keys` **为空**（未配登录公钥，禁用密码前务必先加公钥并验证）；root 的 `/root/.ssh/id_ed25519` 已验证可 SSH 访问 GitHub（`Hi consciousl!`） |
+| DNS | `arkiv.lskk.cloud` 仍 **NXDOMAIN**；`lskk.cloud` → `39.107.36.143`；需在 DNS 服务商加 A 记录 `arkiv → 39.107.36.143` |
+| 未创建项 | `arkiv` 用户、`/home/arkiv`、`/var/lib/arkiv`、`/var/log/arkiv`、`/etc/arkiv`、`/var/backups/arkiv`、`arkiv-server.service`、`.env`、依赖与构建产物 |
+| 部署状态 | **尚未执行部署**；2027-01-02 仅做只读复核并修订文档（未安装软件、未改服务器配置、未建 DNS、未动代码）；上线前须先完成部署文档 §8.1「反向代理真实 IP 与登录限流」改造（建议记为 T-17.1） |
+
 **红线**（`AGENTS.md` §3）：用户授予完全访问权限，但**不得影响与本项目无关的功能**（只改本仓库与本项目 `arkiv` 库，不动系统设置、其他项目或个人文件）；本机 MySQL 直接安装运行；**不用 Docker/容器/镜像、不引 SQLite 兜底**；不做附录 F 的明确不做清单；配置化、流式 IO、服务端鉴权与归属校验、结构化日志不可绕过。
 
 ## 3. 当前状态（每次提交后更新）
@@ -41,10 +59,11 @@
 | --- | --- |
 | 当前阶段 | **全部任务完成（阶段 0～15，128 / 128），进入用户验收阶段** |
 | 最近完成 | **v1.1 增量 T-16.1 超管删除子管理员**（2026-12-29，用户验收期间新增）：新增 `DELETE /api/admin/users/:id`（仅超管，子管理员 `403`；不能删自己/超管；目标有资源或未完成上传任务时未带 `force=true` 返回 `409` 数量明细，前端提示后二次确认强制删除并清理资源/物理文件/上传任务/临时分片；历史操作日志保留、写 `USER_DELETE`）；`probe-admin-users` / `probe-web-account-management` / `probe-route-auth-matrix` / `authz.test.ts` 全部通过；记录 `docs/handoff/records/T-16.1.md`。此前 T-15.6 性能验收与 R1～R7 收口（复跑 `probe-perf-hardening.mjs` 全部通过、报告 `docs/reports/acceptance-performance-T15.6.md`：常规接口 P95 4.7～16.1ms ≤ 300ms、万级列表/组合搜索/排序/深页 P95 11.0～39.8ms ≤ 500ms、80 并发 246.7ms、EXPLAIN 全走索引、慢查询可定位；R1～R7 结论收口并输出 `docs/v1.0_验收与定稿.md`，§8 验收 15 条全绿） |
-| 下一个任务 | **代码任务：无（等待用户验收）；部署：待执行 `docs/部署与运维文档_v1.0.md`**——2026-12-29 已用 root 登录云服务器完成只读预检并据实修订文档（域名 DNS 仍未解析；服务器 1.7 GiB 内存无 swap、无 MySQL、系统 Node 20.20.2、3000 被主站 `knowledge-blog` 占用 → 文档已改为独立装 Node 22 到 `/opt/node22`、MySQL 8.0.46 新装、Arkiv 用 3001）；**公网开放前须先完成文档 §8.1 反向代理真实 IP 与登录限流改造**（建议新开任务 T-17.1）。用户验收仍可依 `docs/v1.0_验收与定稿.md` 与 `docs/本地启动与配置说明.md` 进行 |
+| 最近文档修订 | **2027-01-02 云服务器只读复核 + 部署文档 v1.1**：在服务器当前工作目录 `/opt/arkiv` 复核环境，更新 `docs/部署与运维文档_v1.1.md`（原 v1.0 改名修订）并同步 AGENTS/README/本地启动说明/验收定稿引用；**仅修改文档并推送，未安装软件、未改服务器配置、未改业务代码**。关键更新：仓库已在 `/opt/arkiv`（clean `601bddb`，不是空白机；不要嵌套 clone `/opt/arkiv/app`）；系统 Node 已为 **v24.24.0 / npm 11.21.3**（`knowledge-blog` 正使用，仍不满足 `>=22 <23`，独立装 Node 22 到 `/opt/node22`）；复核可用内存 ~0.46 GiB、无 swap；未装 MySQL；`arkiv.lskk.cloud` 仍 NXDOMAIN；root `authorized_keys` 为空；`knowledge-blog` 仍占 3000（Arkiv 用 3001）。 |
+| 下一个任务 | **代码任务：无（等待用户验收）；部署：待执行 `docs/部署与运维文档_v1.1.md`**。先决条件：① 你侧添加 `arkiv.lskk.cloud` A 记录 → `39.107.36.143`；② 上线前先完成部署文档 §8.1「反向代理真实 IP 与登录限流」代码改造（建议新开任务 T-17.1，约 0.5 人日；不改则不要公网开放登录）；③ 由用户确认后按文档执行服务器部署（加 2 GB swap、独立装 Node 22、装 MySQL 8.0.46、建 `arkiv` 用户/目录/库、写 `.env`/systemd/Nginx、签证书）。用户验收仍可依 `docs/v1.0_验收与定稿.md` 与 `docs/本地启动与配置说明.md` 进行 |
 | 挂起任务 | 无 |
 | 已完成功能点 | 128 / 128（v1.0 基线任务全部完成；另含 v1.1 增量 T-16.1） |
-| 部署资料 | `docs/部署与运维文档_v1.0.md`（2026-12-29 生成并同日按实测修订，**尚未执行部署**）：目标 https://arkiv.lskk.cloud；含云服务器实测预检（Ubuntu 24.04.5 / 2 vCPU / 1.7 GiB 无 swap / 40 GB；Nginx 1.24.0 + certbot 2.9.0；`knowledge-blog` 占 `127.0.0.1:3000`；Node 20.20.2；未装 MySQL）、缺口清单、DNS/HTTPS、Node 22 独立安装（`/opt/node22`）+ MySQL 8.0.46 新装 + Nginx + systemd + certbot 步骤、与既有服务共存边界、备份恢复、日志监控、升级回滚、故障排查，以及上线前阻塞项 §8.1「反向代理真实 IP 与登录限流」 |
+| 部署资料 | `docs/部署与运维文档_v1.1.md`（2027-01-02 按云服务器只读复核更新，**尚未执行部署**）：目标 https://arkiv.lskk.cloud；含 2027-01-02 实测预检（Ubuntu 24.04.5 / 2 vCPU / 1.7 GiB 无 swap（可用 ~0.46 GiB）/ 40 GB（可用 34 GB）；Nginx 1.24.0 + certbot 2.9.0；`knowledge-blog` 占 `127.0.0.1:3000`；系统 Node v24.24.0/npm 11.21.3；仓库已在 `/opt/arkiv` clean `601bddb`；未装 MySQL）、缺口清单、DNS/HTTPS、Node 22 独立安装（`/opt/node22`）+ MySQL 8.0.46 新装 + Nginx + systemd + certbot 步骤、当前 `/opt/arkiv` 直接部署路径、`arkiv` 用户（home `/home/arkiv`）、与既有服务共存边界、备份恢复、日志监控、升级回滚、故障排查，以及上线前阻塞项 §8.1「反向代理真实 IP 与登录限流」 |
 | 最近提交 | 见下方提交索引 |
 | 交接卡 | `records/T-0.1.md` ～ `records/T-0.8.md`、`records/T-1.1.md` ～ `records/T-1.8.md`、`records/T-2.1.md` ～ `records/T-2.9.md`、`records/T-3.1.md` ～ `records/T-3.8.md`、`records/T-4.1.md` ～ `records/T-4.9.md`、`records/T-5.1.md` ～ `records/T-5.10.md`、`records/T-6.1.md` ～ `records/T-6.9.md`、`records/T-7.1.md` ～ `records/T-7.11.md`、`records/T-8.1.md` ～ `records/T-8.8.md`、`records/T-9.1.md` ～ `records/T-9.10.md`、`records/T-10.1.md` ～ `records/T-10.5.md`、`records/T-11.1.md` ～ `records/T-11.6.md`、`records/T-12.1.md` ～ `records/T-12.5.md`、`records/T-13.1.md` ～ `records/T-13.9.md`、`records/T-14.1.md` ～ `records/T-14.7.md`、`records/T-15.1.md`、`records/T-15.2.md`、`records/T-15.3.md`、`records/T-15.4.md`、`records/T-15.5.md`、`records/T-15.6.md`、`records/T-16.1.md` |
 
@@ -185,7 +204,8 @@
 
 ## 4. 新会话恢复流程（照做即可，不要凭记忆推测）
 
-1. `cd E:/workspace/code/arkiv`，`git status --short`、`git log --oneline -5`，确认工作区干净、远端同步。
+0. **若当前在云服务器（Linux root，工作目录 `/opt/arkiv`）**：先读 `docs/部署与运维文档_v1.1.md` §0 与 §2（2027-01-02 只读复核事实），再确认 `git status --short` / `git log --oneline -3`。当前**尚未部署**，服务器只做过只读预检；未获用户当次明确授权时**不要修改服务器**（不要装包、建用户/库、改 Nginx/systemd、动 `knowledge-blog` 或 `/usr/bin/node`）。部署前必须等 DNS `arkiv.lskk.cloud → 39.107.36.143` 生效，并先完成 §8.1/T-17.1 的真实 IP 与登录限流改造；按 §4～§6 执行前先请用户确认。
+1. 在开发机：`cd E:/workspace/code/arkiv`，`git status --short`、`git log --oneline -5`，确认工作区干净、远端同步。
 2. 读本文 §3 找到「下一个任务」，读对应 `records/*.md`（最近一张）+ `TODO_实施拆解_v0.3.md` 中该任务的「映射 / 依赖 / 做法 / 完成标准」，再读需求文档对应章节。
 3. 只实现**这一个**任务点，不提前做后续阶段功能。
 4. 自行测试（命令与结果写进交接卡），通过后：
@@ -205,7 +225,7 @@
 - 凭据属于敏感信息：只写入被 `.gitignore` 忽略的 `.env`，不写入任何入库文档；`scripts/check-db.mjs` 的错误输出不回显密码或连接串。
 - **全量探针回归运行方式**：`probe-login.mjs` 断言默认登录限流 429，须在默认配置（3000 端口）下单独运行；其余 27 个探针在 `RATE_LIMIT_LOGIN_MAX=200` 的后端下运行。删除文件数 >50 的探针（`probe-upload-chunk-concurrency.mjs`、`probe-upload-merge.mjs`、`probe-upload-progress.mjs`、`probe-upload-temp-paths.mjs`）须逐个单独执行，避开沙箱单次调用的批量删除阈值；探针残留临时目录可在项目 `temp/` 下清理。
 - **迁移回滚定向选项**：`npm run migrate:rollback -- --confirm --to <迁移名>` 回滚至指定迁移（含）；T-5.1 状态机探针以 `--to 20261227000000_upload_task_status_enum` 验证枚举回滚，不受后续新迁移影响。
-- **生产部署（2026-12-29，文档已按实测修订、未执行部署）**：见 `docs/部署与运维文档_v1.0.md`。已用用户提供的 root 凭据（不落盘、不入库）完成云服务器 `39.107.36.143` 只读预检：Ubuntu 24.04.5 / 2 vCPU / 1.7 GiB 内存 / 40 GB 盘（剩 35 GB）/ 无 swap；Nginx 1.24.0 + certbot 2.9.0（timer 启用）；主站 `lskk.cloud` 由 `knowledge-blog.service` 提供（`/opt/my-website`，`/usr/bin/node` v20.20.2，`127.0.0.1:3000`），证书 Let's Encrypt 至 2027-03-15；**未安装 MySQL**（apt 可装 8.0.46）；**3000 被主站占用 → Arkiv 改用 3001**；系统 Node 20 不满足 `>=22 <23`，文档改为独立安装 Node 22 到 `/opt/node22` 并软链 `/usr/local/bin`（不动 `/usr/bin/node`、不影响 `knowledge-blog`）；`arkiv.lskk.cloud` 仍为 NXDOMAIN；root SSH 密码登录当前开启（建议部署后改密钥并关闭密码）；root 的 key 已验证可访问 GitHub（`Hi consciousl!`）。**上线前阻塞项**：后端 `clientIpOf` 与未登录限流不信任 `X-Forwarded-For`，经 Nginx 反代后 `audit_logs.ip` 将全为 `127.0.0.1`、匿名登录限流退化为全站共享桶（默认 10 次/60 秒），文档 §8.1 已给出改造方案，建议先改造并补测试再开放公网。
+- **生产部署（2027-01-02 复核，文档 v1.1 已更新、未执行部署）**：见 `docs/部署与运维文档_v1.1.md`。本次在云服务器当前工作目录 `/opt/arkiv` 完成只读复核（未安装软件、未改服务器配置、未建 DNS；本次仅更新文档并推送）：Ubuntu 24.04.5 / 2 vCPU / 1.7 GiB 内存（1740 MiB，复核可用约 0.46 GiB）/ 40 GB 盘（已用 4.0 GB，可用 34 GB）/ 无 swap；Nginx 1.24.0 + certbot 2.9.0（timer 启用）；主站 `lskk.cloud` 由 `knowledge-blog.service` 提供（`/opt/my-website`，`/usr/bin/node` **v24.24.0 / npm 11.21.3**，`127.0.0.1:3000`），证书 Let's Encrypt 至 2027-03-15；**未安装 MySQL**（apt 可装 8.0.46）；**3000 被主站占用 → Arkiv 改用 3001**；当前仓库已在 `/opt/arkiv`（clean，`origin/main` `601bddb`，6.7 MB；无依赖/.env/构建），**不要嵌套 clone 到 `/opt/arkiv/app`**，文档已改为直接以 `/opt/arkiv` 部署；`arkiv` 用户 home `/home/arkiv`，Node 22 独立装到 `/opt/node22` 并软链 `/usr/local/bin`（不动 `/usr/bin/node` v24.24.0、不影响 `knowledge-blog`）；`arkiv.lskk.cloud` 仍为 NXDOMAIN；root SSH 密码登录开启但 `/root/.ssh/authorized_keys` 为空（禁用密码前先加公钥并验证）；root 的 GitHub key 已验证（`Hi consciousl!`）。**上线前阻塞项**：后端 `clientIpOf` 与未登录限流不信任 `X-Forwarded-For`，经 Nginx 反代后 `audit_logs.ip` 将全为 `127.0.0.1`、匿名登录限流退化为全站共享桶（默认 10 次/60 秒），文档 §8.1 已给出改造方案（建议 T-17.1），先改造并补测试再开放公网。
 - 其余无。发现新问题请在完成对应功能点时追加到本节，并在交接卡中标注。
 - **存储一致性巡检（T-7.11）**：`npm run check:consistency` 只读核对 `resources / upload_tasks / upload_chunks` 与 `storage/ / temp/`（支持 `--json`，异常退出码 1，不纳入 `verify`）。`direct/*.part` 与分片 `*.part-*` 作为「在途临时文件」单独计数不按异常处理；缺失/孤儿最终文件、缺失/未登记分片、孤儿临时目录、终态残留按异常处理。2026-12-27 已清理本项目默认 `storage/` 中 1 条早期探针遗留的悬空资源行与 24 个孤儿最终文件（均为 `__probe_speed_*` 早期探针产物），清理后默认目录巡检异常数 0。建议后续探针一律使用独立 `STORAGE_ROOT` / `STORAGE_TEMP_DIR` 并在 `finally` 清理。
 
